@@ -20,6 +20,7 @@
       {"id": "beamer", "name": "Beamer", "typ": "it", "w_typ": 250, "w_standby": 1, "w_gemessen": "24.10.2026: Standby unter 5 W (keine Stufe am Zähler)", "sprite": "beamer"},
       {"id": "desktop", "name": "Desktop-Computer", "typ": "it", "w_typ": 150, "w_standby": 2, "sprite": "pc"},
       {"id": "notebooks", "name": "Notebooks", "typ": "it", "w_typ": 50, "w_standby": 1, "sprite": "laptop"},
+      {"id": "staubsauger", "name": "Staubsauger", "typ": "bedarf", "w_typ": 600, "hinweis": "Leistung geschätzt aus der Messung vom 22.11.2026 (Sprung von rund 300 auf 916 W), läuft nur bei Bedarf", "sprite": "vacuum"},
       {"id": "ventilator", "name": "Abluftventilator Bad", "typ": "bedarf", "w_typ": 25, "hinweis": "läuft nur bei Bedarf, nicht dauernd (Patrick, 24.10.2026)", "sprite": "fan"},
       {"id": "wasserkocher", "name": "Wasserkocher", "typ": "kochen", "w_typ": 2000, "sprite": "kettle"},
       {"id": "induktion", "name": "Induktionsherd", "typ": "kochen", "w_typ": 2500, "sprite": "herd"},
