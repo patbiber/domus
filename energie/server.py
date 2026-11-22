@@ -16,7 +16,7 @@ Endpunkte:
                 Nulleinspeisung: was homi getan hätte und was es gekostet/gebracht hätte)
   /api/geraete  smarte Steckdosen (myStrom): Zustand, Regel, Verbrauch heute/7 Tage; POST {"id", "modus": auto|ein|aus}
   /api/hue  Hue-Lampen und Sensor (nur lesen); nur home.biber.solar und direkt im Heimnetz (Monitor im Gang)
-  /api/lautsprecher  Cast-Lautsprecher (Status); nur home.biber.solar
+  /api/lautsprecher  Cast-Lautsprecher (Status); nur home.biber.solar und direkt im Heimnetz (Monitor im Gang)
   /api/sicherheit  Sicherungen: letzter Abgleich, Backups, GitHub-Upload; nur home.biber.solar
   /api/reserve  Reserve-PC: Knopf «Reserve Server On» (dauerhaft an statt nur über Mittag); nur home.biber.solar; POST {"dauerhaft": true|false}
   /api/heizung  Infrarotheizung (Tuya): Ist/Soll, Zeitplan, Solarwärme, nächster Wechsel; POST {"kuscheln": true|false}
@@ -167,7 +167,7 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_error(404)
             return self.send_json(hue.bericht())
         if path == "/api/lautsprecher":
-            if self.host_name() != "home.biber.solar":      # nur in der Retro-Webseite
+            if self.host_name() not in ("home.biber.solar", "192.168.1.23"):   # Retro-Webseite und Monitor im Gang
                 return self.send_error(404)
             return self.send_json(lautsprecher.bericht())
         if path == "/api/sicherheit":

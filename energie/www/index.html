@@ -557,7 +557,7 @@ function rollDevices(target) {
   for (const d of CATALOG.filter(c => c.dauer)) if (sum + d.w <= target) add({ ...d });
   // Grössere Verbraucher: was zur Tageszeit passt und in den Rest «hineinpasst» (wie die Zuordnung im Berater)
   const h = new Date().getHours() + new Date().getMinutes() / 60;
-  const passt = c => c.zeit.some(([a, b]) => h >= a && h < b);
+  const passt = c => c.id === "aktivboxen" && boxenAn !== null ? boxenAn : c.zeit.some(([a, b]) => h >= a && h < b);
   const kand = CATALOG.filter(c => !c.dauer && passt(c) && !(c.id === "infrarot" && heiz && heiz.aktiv)).map(c => [c, c.w + Math.random() * 400]).sort((a, b) => b[1] - a[1]).map(x => x[0]);
   for (const d of kand) {
     if (chosen.filter(d => !d.fest).length >= 14) break;
@@ -832,8 +832,12 @@ async function pollHue() {
     : `Sensor ${se.name} (${se.raum}): ${se.temp_c != null ? se.temp_c.toFixed(1) + " °C" : "– °C"}${se.lux != null ? " · " + se.lux + " lx" : ""}${se.bewegung ? " · Bewegung" : ""}${se.batterie != null ? " · Akku " + se.batterie + " %" : ""}`;
 }
 // Cast-Lautsprecher: nur Status (homi/lautsprecher.py)
+let boxenAn = null;   // Aktivboxen Dachstock: an, wenn der Chromecast dort online ist (null = unbekannt)
 async function pollLsp() {
   let d; try { const r = await fetch("api/lautsprecher", { cache: "no-store" }); if (!r.ok) return; d = await r.json(); } catch { return; }
+  const dach = d && d.aktiv && d.geraete.find(g => /dachstock/i.test(g.ort || g.name));
+  const vorher = boxenAn; boxenAn = dach ? !!dach.online : null;
+  if (vorher !== boxenAn && S) lastTarget = -1;                              // Haus neu einrichten
   const t = $("t-lsp");
   if (!d || !d.aktiv) { t.hidden = true; return; }
   t.hidden = false;
