@@ -47,7 +47,7 @@
     text-align: center; color: var(--yellow); padding: 2px 8px 6px;
   }
   canvas { display: block; width: 100%; image-rendering: pixelated; image-rendering: crisp-edges; }
-  #scene { cursor: crosshair; aspect-ratio: 320 / 150; }
+  #scene { cursor: crosshair; aspect-ratio: 320 / 175; }
   #sentence {
     text-align: center; color: var(--cyan); min-height: 1.6em;
     font-size: clamp(12px, 2vw, 17px); padding: 6px 0 4px;
@@ -432,7 +432,7 @@
 <script>
 "use strict";
 // ---------- Grundlagen ----------
-const W = 320, H = 150;
+const W = 320, H = 175, OY = 25;   // OY: zusätzlicher Himmel oben (Szene geht von y = -25 bis 150)
 const cv = document.getElementById("scene");
 let g = cv.getContext("2d");
 // Monitor-Modus (?monitor): nur die Szene, ganzzahlig hochskaliert (SK Bildpunkte je Szenenpixel)
@@ -1234,7 +1234,7 @@ function wander() {
 }
 
 // ---------- Zeichnen: Szene ----------
-const STARS = Array.from({ length: 40 }, () => ({ x: Math.random() * W, y: Math.random() * 80, p: Math.random() * 6 }));
+const STARS = Array.from({ length: 55 }, () => ({ x: Math.random() * W, y: -OY + Math.random() * (80 + OY), p: Math.random() * 6 }));
 const PANEL_ROWS = [], PW = 9, PH = 7.5;     // Module im Hochformat wie AIKO (ganz schwarz, Rückkontakt-Halbzellen), Trapezfeld passend zum Walmdach
 const dachHW = y => 50 + (y - 10) * 1.4;     // halbe Dachbreite bei y (Mitte x 120, First y 10, Traufe y 50)
 [[15.5, 7], [24, 8], [32.5, 9]].forEach(([y, n]) => {
@@ -1273,7 +1273,7 @@ function ebene(name, key, zeichne) {
   let c = EBENE[name];
   if (!c || c.key !== key) {
     c = EBENE[name] = document.createElement("canvas"); c.key = key; c.width = W * SK; c.height = H * SK;
-    const alt = g; g = c.getContext("2d"); g.setTransform(SK, 0, 0, SK, 0, 0);
+    const alt = g; g = c.getContext("2d"); g.setTransform(SK, 0, 0, SK, 0, OY * SK);
     try { zeichne(); } finally { g = alt; }
   }
   g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(c, 0, 0); g.restore();
@@ -1283,7 +1283,10 @@ function ebene(name, key, zeichne) {
 const GIPFEL = [[10, 74, .9], [46, 66, 1.1], [86, 75, .8], [132, 63, 1], [176, 71, .9], [214, 61, 1.15], [258, 70, .85], [300, 64, 1]];
 function hintergrund(night) {
   const B = night ? ["#05051e", "#0a0a2c", "#120f3c", "#1c1650", "#261d5e"] : ["#3f7fe8", "#5590ef", "#6ca3f4", "#86b8f8", "#a6cffc"];
+  const OBEN = night ? "#020212" : "#3070e0";
+  hr(0, -OY, W, OY, OBEN);
   for (let i = 0; i < 5; i++) hr(0, i * 20, W, 20, B[i]);
+  for (let k = 0; k < 4; k++) for (let x = (k % 2) * .5; x < W; x += 1) hr(x, -1 + k * .5, .5, .5, k < 2 ? B[0] : OBEN);
   for (let i = 1; i < 5; i++) for (let k = 0; k < 4; k++) {
     const y = i * 20 - 1 + k * .5;
     for (let x = (k % 2) * .5; x < W; x += 1) hr(x, y, .5, .5, k < 2 ? B[i] : B[i - 1]);
@@ -1333,20 +1336,20 @@ function sky(t, ok) {
   const std = new Date().getHours() + new Date().getMinutes() / 60;
   if (night) {
     for (const s of STARS) if (s.y < 70 && Math.sin(t * 2 + s.p) > -.3) hr(s.x, s.y, .5, .5, Math.sin(t * 3 + s.p) > .8 ? "#ffffff" : "#ffffcc");
-    scheibe(276, 20, 7, "#fff6c8"); scheibe(279.5, 17.5, 6.5, "#05051e");          // Mondsichel
-    hr(271, 18, 1, .5, "#d8d0a0"); hr(272, 23, 1.5, .5, "#d8d0a0");
-    if (!shooting && Math.random() < .002) shooting = { x: rnd(20, 200), y: rnd(4, 30), s: 0 };
+    scheibe(276, 2, 7, "#fff6c8"); scheibe(279.5, -.5, 6.5, "#05051e");          // Mondsichel
+    hr(271, 0, 1, .5, "#d8d0a0"); hr(272, 5, 1.5, .5, "#d8d0a0");
+    if (!shooting && Math.random() < .002) shooting = { x: rnd(20, 200), y: rnd(-20, 10), s: 0 };
     if (shooting) {
       shooting.s += .02;
       for (let k = 0; k < 12; k++) hr(shooting.x + shooting.s * 60 - k, shooting.y + shooting.s * 20 - k * .35, .5, .5, k ? "#aaaacc" : "#ffffff");
       if (shooting.s >= 1) shooting = null;
     }
-    wolke((t * 2) % (W + 60) - 40, 24, 1.2, true);
+    wolke((t * 2) % (W + 60) - 40, -4, 1.2, true);
     return;
   }
   const frac = clamp((std - 6) / 14.5, 0, 1);
   // Sonnenbogen über das Haus je nach Tageszeit
-  const sx = 12 + frac * 220, sy = 62 - Math.sin(frac * Math.PI) * 54;
+  const sx = 12 + frac * 220, sy = 62 - Math.sin(frac * Math.PI) * 80;   // mittags frei über dem Dach
   const pv = S ? S.pv_w : 0, r = 6.5 + Math.min(pv / 800, 6);
   scheibe(sx, sy, r + 6, "rgba(255,240,150,0.12)"); scheibe(sx, sy, r + 3.5, "rgba(255,240,150,0.22)");
   for (let a = 0; a < 12; a++) {
@@ -1358,9 +1361,9 @@ function sky(t, ok) {
   hr(sx - 2, sy + 1.5, 4, .5, "#8a5a00"); hr(sx - 2.5, sy + 1, .5, .5, "#8a5a00"); hr(sx + 2, sy + 1, .5, .5, "#8a5a00"); // Lächeln
   hr(sx - 3.5, sy, 1, .5, "#ff9a5a"); hr(sx + 2.5, sy, 1, .5, "#ff9a5a");                           // Bäckchen
   if (Math.random() < pv / 5000) particles.push({ k: "beam", x: sx, y: sy, tx: 120 + rnd(-50, 50), ty: 31, s: 0 });
-  wolke((t * 4) % (W + 60) - 40, 16, 1.3, false);
-  wolke((t * 2.5 + 170) % (W + 80) - 50, 30, .9, false);
-  wolke((t * 1.6 + 60) % (W + 90) - 60, 8, .7, false);
+  wolke((t * 4) % (W + 60) - 40, -8, 1.3, false);
+  wolke((t * 2.5 + 170) % (W + 80) - 50, 18, .9, false);
+  wolke((t * 1.6 + 60) % (W + 90) - 60, -16, .7, false);
 }
 
 // --- Garten statt Strasse (seit 22.11.2026): Rasen mit Mähstreifen, Trittsteine, Beet, Gartenzwerg, Hecke, Baum je Jahreszeit ---
@@ -1711,7 +1714,7 @@ function gws(t, night) {
 }
 
 // --- Figur: 16×42 halbe Pixel, schaut nach rechts (gespiegelt nach links); Beine und Arm werden bewegt ---
-const HELD_PAL = { O: "#101018", o: "#7ad8ff", T: "#35e0d8", k: "#1a1008", A: "#7a4a26", s: "#ffcc99", S: "#e0a070", a: "#5a3416", e: "#1a1008", w: "#f2f2f2", W: "#c8c8d0", j: "#ff4fa8", J: "#c8307e", b: "#2a2a2a", g: "#d8b030", m: "#b05a40" };
+const HELD_PAL = { O: "#101018", o: "#7ad8ff", T: "#35e0d8", B: "#5a3416", H: "#9a9fac", P: "#5a5f6c", k: "#1a1008", A: "#7a4a26", s: "#ffcc99", S: "#e0a070", a: "#5a3416", e: "#1a1008", w: "#f2f2f2", W: "#c8c8d0", j: "#7a7f8c", J: "#5a5f6c", b: "#2a2a2a", g: "#d8b030", m: "#b05a40" };
 const HELD = [
   "................",
   "................",
@@ -1724,22 +1727,22 @@ const HELD = [
   "...kaassOOOOk...",
   "..kaasssOoOOk...",
   "..kaSsssssssskk.",
-  "...kaSssssssssk.",
-  "...kaSsssssskk..",
-  "....kSssmmmsk...",
-  ".....kSsssskk...",
-  "......kSSSk.....",
-  "....kkwWwWwkk...",
-  "...kjjwwWwwjjk..",
-  "..kjjjjwwwjjjjk.",
-  "..kjJjjjwjjjjjk.",
-  "..kjJjjjwjjjjjk.",
+  "...kaBssssssssk.",
+  "...kaBBssBBBBk..",
+  "....kBBBmmmBk...",
+  ".....kBBBBBBk...",
+  "......kBBBk.....",
+  "....kkHHHHHkk...",
+  "...kjjHHjHHjjk..",
+  "..kjjjjwjwjjjjk.",
+  "..kjJjjwjwjjjjk.",
   "..kjJjjjjjjjjjk.",
-  "..kTTTTTTTTTTTk.",
-  "..kTTTTTTTTTTTk.",
   "..kjJjjjjjjjjjk.",
-  "..kbbbbbgbbbbbk.",
-  "..kjJjjjjjjjjjk.",
+  "..kjJjPPPPPjjjk.",
+  "..kjJjPjjjPjjjk.",
+  "..kjJjPPPPPjjjk.",
+  "..kjjjjjjjjjjjk.",
+  "..kJJJJJJJJJJJk.",
   "...kkkkkkkkkkk..",
 ];
 const HELD_SCHLAF = { 8: "...kaassOOOOk...", 9: "..kaasssOOOOk..." };
@@ -1751,7 +1754,7 @@ function hero_draw(t) {
   const zeilen = sleeping ? HELD.map((z, i) => HELD_SCHLAF[i] || z) : HELD;
   const ox = x - 4, oy = y - 21;
   // Beine (Hose) und Schuhe; beim Gehen schwingen sie gegeneinander
-  for (const [s, farbe, sch] of [[-1, "#5a7ab8", "#46629a"], [1, "#6a8ac8", "#5272ae"]]) {
+  for (const [s, farbe, sch] of [[-1, "#2a4f96", "#1f3d78"], [1, "#3460ac", "#26498a"]]) {   // Blue Jeans
     const off = walking ? Math.round(Math.sin(ph) * s * 3) / 2 : 0;
     const lx = ox + (s < 0 ? 2 : 4) + off * (sp ? -1 : 1);
     hr(lx, oy + 13.5, 2, 6.5, farbe); hr(lx, oy + 13.5, .5, 6.5, sch);
@@ -1762,7 +1765,7 @@ function hero_draw(t) {
   // Arm vorne: schwingt beim Gehen, sonst locker
   const arm = walking ? Math.round(Math.sin(ph + Math.PI) * 2) * .5 : 0;
   const ax = sp ? ox + 1 : ox + 5.5;
-  hr(ax + (sp ? -arm : arm) * .5, oy + 9, 1.5, 4, "#e8409a"); hr(ax + (sp ? -arm : arm) * .5, oy + 11, 1.5, .5, "#35e0d8"); hr(ax + (sp ? -arm : arm) * .5, oy + 9, .5, 4, "#b02a72");
+  hr(ax + (sp ? -arm : arm) * .5, oy + 9, 1.5, 4, "#7a7f8c"); hr(ax + (sp ? -arm : arm) * .5, oy + 12.5, 1.5, .5, "#5a5f6c"); hr(ax + (sp ? -arm : arm) * .5, oy + 9, .5, 4, "#5a5f6c");
   hr(ax + (sp ? -arm : arm), oy + 13, 1.5, 1.5, "#ffcc99");
   if (sleeping) {
     const z = (t * 6) % 12;
@@ -2057,7 +2060,7 @@ function stepHero(dt) {
 // ---------- Klicks in der Szene ----------
 cv.addEventListener("click", e => {
   const r = cv.getBoundingClientRect();
-  const x = (e.clientX - r.left) * W / r.width, y = (e.clientY - r.top) * H / r.height;
+  const x = (e.clientX - r.left) * W / r.width, y = (e.clientY - r.top) * H / r.height - OY;
   for (const d of devices) {
     const fy = FLOOR[d.slot.f] + (d.slot.dy || 0);
     if (Math.abs(x - d.slot.x) < 9 && y > fy - 24 && y < fy + 2) return interact(d);
@@ -2181,7 +2184,7 @@ const EREIGNISSE = [
       if (!sitzt) { const b = Math.floor(t * 8) % 2; R(x - 3 + b, y, 1, 1, "#cc6600"); R(x + 1 - b, y, 1, 1, "#cc6600"); }
       else if (Math.floor(t) % 3 === 0) ptext(g, "MIAU", x - 6, y - 13, "#ffffff");
     } },
-  { id: "voegel", dauer: 9, tag: true, hinten: true, start(e) { e.n = 3 + Math.floor(Math.random() * 4); e.y = rnd(15, 45); say(pick(["Zugvögel! Die fliegen auch ohne Benzin nach Süden.", "Vögel im Formationsflug. Ganz ohne Navi."]), "#aaddff"); },
+  { id: "voegel", dauer: 9, tag: true, hinten: true, start(e) { e.n = 3 + Math.floor(Math.random() * 4); e.y = rnd(-12, 30); say(pick(["Zugvögel! Die fliegen auch ohne Benzin nach Süden.", "Vögel im Formationsflug. Ganz ohne Navi."]), "#aaddff"); },
     draw(e, u, t) {
       for (let i = 0; i < e.n; i++) {
         const x = W + 10 - u * (W + 60) + Math.abs(i - e.n / 2) * 6, y = e.y + Math.abs(i - e.n / 2) * 3 + Math.sin(t * 2 + i) * 1.5, fl = Math.floor(t * 6 + i) % 2;
@@ -2200,7 +2203,7 @@ const EREIGNISSE = [
       const p = wirePoint(u), b = Math.floor(t * 10) % 2;
       R(p.x - 2, p.y - 3, 4, 2, "#aa5522"); R(p.x + 1, p.y - 4, 2, 2, "#aa5522"); R(p.x - 4, p.y - 6 + b, 2, 4, "#cc7733"); R(p.x + 2, p.y - 4, 1, 1, "#000");
     } },
-  { id: "ballon", dauer: 40, tag: true, hinten: true, start(e) { e.y = rnd(8, 22); say(pick(["Ein Heissluftballon. Die heizen mit Gas – wir mit Sonne.", "Ballon über dem See! Von dort oben sieht man unsere Panels glänzen."]), "#ffcc66"); },
+  { id: "ballon", dauer: 40, tag: true, hinten: true, start(e) { e.y = rnd(-14, 8); say(pick(["Ein Heissluftballon. Die heizen mit Gas – wir mit Sonne.", "Ballon über dem See! Von dort oben sieht man unsere Panels glänzen."]), "#ffcc66"); },
     draw(e, u, t) {
       const x = -20 + u * (W + 40), y = e.y + Math.sin(t * .8) * 2;
       for (let k = -5; k <= 5; k++) { const w = Math.round(Math.sqrt(36 - k * k) * 1.2); R(x - w, y + k, w * 2, 1, ["#ff5555", "#ffff55", "#5555ff"][Math.floor((k + 5) / 4) % 3]); }
@@ -2246,7 +2249,7 @@ const EREIGNISSE = [
       hr(x - 1.5, y - 1.5, 3, 1.5, "#3aa83a"); hr(x - 1, y - 2.5, 2, 1, "#4ac84a"); hr(x - 1, y - 3, .5, .5, "#000"); hr(x + .5, y - 3, .5, .5, "#000");
       hr(x - 2, y, 1, .5, "#2a882a"); hr(x + 1, y, 1, .5, "#2a882a");
     } },
-  { id: "feuerwerk", dauer: 10, nachtNur: true, hinten: true, start(e) { e.r = [0, 1, 2, 3].map(i => ({ x: rnd(30, 300), y: rnd(12, 40), t0: i * .22, c: pick(["#ff4fa8", "#35e0d8", "#ffd84a", "#ffffff", "#aa77ff"]) })); say(pick(["Feuerwerk über dem See! Hoffentlich nicht mit Solarstrom bezahlt.", "Ooooh! Aaaah! Feuerwerk über Uerikon."]), "#ffd84a"); },
+  { id: "feuerwerk", dauer: 10, nachtNur: true, hinten: true, start(e) { e.r = [0, 1, 2, 3].map(i => ({ x: rnd(30, 300), y: rnd(-15, 25), t0: i * .22, c: pick(["#ff4fa8", "#35e0d8", "#ffd84a", "#ffffff", "#aa77ff"]) })); say(pick(["Feuerwerk über dem See! Hoffentlich nicht mit Solarstrom bezahlt.", "Ooooh! Aaaah! Feuerwerk über Uerikon."]), "#ffd84a"); },
     draw(e, u, t) {
       for (const r of e.r) {
         const v = (u - r.t0) / .35; if (v < 0 || v > 1.6) continue;
@@ -2286,7 +2289,7 @@ const EREIGNISSE = [
     } },
   { id: "samichlaus", dauer: 12, nachtNur: true, monat: 11, hinten: true, start() { say("Ho ho ho! Der Schlitten fährt elektrisch – mit Rentierkraft.", "#ff5555"); },
     draw(e, u, t) {
-      const x = W + 20 - u * (W + 80), y = 18 + Math.sin(u * 8) * 4;
+      const x = W + 20 - u * (W + 80), y = -2 + Math.sin(u * 8) * 4;
       R(x, y, 10, 4, "#cc2222"); R(x + 2, y - 3, 3, 3, "#cc2222"); R(x + 2, y - 4, 3, 1, "#ffffff"); R(x - 1, y + 4, 12, 1, "#ffcc00");
       for (let i = 0; i < 2; i++) { const rx = x - 10 - i * 9; R(rx, y + 1, 6, 2, "#885522"); R(rx - 1, y - 1, 2, 2, "#885522"); R(rx - 1, y - 2, 1, 1, i ? "#885522" : "#ff3333"); }
       R(x - 22, y + 2, 22, 1, "#ccaa66");
@@ -2343,7 +2346,7 @@ function frame(now) {
   const t = now / 1000;
   const ok = !!(S && S.fronius_ok);
   const night = isNight();
-  g.setTransform(SK, 0, 0, SK, 0, 0); g.imageSmoothingEnabled = false;
+  g.setTransform(SK, 0, 0, SK, 0, OY * SK); g.imageSmoothingEnabled = false;
   sky(t, ok); ereignisse(t, night, true); ground(night); baumFall(t); house(t, ok, night); gws(t, night);
   drawDevices(t);
   for (const d of devices) d.wob = Math.min(1, d.wob + dt);
