@@ -437,7 +437,7 @@ const cv = document.getElementById("scene");
 let g = cv.getContext("2d");
 // Monitor-Modus (?monitor): nur die Szene, ganzzahlig hochskaliert (SK Bildpunkte je Szenenpixel)
 const MON = new URLSearchParams(location.search).has("monitor");
-let SK = 2;                 // Bildpunkte je Szenenpixel; mindestens 2, weil die Grafik halbe Pixel nutzt
+let SK = 4;                 // Bildpunkte je Szenenpixel; gerade, weil die Grafik halbe Pixel nutzt (4: auch verkleinerte Geräte bleiben scharf)
 if (!MON) { cv.width = W * SK; cv.height = H * SK; }
 const $ = id => document.getElementById(id);
 const R = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
@@ -1604,7 +1604,7 @@ function house(t, ok, night) {
   hr(221, 114, 6, 1.5, "#40ff60");
   // Sparschwein
   const pb = piggyBounce > 0 ? -Math.round(Math.sin(piggyBounce * 20) * 4) / 2 : 0;
-  schwein(PIGGY.x, FLOOR[0] + pb, t);
+  skaliert(PIGGY.x, FLOOR[0], .5, () => schwein(PIGGY.x, FLOOR[0] + pb, t));
 }
 
 // Sparschwein, niedlich: runder Körper, grosser Kopf, Kulleraugen, Bäckchen, Ringelschwanz, Münzschlitz
@@ -1934,11 +1934,19 @@ Object.assign(SPR, {
   },
 });
 
+// Grössenverhältnis zur Figur (21 px ≈ 1.80 m): Faktor je Gerät, skaliert um den Fusspunkt
+const GROESSE = { pc: .5, router: .6, switch: .6, nuc: .6, fan: .6, washer: .75, dryer: .75, spueler: .75, ofen: .75, boxen: .75,
+  herd: .9, laptop: .8, kettle: .8, beamer: .8, lader: .8, unbekannt: .7, lamp: .9, hue: .9 };
+function skaliert(x, y, k, zeichne) {
+  if (k === 1) return zeichne();
+  g.save(); g.translate(x, y); g.scale(k, k); g.translate(-x, -y);
+  try { zeichne(); } finally { g.restore(); }
+}
 function drawDevices(t) {
   for (const d of devices) {
     const y = FLOOR[d.slot.f];
     const wob = d.wob < 1 ? Math.round(Math.sin(d.wob * 30) * 2 * (1 - d.wob)) : 0;
-    SPR[d.spr](d.slot.x, y + wob, t, d.w);
+    skaliert(d.slot.x, y, GROESSE[d.spr] || 1, () => SPR[d.spr](d.slot.x, y + wob, t, d.w));
   }
 }
 
@@ -1954,8 +1962,8 @@ function spawn(dt) {
     while (coinAcc >= 1) {
       coinAcc--;
       const toHouse = S.einspeisung_w > 0;
-      const a = toHouse ? { x: 287, y: 116 } : { x: PIGGY.x, y: FLOOR[0] - 10 };
-      const b = toHouse ? { x: PIGGY.x, y: FLOOR[0] - 10 } : { x: 287, y: 116 };
+      const a = toHouse ? { x: 287, y: 116 } : { x: PIGGY.x, y: FLOOR[0] - 6 };
+      const b = toHouse ? { x: PIGGY.x, y: FLOOR[0] - 6 } : { x: 287, y: 116 };
       coins.push({ a, b, s: 0, v: .45 + Math.random() * .2, toHouse, h: 30 + Math.random() * 25 });
     }
   }
@@ -1981,7 +1989,7 @@ function stepParticles(dt, t) {
     c.s += c.v * dt;
     if (c.s >= 1) {
       coins.splice(i, 1);
-      if (c.toHouse) { piggyBounce = .3; floaters.push({ x: PIGGY.x - 6, y: FLOOR[0] - 16, txt: "OINK", c: "#ff99cc", life: 1 }); }
+      if (c.toHouse) { piggyBounce = .3; floaters.push({ x: PIGGY.x - 6, y: FLOOR[0] - 11, txt: "OINK", c: "#ff99cc", life: 1 }); }
       else { gwsBounce = .3; floaters.push({ x: 280, y: 106, txt: "+CHF", c: "#ff5555", life: 1 }); }
       continue;
     }
