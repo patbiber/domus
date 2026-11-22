@@ -524,7 +524,8 @@ const PLATZ = {
   waschmaschine: { x: 179, f: 0 }, tumbler: { x: 190, f: 0 }, ventilator: { x: 204, f: 0, dy: -20 },
 };
 const SLOTS = [{ x: 145, f: 1 }, { x: 204, f: 1 }, { x: 74, f: 0 }, { x: 200, f: 0 }, { x: 110, f: 1 }, { x: 60, f: 0 }];   // für Gespenster, Unbekanntes
-const PIGGY = { x: 112, f: 0, dy: -6 };   // steht auf dem Tischchen im Wohnzimmer
+const PIGGY = { x: 248, f: 0, dy: 10 };   // steht im Garten rechts vom Haus
+const PIGGY_Y = () => FLOOR[0] + PIGGY.dy;
 
 // ---------- Zustand ----------
 let S = null;               // letzter /api/status
@@ -1239,7 +1240,7 @@ const dachHW = y => 50 + (y - 10) * 1.4;     // halbe Dachbreite bei y (Mitte x 
 [[15.5, 7], [24, 8], [32.5, 9]].forEach(([y, n]) => {
   for (let i = 0; i < n; i++) PANEL_ROWS.push({ x: 120 - n * (PW + 1) / 2 + i * (PW + 1) + .5, y });
 });
-const WIRE = [{ x: 224, y: 51 }, { x: 241, y: 36 }, { x: 272.5, y: 108 }];
+const WIRE = [{ x: 224, y: 102 }, { x: 241, y: 36 }, { x: 272.5, y: 108 }];   // Zähler – Mast – GWS
 function wirePoint(s) { // s 0..1 über beide Abschnitte, mit Durchhang
   const seg = s < .45 ? 0 : 1, u = seg ? (s - .45) / .55 : s / .45;
   const a = WIRE[seg], b = WIRE[seg + 1];
@@ -1529,7 +1530,6 @@ function hausZeichnen(ok, night) {
     if (k < 2) hr(kx + 8.75, 99.5, .5, 12, mix("#d0d0d8"));
   }
   hr(64.5, 112, 29, .5, mix("#7a7a84")); hr(70, 112.5, 3, .5, mix("#3a6ad0")); hr(74, 112.5, 3, .5, mix("#ff5555"));
-  hr(107, 123, 10, 1, mix("#f4f4f8")); hr(107, 123, 10, .5, mix("#ffffff")); hr(111.5, 124, 1, 5, mix("#3a3a44")); hr(109, 128.5, 6, .5, mix("#3a3a44"));   // Tischchen
   pflanze(56, 129, 1.1);
   // Küche: Fliesenspiegel, Oberschränke, Abzugshaube
   hr(122.5, 106, 89.5, 13, mix("#f8f8f4"));
@@ -1998,8 +1998,8 @@ function spawn(dt) {
     while (coinAcc >= 1) {
       coinAcc--;
       const toHouse = S.einspeisung_w > 0;
-      const a = toHouse ? { x: 287, y: 116 } : { x: PIGGY.x, y: FLOOR[0] - 11 };
-      const b = toHouse ? { x: PIGGY.x, y: FLOOR[0] - 11 } : { x: 287, y: 116 };
+      const a = toHouse ? { x: 287, y: 116 } : { x: PIGGY.x, y: PIGGY_Y() - 5 };
+      const b = toHouse ? { x: PIGGY.x, y: PIGGY_Y() - 5 } : { x: 287, y: 116 };
       coins.push({ a, b, s: 0, v: .45 + Math.random() * .2, toHouse, h: 30 + Math.random() * 25 });
     }
   }
@@ -2025,7 +2025,7 @@ function stepParticles(dt, t) {
     c.s += c.v * dt;
     if (c.s >= 1) {
       coins.splice(i, 1);
-      if (c.toHouse) { piggyBounce = .3; floaters.push({ x: PIGGY.x - 6, y: FLOOR[0] - 17, txt: "OINK", c: "#ff99cc", life: 1 }); }
+      if (c.toHouse) { piggyBounce = .3; floaters.push({ x: PIGGY.x - 6, y: PIGGY_Y() - 12, txt: "OINK", c: "#ff99cc", life: 1 }); }
       else { gwsBounce = .3; floaters.push({ x: 280, y: 106, txt: "+CHF", c: "#ff5555", life: 1 }); }
       continue;
     }
@@ -2064,7 +2064,7 @@ cv.addEventListener("click", e => {
   }
   if (x > 270 && x < 306 && y > 104 && y < 133) { sentence(`${verb} GWS`); return say(S && S.tarif ? `Die Gemeindewerke Stäfa. Verkaufen mir Strom für ${(S.tarif.bezug_chf_kwh * 100).toFixed(2)} Rp/kWh und zahlen ${(S.tarif.rueckliefer_chf_kwh * 100).toFixed(0)} Rp/kWh zurück.` : "Die Gemeindewerke Stäfa.", "#ffffff"); }
   if (x >= 216 && x <= 232 && y >= 100 && y <= 120) { sentence(`${verb} Stromzähler`); return say(!S || !S.fronius_ok ? "Keine Daten vom Zähler." : S.netz_w < 0 ? `Der Zähler dreht rückwärts! ${fmtW(-S.netz_w)} gehen ans Netz.` : `Der Zähler dreht vorwärts. ${fmtW(S.netz_w)} kommen aus dem Netz.`); }
-  if (Math.abs(x - PIGGY.x) < 6 && y > FLOOR[0] - 14 && y < FLOOR[0] - 4) { sentence(`${verb} Sparschwein`); return walkTo(PIGGY.x - 10, 0, () => say(`Mein Sparschwein. Seit du zuschaust: ${(session >= 0 ? "+" : "") + session.toFixed(4)} CHF. Oink.`, "#ff99cc")); }
+  if (Math.abs(x - PIGGY.x) < 6 && y > PIGGY_Y() - 9 && y < PIGGY_Y() + 1) { sentence(`${verb} Sparschwein`); return walkTo(206, 0, () => say(`Mein Sparschwein. Seit du zuschaust: ${(session >= 0 ? "+" : "") + session.toFixed(4)} CHF. Oink.`, "#ff99cc")); }
   if (y < 44 && x > 30 && x < 200) { sentence(`${verb} Solaranlage`); return say(S && S.fronius_ok ? (isNight() ? `Die Panels schlafen. Heute haben sie ${S.pv_heute_kwh.toFixed(2)} kWh geliefert.` : `Die Panels liefern ${fmtW(S.pv_w)}. Heute schon ${S.pv_heute_kwh.toFixed(2)} kWh.`) : "Keine Daten von den Panels."); }
   if (y < 118 && x > 40 && x < 190) {
     const f = y < 81 ? 1 : 0;
