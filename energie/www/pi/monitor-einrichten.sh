@@ -1,13 +1,13 @@
 #!/bin/bash
 # homi-Monitor: richtet einen Raspberry Pi (Raspberry Pi OS Lite, Bookworm oder Trixie) als Anzeige ohne Bedienung ein.
-# Zeigt http://192.168.1.23:8099/monitor.html im Vollbild (cage + Chromium), Bildschirm nachts aus.
+# Zeigt http://192.168.1.23:8099/monitor.html im Vollbild (cage + Chromium); nachts Ruhe: Browser beendet, Bildschirm aus.
 # Aufruf auf dem Pi (als normaler Benutzer mit sudo):
 #   curl -fsSL http://192.168.1.23:8099/pi/monitor-einrichten.sh | sudo bash
 # Mehrfach ausführen schadet nicht. Anleitung: monitor/README.md im domus-Repo.
 set -euo pipefail
 
 URL="${HOMI_URL:-http://192.168.1.23:8099/monitor.html}"
-AUS="${HOMI_AUS:-23}"          # Bildschirm aus um … Uhr
+AUS="${HOMI_AUS:-22}"          # Nachtruhe ab … Uhr
 AN="${HOMI_AN:-6}"             # … und wieder an
 NUTZER="${HOMI_NUTZER:-${SUDO_USER:-homi}}"
 
@@ -34,11 +34,30 @@ cat >/etc/chromium/policies/managed/homi-monitor.json <<'JSON'
  "AutofillAddressEnabled": false, "PromotionsEnabled": false, "MetricsReportingEnabled": false}
 JSON
 
+UID_N=$(id -u "$NUTZER")
+echo "== Nachtruhe: ${AUS}–${AN} Uhr kein Browser, Bildschirm aus"
+cat >/usr/local/bin/homi-nachtruhe <<EOF
+#!/bin/bash
+# Exit 0, wenn jetzt Nachtruhe ist (${AUS}–${AN} Uhr). Ausnahme bis zur nächsten Nachtruhe: homi-bildschirm an
+[ -e /run/user/$UID_N/homi-wach ] && exit 1
+H=\$(date +%-H)
+if [ $AUS -gt $AN ]; then [ \$H -ge $AUS ] || [ \$H -lt $AN ]; else [ \$H -ge $AUS ] && [ \$H -lt $AN ]; fi
+EOF
+cat >/usr/local/bin/homi-nacht <<'EOF'
+#!/bin/bash
+# läuft statt des Browsers in cage: alle Ausgänge aus, warten bis zum Morgen, dann beenden (homi-monitor startet den Browser)
+sleep 2
+for o in $(wlr-randr 2>/dev/null | grep -E '^[^ ]' | cut -d' ' -f1); do wlr-randr --output "$o" --off; done
+while /usr/local/bin/homi-nachtruhe; do sleep 30; done
+EOF
+chmod 755 /usr/local/bin/homi-nachtruhe /usr/local/bin/homi-nacht
+
 echo "== Startskript"
 cat >/usr/local/bin/homi-monitor <<EOF
 #!/bin/bash
 # startet den Browser im Vollbild; läuft auf tty1 nach der automatischen Anmeldung
 URL="$URL"
+/usr/local/bin/homi-nachtruhe && exec cage -s -- /usr/local/bin/homi-nacht   # nachts nur ein leerer, ausgeschalteter Bildschirm
 until curl -fs -o /dev/null -m 5 "\$URL"; do sleep 5; done      # warten, bis Netz und homi da sind
 exec cage -s -- $BROWSER --kiosk --noerrdialogs --disable-infobars --no-first-run --incognito \\
   --disable-translate --disable-features=Translate,TranslateUI --check-for-update-interval=31536000 \\
@@ -46,11 +65,11 @@ exec cage -s -- $BROWSER --kiosk --noerrdialogs --disable-infobars --no-first-ru
 EOF
 chmod 755 /usr/local/bin/homi-monitor
 
-# Bildschirm an/aus (alle angeschlossenen Ausgänge), aus cron und von Hand: homi-bildschirm an|aus
-UID_N=$(id -u "$NUTZER")
+# Bildschirm an/aus von Hand: homi-bildschirm an|aus («an» in der Nachtruhe startet den Browser bis zur nächsten Nachtruhe)
 cat >/usr/local/bin/homi-bildschirm <<EOF
 #!/bin/bash
 export XDG_RUNTIME_DIR=/run/user/$UID_N WAYLAND_DISPLAY=wayland-0
+if [ "\$1" = an ] && /usr/local/bin/homi-nachtruhe; then touch \$XDG_RUNTIME_DIR/homi-wach; pkill -x cage; exit; fi
 [ "\$1" = aus ] && S=--off || S=--on
 for o in \$(wlr-randr 2>/dev/null | grep -E '^[^ ]' | cut -d' ' -f1); do wlr-randr --output "\$o" \$S; done
 EOF
@@ -84,9 +103,8 @@ fi
 
 echo "== Nachtruhe ${AUS}–${AN} Uhr, Neustart sonntags 04:30"
 cat >/etc/cron.d/homi-monitor <<EOF
-# homi-Monitor: Bildschirm nachts aus, wöchentlicher Neustart
-0 $AUS * * * $NUTZER /usr/local/bin/homi-bildschirm aus
-0 $AN * * * $NUTZER /usr/local/bin/homi-bildschirm an
+# homi-Monitor: Nachtruhe ab $AUS Uhr (Browser zu, Bildschirm aus; um $AN Uhr startet er von selbst), wöchentlicher Neustart
+0 $AUS * * * $NUTZER rm -f /run/user/$UID_N/homi-wach; pkill -x cage
 30 4 * * 0 root /sbin/reboot
 EOF
 

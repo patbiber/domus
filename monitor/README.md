@@ -12,7 +12,8 @@ Die Anzeige ist **http://192.168.1.23:8099/monitor.html** (`energie/www/monitor.
 - **Dauerbetrieb:**
   - Gegen Einbrennen verschiebt sich alles alle 3 Minuten um ein paar Pixel.
   - Die Seite lädt sich jede Nacht um 4 Uhr neu.
-  - Der Bildschirm ist von 23 bis 6 Uhr aus.
+  - **Nachtruhe von 22 bis 6 Uhr:** Der Browser wird beendet, der Bildschirm bekommt kein Signal und geht in den Standby;
+    der Pi selbst läuft im Leerlauf weiter (SSH bleibt erreichbar). Um 6 Uhr startet die Anzeige von selbst.
   - Der Pi startet sonntags um 04:30 neu.
 
 ## Was es braucht
@@ -68,7 +69,7 @@ abziehen.
 Das Skript (`energie/www/pi/monitor-einrichten.sh`) richtet ein:
 - Zeitzone;
 - Chromium im Vollbild mit `cage`, ohne Desktop, startet von selbst und bei einem Absturz neu;
-- Bildschirm aus von 23 bis 6 Uhr (`/etc/cron.d/homi-monitor`);
+- Nachtruhe von 22 bis 6 Uhr: kein Browser, Bildschirm aus (`homi-nachtruhe`, `homi-nacht`, `/etc/cron.d/homi-monitor`);
 - Watchdog: Der Pi startet neu, wenn er hängt;
 - Protokoll nur im Arbeitsspeicher, damit die SD-Karte geschont wird;
 - automatische Sicherheitsupdates.
@@ -77,7 +78,10 @@ Andere Zeiten lassen sich beim Aufruf mitgeben, z. B. `… | sudo HOMI_AUS=22 HO
 
 ## Im Betrieb
 
-- **Bildschirm von Hand an/aus** (per SSH): `homi-bildschirm an` / `homi-bildschirm aus`.
+- **Bildschirm von Hand an/aus** (per SSH): `homi-bildschirm an` / `homi-bildschirm aus`. In der Nachtruhe startet
+  `homi-bildschirm an` die Anzeige bis zur nächsten Nachtruhe um 22 Uhr.
+- **Ganz ausschalten** kann sich ein Pi 4 nicht selbst: Er hat keine Uhr, die ihn am Morgen wieder einschaltet. Das ginge
+  nur mit einer schaltbaren Steckdose. Im Leerlauf braucht er rund 3 W.
 - **Neue Anzeige:** Änderungen an `monitor.html` kommen spätestens nachts um 4 Uhr auf den Bildschirm.
   Sofort geht es mit `ssh homi-monitor sudo reboot`.
 - **Zugang vom NUC:** `ssh homi-monitor`. Eintrag in `~/.ssh/config`, Schlüssel `~/.ssh/domus_monitor`.
