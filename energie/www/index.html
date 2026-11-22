@@ -1230,9 +1230,10 @@ function wander() {
 
 // ---------- Zeichnen: Szene ----------
 const STARS = Array.from({ length: 40 }, () => ({ x: Math.random() * W, y: Math.random() * 80, p: Math.random() * 6 }));
-const PANEL_ROWS = [], PW = 11, PH = 5;      // Solarmodule (weniger, grösser; Dach von y 10 bis 50, Mitte x 120)
-for (const y of [22, 29, 36]) {
-  const hw = (y + PH - 10) / 40 * 104 - 4, n = Math.min(6, Math.floor((hw * 2 - 4) / (PW + 1)));
+const PANEL_ROWS = [], PW = 13, PH = 5;      // Solarmodule als Trapezfeld, passend zum Walmdach (First x 70–170 auf y 10, Traufe y 50)
+const dachHW = y => 50 + (y - 10) * 1.4;     // halbe Dachbreite bei y (Mitte x 120)
+for (const y of [19, 25.5, 32]) {
+  const n = Math.floor((dachHW(y) * 2 - 30) / (PW + 1));
   for (let i = 0; i < n; i++) PANEL_ROWS.push({ x: 120 - n * (PW + 1) / 2 + i * (PW + 1) + .5, y });
 }
 const WIRE = [{ x: 224, y: 51 }, { x: 241, y: 36 }, { x: 272.5, y: 108 }];
@@ -1467,9 +1468,9 @@ function hausZeichnen(ok, night) {
   hr(24, 129, 192, 3, mix("#3a3a46"));
   // Innenwände weiss mit Bilderleiste, Sockelleiste, weichem Schatten
   for (const [y0, y1] of [[52, 90], [94, 129]]) {
-    hr(28, y0, 184, y1 - y0, mix("#fbfbf8"));
-    hr(28, y0, 184, 1, mix("#e2e2dc")); hr(28, y0 + 3, 184, .5, mix("#d6d6ce"));
-    hr(28, y1 - 3, 184, 2, mix("#ececE6".toLowerCase())); hr(28, y1 - 1.5, 184, 1.5, mix("#cfcfc8"));
+    hr(28, y0, 184, y1 - y0, mix(y0 < 60 ? "#e9e4d8" : "#dde6e6"));
+    hr(28, y0, 184, 1.5, mix("#c8c2b4")); hr(28, y0 + 3, 184, .5, mix("#c4bcaa"));
+    hr(28, y1 - 2.5, 184, 1, mix("#c8c2b4")); hr(28, y1 - 1.5, 184, 1.5, mix("#5a5a66"));
   }
   hr(28, 111, 184, .5, mix(PINK));                               // Neonstreifen EG
   // Fenster mit Rahmen, Glas, Sprosse; tags Himmel, nachts Licht oder dunkel
@@ -1509,7 +1510,7 @@ function hausZeichnen(ok, night) {
   hr(101, 122, 32, 4, mix("#ff4fa8")); hr(116.75, 122, .5, 4, mix("#b82a72")); hr(100, 126, 1, 3, "#222"); hr(133, 126, 1, 3, "#222");
   hr(103, 119, 5, 3, mix(TUERKIS)); hr(103, 119, 5, .5, mix("#a8fff8"));   // Kissen
   // Decke/Boden OG: weisse Platte mit Neon darunter, Treppenloch links
-  hr(62, 90, 150, 4, mix("#e8e4dc")); hr(62, 90, 150, .5, mix("#ffffff")); hr(62, 93.5, 150, .5, mix("#bcb6aa"));
+  hr(62, 90, 150, 4, mix("#8a8a96")); hr(62, 90, 150, .5, mix("#b4b4c0")); hr(62, 93.5, 150, .5, mix("#4a4a56"));
   hr(64, 94, 146, .5, night ? TUERKIS : mix("#7ad8d0"));
   // Boden EG: Schachbrett schwarz-weiss, Teppich
   for (let x = 28; x < 212; x += 2) for (let y = 129; y < 132; y += 1.5) hr(x, y, 2, 1.5, ((x / 2 + y / 1.5) | 0) % 2 ? mix("#202028") : mix("#f0f0f0"));
@@ -1522,16 +1523,17 @@ function hausZeichnen(ok, night) {
   g.strokeStyle = mix("#e0e4ec"); g.lineWidth = .5; g.beginPath(); g.moveTo(35.5, 120); g.lineTo(62.5, 86); g.stroke();
   // Dach: anthrazit, Ziegelreihen, Neon an der Traufe
   for (let y = 10; y <= 50; y += .5) {
-    const hw = (y - 10) / 40 * 104, reihe = Math.floor((y - 10) / 2);
+    const hw = dachHW(y), reihe = Math.floor((y - 10) / 2);
     hr(120 - hw, y, hw * 2, .5, (y - 10) % 2 >= 1.5 ? mix("#24242e") : (y - 10) % 2 < .5 ? mix("#5a5a6a") : mix("#40404e"));
     if ((y - 10) % 2 < 1.5) for (let x = 120 - hw + (reihe % 2) * 1.5; x < 120 + hw; x += 3) hr(x, y, .5, .5, mix("#2c2c38"));
   }
-  hr(118, 9, 4, 1.5, mix("#22222a"));
+  hr(70, 9, 100, 1.5, mix("#22222a")); hr(70, 9, 100, .5, mix("#5a5a6a"));
+  for (let y = 10; y < 50; y += .5) { const hw = dachHW(y); hr(120 - hw, y, 1, .5, mix("#1c1c26")); hr(120 + hw - 1, y, 1, .5, mix("#1c1c26")); }   // Grate
   hr(14, 50, 212, 1.5, "#2a2a34");
   if (night) { g.fillStyle = "rgba(255,79,168,0.35)"; g.fillRect(14, 49, 212, 4); }
   hr(14, 51, 212, .5, PINK);
   // Kamin
-  hr(168, 18, 8, 13, mix("#f2eee6")); hr(168, 18, 1, 13, mix("#d8d2c6")); hr(167, 16, 10, 2, mix(TUERKIS)); hr(167, 16, 10, .5, mix("#a8fff8"));
+  hr(188, 16, 7, 14, mix("#f2eee6")); hr(188, 16, 1, 14, mix("#d8d2c6")); hr(187, 14, 9, 2, mix(TUERKIS)); hr(187, 14, 9, .5, mix("#a8fff8"));
   // Neon an den Hausecken
   if (night) { g.fillStyle = "rgba(53,224,216,0.35)"; g.fillRect(23.5, 53, 2, 76); g.fillRect(214.5, 53, 2, 76); }
   hr(24.5, 53, .5, 76, TUERKIS); hr(215, 53, .5, 76, TUERKIS);
@@ -1578,6 +1580,7 @@ function hueLampen(night) {
 }
 // UniFi-Access-Points an der Decke: weisse Scheibe, blauer LED-Ring (blinkt sanft)
 function accessPoint(x, y, t) {
+  hr(x - 4.5, y, 9, 2.5, "#4a4a56");
   hr(x - 4, y, 8, 1.5, "#f4f4f6"); hr(x - 3.5, y + 1.5, 7, .5, "#d8d8de"); hr(x - 4, y, 8, .5, "#ffffff");
   const a = .55 + .45 * Math.sin(t * 1.6 + x);
   g.fillStyle = `rgba(60,160,255,${a})`; g.fillRect(x - 2.5, y + 1.5, 5, .5);
@@ -1788,7 +1791,7 @@ const SPR = {
 };
 
 // Geräte in doppelter Auflösung (seit 22.11.2026); x = Mitte, y = Boden. Ersetzt die groben Sprites gleichen Namens.
-const tisch = (x, y, b = 12) => { hr(x - b / 2, y - 9, b, 1, "#d8d8de"); hr(x - b / 2, y - 9, b, .5, "#f4f4f8"); hr(x - b / 2 + .5, y - 8, .5, 8, "#3a3a44"); hr(x + b / 2 - 1, y - 8, .5, 8, "#3a3a44"); };
+const tisch = (x, y, b = 12) => { hr(x - b / 2 - .5, y - 9.5, b + 1, 2, "#4a4a56"); hr(x - b / 2, y - 9, b, 1, "#d8d8de"); hr(x - b / 2, y - 9, b, .5, "#f4f4f8"); hr(x - b / 2 + .5, y - 8, .5, 8, "#3a3a44"); hr(x + b / 2 - 1, y - 8, .5, 8, "#3a3a44"); };
 Object.assign(SPR, {
   router(x, y, t) {
     hr(x - 5, y - 3, 10, 3, "#1e1e26"); hr(x - 5, y - 3, 10, .5, "#44444f"); hr(x - 4.5, y - .5, 1, .5, "#000"); hr(x + 3.5, y - .5, 1, .5, "#000");
@@ -1797,10 +1800,12 @@ Object.assign(SPR, {
     if (Math.sin(t * 2) > .3) for (let k = 1; k < 3; k++) { hr(x - 4.5 - k, y - 10 - k, .5, .5, "#9ad8ff"); hr(x + 4 + k, y - 10 - k, .5, .5, "#9ad8ff"); }
   },
   switch(x, y, t) {
+    hr(x - 6.5, y - 4, 13, 4, "#4a4a56");
     hr(x - 6, y - 3.5, 12, 3.5, "#d8d8de"); hr(x - 6, y - 3.5, 12, .5, "#f4f4f8"); hr(x - 6, y - .5, 12, .5, "#a8a8b0");
     for (let i = 0; i < 6; i++) { hr(x - 5.5 + i * 1.8, y - 2.5, 1.2, 1, "#2a2a32"); if (Math.sin(t * (7 + i * 3) + i) > .2) hr(x - 5.5 + i * 1.8, y - 3, .5, .5, i % 2 ? "#ffaa33" : "#55ff55"); }
   },
   fridge(x, y, t) {
+    hr(x - 6, y - 21.5, 12, 21.5, "#4a4a56");
     hr(x - 5.5, y - 21, 11, 21, "#f4f4f6"); hr(x - 5.5, y - 21, .5, 21, "#ffffff"); hr(x + 5, y - 21, .5, 21, "#c8c8d0");
     hr(x - 5.5, y - 14, 11, .5, "#b8b8c0"); hr(x + 3, y - 19.5, .5, 4, "#9a9aa4"); hr(x + 3, y - 12.5, .5, 6, "#9a9aa4");
     hr(x - 3, y - 18, 1.5, 1.5, "#ff4fa8"); hr(x - 1, y - 17, 1.5, 1.5, "#35e0d8"); hr(x - 3, y - 11, 2.5, 3, "#ffffff"); hr(x - 2.5, y - 10.5, 1.5, .5, "#ff5555");   // Magnete, Zettel
@@ -1808,24 +1813,28 @@ Object.assign(SPR, {
     if (Math.sin(t * 30) > .7) hr(x + 6, y - 5, .5, .5, "#ccc");
   },
   fan(x, y, t) {   // Abluftventilator an der Wand
+    hr(x - 5.5, y - 20.5, 11, 11, "#4a4a56");
     hr(x - 5, y - 20, 10, 10, "#f0f0f2"); hr(x - 5, y - 20, 10, .5, "#ffffff"); hr(x - 5, y - 10.5, 10, .5, "#c0c0c8");
     scheibe(x, y - 15, 3.5, "#9a9aa4"); const a = t * 14;
     for (let i = 0; i < 3; i++) for (let k = .5; k < 3; k += .5) hr(x + Math.cos(a + i * 2.09) * k - .25, y - 15 + Math.sin(a + i * 2.09) * k - .25, .5, .5, "#4a4a54");
     hr(x - .5, y - 15.5, 1, 1, "#2a2a32");
   },
   heater(x, y, t) {   // Infrarot-Heizpaneel, glüht
+    hr(x - 7.5, y - 14.5, 15, 12, "#4a4a56");
     hr(x - 7, y - 14, 14, 11, "#e8e8ec"); hr(x - 6.5, y - 13.5, 13, 10, "#ffffff");
     for (let k = 0; k < 10; k += .5) { const v = .5 + .5 * Math.sin(t * 3 + k * .6); g.fillStyle = `rgba(255,${80 + v * 60},40,${.25 + v * .35})`; g.fillRect(x - 6.5, y - 13.5 + k, 13, .5); }
     hr(x - 5, y - 3, .5, 3, "#9a9aa4"); hr(x + 4.5, y - 3, .5, 3, "#9a9aa4");
     for (let i = 0; i < 3; i++) { const dy = (t * 6 + i * 2) % 5; hr(x - 4 + i * 4 + Math.sin(t * 4 + i), y - 16 - dy, .5, 1, "#ff9a66"); }
   },
   herd(x, y, t) {
+    hr(x - 7.5, y - 9.5, 15, 9.5, "#4a4a56");
     hr(x - 7, y - 9, 14, 9, "#f4f4f6"); hr(x - 7, y - 9, 14, .5, "#ffffff"); hr(x - 6.5, y - 7, 13, .5, "#c8c8d0"); hr(x - 2, y - 5, 4, .5, "#9a9aa4");
     hr(x - 7, y - 10, 14, 1, "#111"); hr(x - 5, y - 10, 4, .5, "#ff3333"); hr(x + 1, y - 10, 4, .5, Math.sin(t * 5) > 0 ? "#ff5533" : "#aa2222");
     hr(x - 6, y - 14, 6, 4, "#c8ccd6"); hr(x - 6, y - 14, 6, .5, "#eef0f6"); hr(x - 7, y - 13, 1, .5, "#555"); hr(x, y - 13, 1, .5, "#555");   // Pfanne
     for (let i = 0; i < 3; i++) hr(x - 4.5 + i * 1.5 + Math.sin(t * 3 + i) * .5, y - 16 - ((t * 7 + i * 2) % 5), .5, .5, "#e8e8e8");
   },
   ofen(x, y, t) {
+    hr(x - 6.5, y - 14.5, 13, 14.5, "#4a4a56");
     hr(x - 6, y - 14, 12, 14, "#c8ccd6"); hr(x - 6, y - 14, 12, .5, "#eef0f6"); hr(x - 6, y - 14, 12, 2, "#2a2a32");
     hr(x - 4.5, y - 13.5, .5, .5, "#ff5555"); hr(x - 3, y - 13.5, 1, .5, "#55ff55");
     hr(x - 4.5, y - 11, 9, 8, "#1a1a20"); hr(x - 4, y - 10.5, 8, 7, Math.sin(t * 3) > 0 ? "#ff8833" : "#e86a22"); hr(x - 3, y - 6, 6, 1.5, "#d8a050");   // Pizza
@@ -1839,12 +1848,14 @@ Object.assign(SPR, {
     for (let i = 0; i < 4; i++) hr(x - 1 + Math.sin(t * 4 + i) * 2, y - 18 - ((t * 9 + i * 3) % 9), .5, .5, "#ffffff");
   },
   spueler(x, y, t) {
+    hr(x - 6.5, y - 14.5, 13, 14.5, "#4a4a56");
     hr(x - 6, y - 14, 12, 14, "#f4f4f6"); hr(x - 6, y - 14, 12, .5, "#ffffff"); hr(x - 6, y - 14, 12, 2, "#c8c8d0");
     hr(x - 5, y - 13.5, 3, .5, "#2a2a32"); hr(x + 3, y - 13.5, .5, .5, "#55ff55"); hr(x - 3, y - 10, 6, .5, "#9a9aa4");
     for (let i = 0; i < 4; i++) if (Math.sin(t * 6 + i * 2) > .3) { const by = (t * 4 + i) % 4; hr(x - 4 + i * 2.5, y - 16 - by, .5, .5, "#aaddff"); hr(x - 3.5 + i * 2.5, y - 16.5 - by, .5, .5, "#ffffff"); }
   },
   washer(x, y, t, c = "#f4f4f6") {
     const s = Math.round(Math.sin(t * 25)) * .5;
+    hr(x - 6.5 + s, y - 14.5, 13, 14.5, "#4a4a56");
     hr(x - 6 + s, y - 14, 12, 14, c); hr(x - 6 + s, y - 14, 12, .5, "#ffffff"); hr(x - 6 + s, y - 14, 12, 2.5, "#d8d8de");
     hr(x - 5 + s, y - 13.5, 3, 1, "#2a2a32"); hr(x + 2.5 + s, y - 13.5, 1.5, 1.5, "#9a9aa4");
     scheibe(x + s, y - 6.5, 4, "#9a9aa4"); scheibe(x + s, y - 6.5, 3.2, "#2a4a7a"); scheibe(x + s, y - 6.5, 2.6, "#4a7ab8");
@@ -2109,7 +2120,7 @@ function drawBoerse() {
 
 // ---------- Zufällige Ereignisse im und ums Haus (alle 25–70 s eines, mit Spruch) ----------
 // hinten = nach dem Himmel (hinter dem Haus), sonst vor allem anderen. u = Fortschritt 0..1
-const dach = x => 10 + Math.abs(x - 120) / 104 * 40;                 // Oberkante des Dachs bei x
+const dach = x => Math.abs(x - 120) <= 50 ? 10 : 10 + (Math.abs(x - 120) - 50) / 1.4;                 // Oberkante des Dachs bei x
 const EREIGNISSE = [
   { id: "maeher", dauer: 24, tag: true, start() { say(pick(["Der Mähroboter dreht seine Runden. Natürlich mit Solarstrom.", "Brrrm. Der Mähroboter. Er heisst Rasenmäh-Roboter 3000.", "Der Mähroboter mäht. Der Gartenzwerg schaut kritisch."]), "#55ff55"); },
     draw(e, u, t) {
