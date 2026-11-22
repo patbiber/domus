@@ -518,9 +518,9 @@ const FLOOR = [129, 90];
 // Feste Plätze je Gerät und Zimmer (EG: Wohnzimmer links, Küche rechts; OG: Büro links, Schlafzimmer rechts); dy = über dem Boden
 const PLATZ = {
   desktop: { x: 78, f: 1 }, notebooks: { x: 100, f: 1, dy: -2.8, ohneTisch: true }, router: { x: 121, f: 1 }, netzwerk: { x: 90, f: 1, dy: -10 }, aktivboxen: { x: 68, f: 1 },
-  infrarot: { x: 140, f: 1, dy: -6 }, hue: { x: 198, f: 1 }, licht_gang_oben: { x: 127, f: 1 },
+  infrarot: { x: 168, f: 1, dy: -11 }, hue: { x: 198, f: 1 }, licht_gang_oben: { x: 127, f: 1 },
   beamer: { x: 102, f: 0 }, lader: { x: 86, f: 0 }, licht_wohnen: { x: 100, f: 0 }, licht_gang: { x: 117, f: 0 },
-  foodcenter: { x: 129, f: 0 }, spuelmaschine: { x: 141, f: 0 }, induktion: { x: 154, f: 0 }, backofen: { x: 154, f: 0 }, wasserkocher: { x: 166, f: 0 },
+  foodcenter: { x: 129, f: 0 }, spuelmaschine: { x: 141, f: 0 }, induktion: { x: 154, f: 0 }, backofen: { x: 154, f: 0 }, wasserkocher: { x: 166, f: 0, dy: -11.5, ohneTisch: true },
   waschmaschine: { x: 179, f: 0 }, tumbler: { x: 190, f: 0 }, ventilator: { x: 204, f: 0, dy: -20 },
 };
 const SLOTS = [{ x: 145, f: 1 }, { x: 204, f: 1 }, { x: 74, f: 0 }, { x: 200, f: 0 }, { x: 110, f: 1 }, { x: 60, f: 0 }];   // für Gespenster, Unbekanntes
@@ -1498,6 +1498,7 @@ function hausZeichnen(ok, night) {
   scheibe(177, 61.5, 2, mix(GELB)); for (let a = 0; a < 8; a++) hr(177 + Math.cos(a * .785) * 3.2 - .25, 61.5 + Math.sin(a * .785) * 3.2 - .25, .5, .5, mix(GELB));
   for (let x = 172; x < 182; x += .5) { const y = 65 - Math.max(0, 1.6 - Math.abs(x - 175) * .5) - Math.max(0, 1.2 - Math.abs(x - 179.5) * .5); hr(x, y, .5, 67 - y, mix(TUERKIS)); }
   hr(172, 67, 10, 1, mix(PINK));
+  const kontur0 = (x, y, w, h, c = mix("#2a2018")) => { hq(x - .25, y - .25, w + .5, .25, c); hq(x - .25, y + h, w + .5, .25, c); hq(x - .25, y, .25, h, c); hq(x + w, y, .25, h, c); };
   // --- Zimmer: OG links Büro, rechts Schlafzimmer; EG links Wohnzimmer, rechts Küche ---
   const pflanze = (x, y, s) => {
     hr(x - 2.5 * s, y - 4 * s, 5 * s, 4 * s, mix("#e8e8e8")); hr(x - 2.5 * s, y - 4 * s, 5 * s, .5, mix("#ffffff")); hr(x - 2.5 * s, y - 1.5 * s, 5 * s, .5, mix(PINK));
@@ -1532,15 +1533,34 @@ function hausZeichnen(ok, night) {
   }
   hr(64.5, 112, 29, .5, mix("#7a7a84")); hr(70, 112.5, 3, .5, mix("#3a6ad0")); hr(74, 112.5, 3, .5, mix("#ff5555"));
   pflanze(56, 129, 1.1);
-  // Küche: Fliesenspiegel, Oberschränke, Abzugshaube
-  hr(122.5, 106, 89.5, 13, mix("#f6f0e2"));
-  for (let x = 122.5; x < 212; x += 3) hr(x, 106, .5, 13, mix("#a8987c")); for (let y = 106; y < 119; y += 3) hr(122.5, y, 89.5, .5, mix("#a8987c"));
-  hr(122.5, 112, 89.5, 1, mix("#2e2e38"));
-  for (const [x0, w] of [[124, 26], [158, 26], [186, 24]]) { hr(x0 - .5, 95.5, w + 1, 10, mix("#111116")); hr(x0, 96, w, 9, mix("#2e2e38")); hr(x0, 96, w, .5, mix("#5a5a6a")); hr(x0, 104.5, w, .5, mix("#1a1a22")); hr(x0 + w / 2 - .25, 96, .5, 9, mix("#111116")); hr(x0 + w / 2 - 2, 102, 1.5, .5, mix("#c8ccd6")); hr(x0 + w / 2 + .5, 102, 1.5, .5, mix("#c8ccd6")); hr(x0 + 1, 97, 3, .5, mix("#6a6a7a")); }
-  hr(152, 101.5, 5, 3.5, mix("#111116")); hr(152.5, 102, 4, 3, mix("#9a9ea8")); hr(151, 104.5, 7, 1, mix("#5a5e68"));
+  // Teppich im Wohnzimmer, Couchtisch
+  hq(60, 126, 46, 2.75, mix("#c8a46a")); for (let x = 60; x < 106; x += 2) hq(x, 126.25 + (x % 4 ? .5 : 1.25), 1, .5, mix("#a8843a")); kontur0(60, 126, 46, 2.75, mix("#7a5a24"));
+  // Büro: Bürostuhl; Schlafzimmer: Kleiderschrank
+  hq(121, 83, 4.5, .75, mix("#2a2a34")); hq(124.75, 77, .75, 6, mix("#2a2a34")); hq(122.75, 83.75, .5, 4.5, mix("#5a5a66")); hq(120.5, 88.25, 5, .5, mix("#5a5a66"));
+  hr(134, 62, 12, 28, mix("#b8895a")); hq(134, 62, 12, .5, mix("#d6aa78")); hq(139.875, 62, .25, 28, mix("#7a5430")); hq(138.25, 74, .5, 2.5, mix("#e8e4dc")); hq(141.25, 74, .5, 2.5, mix("#e8e4dc")); kontur0(134, 62, 12, 28);
+  // Küche (neu): Oberschränke Eiche, Metro-Fliesen mit LED-Leiste, Abzugshaube, Arbeitsplatte, weisse Unterschränke, Spüle
+  for (const [x0, w] of [[124, 26], [159, 25], [186, 25]]) {
+    hq(x0 - .25, 95.75, w + .5, 9.5, mix("#3a2614")); hr(x0, 96, w, 9, mix("#c89a62"));
+    for (let dx = 0; dx < w; dx += w / 2) { hq(x0 + dx + .5, 96.5, w / 2 - 1, 8, mix("#d6aa70")); hq(x0 + dx + .5, 96.5, w / 2 - 1, .25, mix("#e8c48c")); hq(x0 + dx + w / 2 - .75, 96.5, .25, 8, mix("#a87a44")); }
+    for (let k = 0; k < w; k += 1.5) hq(x0 + k, 96 + zufall(x0, k) * 8, 1, .25, mix("#b88a52"));             // Maserung
+    hq(x0 + w / 2 - 1.75, 103.5, 1.5, .5, mix("#c8ccd6")); hq(x0 + w / 2 + .25, 103.5, 1.5, .5, mix("#c8ccd6"));
+  }
+  hr(123, 105, 89, 12.5, mix("#f6f4ee"));
+  for (let r = 0; r < 8; r++) { const y = 105 + r * 1.5625; hq(123, y, 89, .25, mix("#c8bca4")); for (let x = 123 + (r % 2) * 1.5; x < 212; x += 3) hq(x, y, .25, 1.5625, mix("#c8bca4")); }
+  g.fillStyle = night ? "rgba(255,220,140,.35)" : "rgba(255,230,170,.18)"; g.fillRect(123, 105, 89, 3);       // LED unter den Oberschränken
+  hq(123, 105, 89, .25, mix("#fff0c0"));
+  hq(150.5, 95, 8, 6, mix("#9a9ea8")); hq(150.5, 95, .5, 6, mix("#c8ccd6")); hq(148.5, 101, 12, 3.5, mix("#b4b8c2")); hq(148.5, 101, 12, .5, mix("#e0e4ec")); hq(148.5, 104.25, 12, .25, mix("#5a5e68")); kontur0(148.5, 101, 12, 3.5);
+  hr(123, 117.5, 89, 1.25, mix("#34343c")); hq(123, 117.5, 89, .25, mix("#6a6a78")); hq(123, 118.5, 89, .25, mix("#1a1a20"));   // Arbeitsplatte
+  hr(123, 118.75, 89, 9.5, mix("#f2f0ea"));
+  for (let x = 123; x < 211; x += 7.25) { hq(x + .25, 119.25, 6.75, 8.75, mix("#fbfaf6")); hq(x, 118.75, .25, 9.5, mix("#c8c4b8")); hq(x + 2.5, 120, 2.25, .5, mix("#9a9ea8")); }
+  hr(123, 128.25, 89, .75, mix("#2a2a30"));
+  hq(196, 117.25, 11, .5, mix("#9a9ea8")); hq(197, 117.5, 9, .5, mix("#5a5e68"));                               // Spüle
+  hq(203, 111.5, .75, 6, mix("#c8ccd6")); hq(200.5, 111.25, 3.25, .75, mix("#c8ccd6")); hq(200.5, 111.25, .75, 1.5, mix("#c8ccd6")); hq(203.75, 114.5, 1.25, .5, mix("#9a9ea8"));
+  // Kräutertopf und Obstschale auf der Arbeitsplatte
+  hq(187, 115, 3, 2.5, mix("#c86a3a")); for (let k = 0; k < 5; k++) hq(187.25 + k * .6, 113.25 + (k % 2) * .5, .5, 1.75, mix("#3a9a3a"));
+  hq(172, 116.25, 6, 1.25, mix("#e8e4dc")); scheibe(173.5, 115.75, .9, mix("#e83a2a")); scheibe(175.5, 115.5, .9, mix("#f0c030")); scheibe(176.75, 116, .8, mix("#7ac83a"));
   // Decke/Boden OG: weisse Platte mit Neon darunter, Treppenloch links
   hr(62, 90, 150, 4, mix("#8a8a96")); hr(62, 90, 150, .5, mix("#b4b4c0")); hr(62, 93.5, 150, .5, mix("#4a4a56"));
-  hr(64, 94, 146, .5, night ? TUERKIS : mix("#7ad8d0"));
   // Boden EG: Schachbrett schwarz-weiss, Teppich
   hr(28, 129, 184, 3, mix("#8a5a30")); for (let x = 28; x < 212; x += 4) hr(x, 129, .5, 3, mix("#6a4220")); hr(28, 129, 184, .5, mix("#c08a50"));
   // Treppe: schwarze Stufen, Chromgeländer
@@ -1564,8 +1584,7 @@ function hausZeichnen(ok, night) {
   // Kamin
   hr(188, 16, 7, 14, mix("#f2eee6")); hr(188, 16, 1, 14, mix("#d8d2c6")); hr(187, 14, 9, 2, mix(TUERKIS)); hr(187, 14, 9, .5, mix("#a8fff8"));
   // Neon an den Hausecken
-  if (night) { g.fillStyle = "rgba(53,224,216,0.35)"; g.fillRect(23.5, 53, 2, 76); g.fillRect(214.5, 53, 2, 76); }
-  hr(24.5, 53, .5, 76, TUERKIS); hr(215, 53, .5, 76, TUERKIS);
+
   // Solarmodule im AIKO-Look: schwarzer Rahmen, schwarze Rückkontakt-Zellen ohne Leiterbahnen, Halbzellen-Teilung, Schimmer
   for (const p of PANEL_ROWS) {
     hr(p.x - .5, p.y - .5, PW + 1, PH + 1, "#050507");                       // Rahmen
@@ -1611,10 +1630,6 @@ function hausZeichnen(ok, night) {
   hq(153.5, 80.25, 3, .25, mix("#ffffff")); kontur(188, 81, 6, 5.5); hq(189, 83.5, 4, .25, mix("#a89c84")); hq(190.5, 84.25, 1, .25, mix("#8a7a60"));
   // Schreibtisch: Kontur, Holzkante, Schatten
   schatten(84, 90, 34, .18); kontur(84, 80, 34, 1.5); hq(84, 81.25, 34, .25, mix("#c8c8d0"));
-  // Küche: Oberschränke mit Fasen, Fliesenglanz, Haube
-  for (const [x0, w] of [[124, 26], [158, 26], [186, 24]]) { kontur(x0 - .5, 95.5, w + 1, 10); hq(x0 + 1, 96.5, w / 2 - 2, .25, mix("#4a4a5a")); hq(x0 + w / 2 + 1, 96.5, w / 2 - 2, .25, mix("#4a4a5a")); }
-  for (let x = 123; x < 212; x += 3) for (let y = 106.5; y < 119; y += 3) hq(x, y, .75, .25, mix("#ffffff"));
-  kontur(122.5, 106, 89.5, 13, mix("#8a7a60"));
   // Treppe: Stufenkanten mit Licht, Schatten darunter
   for (let i = 0; i < 9; i++) { const x = 30 + i * 3.4, y = 126 - i * 4.1; hq(x, y, 6.5, .25, mix("#7a7a8a")); hq(x, y + 1.5, 6.5, .25, mix("#0a0a10")); kontur(x, y, 6.5, 1.5, mix("#0a0a10")); }
   // Parkett: einzelne Bretter mit Farbspiel, Fugen; Teppich mit Flor
@@ -1848,20 +1863,34 @@ const HELD_POSEN = [
   { bein: -4, arm: 2, knieV: 1.2, wipp: 0 },                                  // Schritt andere Seite
 ];
 
-// Held: Patricks eigene Zeichnung (held.png, freigestellt, 177 × 196), 28 Szenenpixel hoch; wippt beim Gehen,
-// schaut in Laufrichtung (gespiegelt), schläft nachts mit «Zzz».
-const HELD_H = 28, HELD_IMG = new Image();
+// Held: Patricks eigene Zeichnung (held.png, freigestellt, 177 × 196), 28 Szenenpixel hoch.
+// Gehanimation aus der einen Pose: Schritt (Original) – Beine zusammen – Schritt gespiegelt (Beine getauscht) – Beine zusammen.
+const HELD_H = 28, HELD_IMG = new Image(), HELD_FR = [];
 HELD_IMG.src = "held.png";
+HELD_IMG.onload = () => {
+  const w = HELD_IMG.naturalWidth, h = HELD_IMG.naturalHeight, hy = Math.round(h * .66);   // unterhalb der Hände
+  const tmp = document.createElement("canvas"); tmp.width = w; tmp.height = h; const tg = tmp.getContext("2d"); tg.drawImage(HELD_IMG, 0, 0);
+  const a = tg.getImageData(0, hy, w, h - hy).data; let x0 = w, x1 = 0;
+  for (let i = 0; i < a.length; i += 4) if (a[i + 3] > 20) { const x = (i / 4) % w; x0 = Math.min(x0, x); x1 = Math.max(x1, x); }
+  const mitte = (x0 + x1) / 2;
+  const frame = (beine) => { const c = document.createElement("canvas"); c.width = w; c.height = h; const cg = c.getContext("2d");
+    cg.drawImage(HELD_IMG, 0, 0, w, hy, 0, 0, w, hy); beine(cg, w, h, hy, mitte); return c; };
+  HELD_FR.push(frame((cg, w, h, hy) => cg.drawImage(HELD_IMG, 0, hy, w, h - hy, 0, hy, w, h - hy)));                       // Schritt
+  HELD_FR.push(frame((cg, w, h, hy, m) => { cg.save(); cg.translate(m, 0); cg.scale(.45, 1); cg.translate(-m, 0); cg.drawImage(HELD_IMG, 0, hy, w, h - hy, 0, hy, w, h - hy); cg.restore(); }));   // Beine zusammen
+  HELD_FR.push(frame((cg, w, h, hy, m) => { cg.save(); cg.translate(m, 0); cg.scale(-1, 1); cg.translate(-m, 0); cg.drawImage(HELD_IMG, 0, hy, w, h - hy, 0, hy, w, h - hy); cg.restore(); }));    // Schritt gespiegelt
+};
 function hero_draw(t) {
   const x = Math.round(hero.x), y = Math.round(hero.y), sp = hero.dir < 0;
   const walking = hero.path.length > 0;
   const sleeping = !(S && S.fronius_ok) && !walking;
-  if (HELD_IMG.complete && HELD_IMG.naturalWidth) {
-    const h = HELD_H, w = h * HELD_IMG.naturalWidth / HELD_IMG.naturalHeight;
-    const wipp = walking ? -Math.abs(Math.sin(t * 7)) * .8 : 0, neig = walking ? Math.sin(t * 7) * .03 : 0;
+  if (HELD_FR.length) {
+    const schritt = walking ? [0, 1, 2, 1][Math.floor(t * 8) % 4] : 1;
+    const bild = HELD_FR[schritt];
+    const h = HELD_H, w = h * bild.width / bild.height;
+    const wipp = walking && schritt !== 1 ? 0 : walking ? -.6 : Math.sin(t * 2) * .15;   // beim Durchschwung höher, im Stand atmen
     g.save(); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
-    g.translate(x, y + wipp); if (sp) g.scale(-1, 1); g.rotate(neig);
-    g.drawImage(HELD_IMG, -w / 2, -h, w, h);
+    g.translate(x, y + wipp); if (sp) g.scale(-1, 1);
+    g.drawImage(bild, -w / 2, -h, w, h);
     g.restore();
   }
   if (sleeping) {
@@ -2580,7 +2609,7 @@ $("s-rat2").addEventListener("click", e => {
   if (li && rat && rat.tipps[li.dataset.i]) say(`Warum? ${rat.tipps[li.dataset.i].warum}`, "#ffff55", 12000);
 }); setInterval(drawBoerse, 60000);
 setInterval(chatter, 7000);
-setInterval(wander, 3500);
+setInterval(wander, 2200);
 requestAnimationFrame(frame);
 </script>
 <script>
