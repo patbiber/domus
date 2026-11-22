@@ -498,7 +498,7 @@ const CATALOG = [
 const LADE = { id: "laden", name: "Solarladestation", spr: "lader", q: "Die Solarladestation: lädt Handy und Co. nur mit Sonnenüberschuss." };
 // Der echte homi-Server (Intel NUC) wohnt fest unter der Treppe; Verbrauch live gemessen
 const SERVER = { id: "nuc", name: "homi-Server (NUC)", spr: "nuc", fest: true, q: "Psst. Hier unten wohne ich." };
-const NUC_SLOT = { x: 66, f: 0 };
+const NUC_SLOT = { x: 46, f: 0 };
 const GHOST = { id: "ghost", name: "Standby-Gespenster", spr: "ghost", q: "Buuuh! Wir sind die Standby-Lämpchen. Wir sind überall." };
 // Standby ist klein: Boxen, Beamer, Computer, Hue zusammen ~16 W (Ausschalttest 24.10.2026). Mehr Rest = unbekannter Verbraucher
 const GHOST_MAX = 20;
@@ -514,12 +514,12 @@ function restGeraete(rest) {
 const REST_IDS = ["ghost", "unbekannt"];
 
 // Plätze im Haus (x = Mitte, f = Stockwerk)
-const FLOOR = [117, 79];
+const FLOOR = [129, 90];
 const SLOTS = [
-  { x: 90, f: 1 }, { x: 110, f: 1 }, { x: 130, f: 1 }, { x: 150, f: 1 }, { x: 170, f: 1 },
-  { x: 84, f: 0 }, { x: 104, f: 0 }, { x: 124, f: 0 }, { x: 144, f: 0 }, { x: 162, f: 0 },
+  { x: 78, f: 1 }, { x: 100, f: 1 }, { x: 122, f: 1 }, { x: 144, f: 1 }, { x: 166, f: 1 }, { x: 188, f: 1 },
+  { x: 76, f: 0 }, { x: 98, f: 0 }, { x: 120, f: 0 }, { x: 142, f: 0 }, { x: 164, f: 0 },
 ];
-const PIGGY = { x: 178, f: 0 };
+const PIGGY = { x: 198, f: 0 };
 
 // ---------- Zustand ----------
 let S = null;               // letzter /api/status
@@ -590,11 +590,11 @@ function walkTo(x, f, onArrive) {
   const cur = floorOf(hero.y);
   const pts = [];
   if (cur !== f) {
-    if (cur === 0) pts.push({ x: 48, y: FLOOR[0] }, { x: 72, y: FLOOR[1] });
-    else pts.push({ x: 72, y: FLOOR[1] }, { x: 48, y: FLOOR[0] });
+    if (cur === 0) pts.push({ x: 34, y: FLOOR[0] }, { x: 64, y: FLOOR[1] });
+    else pts.push({ x: 64, y: FLOOR[1] }, { x: 34, y: FLOOR[0] });
   }
-  const minX = f === 1 ? 74 : 46;
-  pts.push({ x: clamp(x, minX, 186), y: FLOOR[f] });
+  const minX = f === 1 ? 66 : 34;
+  pts.push({ x: clamp(x, minX, 206), y: FLOOR[f] });
   hero.path = pts;
   hero.onArrive = onArrive || null;
 }
@@ -1230,12 +1230,12 @@ function wander() {
 
 // ---------- Zeichnen: Szene ----------
 const STARS = Array.from({ length: 40 }, () => ({ x: Math.random() * W, y: Math.random() * 80, p: Math.random() * 6 }));
-const PANEL_ROWS = [];
-for (let y = 20; y <= 38; y += 4) {
-  const hw = (y - 12) / 30 * 81;
-  for (let x = Math.ceil(115 - hw + 5); x + 7 <= 115 + hw - 5; x += 9) PANEL_ROWS.push({ x, y });
+const PANEL_ROWS = [], PW = 11, PH = 5;      // Solarmodule (weniger, grösser; Dach von y 10 bis 50, Mitte x 120)
+for (const y of [22, 29, 36]) {
+  const hw = (y + PH - 10) / 40 * 104 - 4, n = Math.min(6, Math.floor((hw * 2 - 4) / (PW + 1)));
+  for (let i = 0; i < n; i++) PANEL_ROWS.push({ x: 120 - n * (PW + 1) / 2 + i * (PW + 1) + .5, y });
 }
-const WIRE = [{ x: 194, y: 40 }, { x: 220, y: 36 }, { x: 262.5, y: 92 }];
+const WIRE = [{ x: 224, y: 51 }, { x: 241, y: 36 }, { x: 272.5, y: 108 }];
 function wirePoint(s) { // s 0..1 über beide Abschnitte, mit Durchhang
   const seg = s < .45 ? 0 : 1, u = seg ? (s - .45) / .55 : s / .45;
   const a = WIRE[seg], b = WIRE[seg + 1];
@@ -1306,9 +1306,9 @@ function hintergrund(night) {
   }
   // See mit Wellen
   const see = night ? "#0d1d48" : "#3b7cc9", seeH = night ? "#1d3570" : "#6aa6e6", seeT = night ? "#0a1638" : "#2f6bb3";
-  hr(0, 103.5, W, 14.5, see);
+  hr(0, 103.5, W, 28.5, see);
   hr(0, 103.5, W, .5, seeH);
-  for (let y = 105; y < 118; y += 1.5) for (let x = 0; x < W; x += .5) {
+  for (let y = 105; y < 132; y += 1.5) for (let x = 0; x < W; x += .5) {
     const v = Math.sin(x * .9 + y * 3.1) + Math.sin(x * .23 - y);
     if (v > 1.55) hr(x, y, .5, .5, seeH); else if (v < -1.6) hr(x, y, .5, .5, seeT);
   }
@@ -1351,7 +1351,7 @@ function sky(t, ok) {
   hr(sx - 2.5, sy - 1.5, 1, 1, "#8a5a00"); hr(sx + 1.5, sy - 1.5, 1, 1, "#8a5a00");                 // Augen
   hr(sx - 2, sy + 1.5, 4, .5, "#8a5a00"); hr(sx - 2.5, sy + 1, .5, .5, "#8a5a00"); hr(sx + 2, sy + 1, .5, .5, "#8a5a00"); // Lächeln
   hr(sx - 3.5, sy, 1, .5, "#ff9a5a"); hr(sx + 2.5, sy, 1, .5, "#ff9a5a");                           // Bäckchen
-  if (Math.random() < pv / 5000) particles.push({ k: "beam", x: sx, y: sy, tx: 115 + rnd(-50, 50), ty: 28, s: 0 });
+  if (Math.random() < pv / 5000) particles.push({ k: "beam", x: sx, y: sy, tx: 120 + rnd(-50, 50), ty: 31, s: 0 });
   wolke((t * 4) % (W + 60) - 40, 16, 1.3, false);
   wolke((t * 2.5 + 170) % (W + 80) - 50, 30, .9, false);
   wolke((t * 1.6 + 60) % (W + 90) - 60, 8, .7, false);
@@ -1359,7 +1359,7 @@ function sky(t, ok) {
 
 // --- Garten statt Strasse (seit 22.11.2026): Rasen mit Mähstreifen, Trittsteine, Beet, Gartenzwerg, Hecke, Baum je Jahreszeit ---
 function jahreszeit() { const m = new Date().getMonth(); return m === 11 || m < 2 ? "winter" : m < 5 ? "fruehling" : m < 8 ? "sommer" : "herbst"; }
-const BAUM = { x: 20, y: 124 };
+const BAUM = { x: 10, y: 133 };
 function baumZeichnen(jz, night) {
   g.save(); g.translate(BAUM.x, BAUM.y); g.scale(1.4, 1.4); g.translate(-BAUM.x, -BAUM.y);
   try { baumInnen(jz, night); } finally { g.restore(); }
@@ -1395,53 +1395,53 @@ function bodenZeichnen(night) {
   const jz = jahreszeit(), winter = jz === "winter";
   const gr = night ? "#14501c" : "#2ea83a", grD = night ? "#0e3a14" : "#1f8a2c", grH = night ? "#1b6626" : "#5ccd55";
   // Rasen bis unten, mit Mähstreifen
-  hr(0, 118, W, 32, gr);
-  for (let x = 0; x < W; x += 12) hr(x, 126, 6, 24, night ? "#17581f" : "#36b442");
+  hr(0, 132, W, 18, gr);
+  for (let x = 0; x < W; x += 12) hr(x, 136, 6, 14, night ? "#17581f" : "#36b442");
   for (let x = 0; x < W; x += .5) {
     const v = Math.sin(x * 3.7) + Math.sin(x * 1.3);
-    if (v > .9) hr(x, 117.5, .5, 1, grH); else if (v < -1.2) hr(x, 119, .5, .5, grD);
-    for (let y = 121; y < 150; y += 3.5) if (Math.sin(x * 5.1 + y * 2.7) > .85) hr(x, y, .5, .5, grD);
+    if (v > .9) hr(x, 131.5, .5, 1, grH); else if (v < -1.2) hr(x, 133, .5, .5, grD);
+    for (let y = 135; y < 150; y += 3.5) if (Math.sin(x * 5.1 + y * 2.7) > .85) hr(x, y, .5, .5, grD);
   }
-  if (winter) for (let x = 0; x < W; x += .5) for (let y = 118; y < 150; y += .5) if (Math.sin(x * 1.9 + y * .7) + Math.sin(x * .37 - y * 1.3) > -.6) hr(x, y, .5, .5, night ? "#9aa4c0" : "#eef3fa");
+  if (winter) for (let x = 0; x < W; x += .5) for (let y = 132; y < 150; y += .5) if (Math.sin(x * 1.9 + y * .7) + Math.sin(x * .37 - y * 1.3) > -.6) hr(x, y, .5, .5, night ? "#9aa4c0" : "#eef3fa");
   // Blumen vor dem Haus und im Beet (nicht im Winter)
   if (!winter && !night) for (let x = 9; x < W; x += 23) {
-    if (x > 36 && x < 194) continue;
+    if (x > 22 && x < 232) continue;
     const c = ["#ff5577", "#ffee55", "#ffffff", "#aa77ff"][x % 4];
-    hr(x, 120, .5, 1.5, grD); hr(x - .5, 119.5, 1.5, .5, c); hr(x, 119, .5, .5, c); hr(x, 120, .5, .5, c);
+    hr(x, 134, .5, 1.5, grD); hr(x - .5, 133.5, 1.5, .5, c); hr(x, 133, .5, .5, c); hr(x, 134, .5, .5, c);
   }
   // Beet vor dem Haus
-  hr(60, 121, 50, 3, night ? "#2e1e12" : "#5a3a20"); hr(60, 121, 50, .5, night ? "#3e2a18" : "#7a5030");
-  if (!winter) for (let x = 62; x < 109; x += 4) {
+  hr(70, 134, 46, 2.5, night ? "#2e1e12" : "#5a3a20"); hr(70, 134, 46, .5, night ? "#3e2a18" : "#7a5030");
+  if (!winter) for (let x = 72; x < 115; x += 4) {
     const c = jz === "herbst" ? ["#e8a020", "#c84a18"][x % 2] : ["#ff4f7a", "#ffd84a", "#b070ff", "#ffffff"][x % 4];
-    hr(x, 119, .5, 2, night ? "#14401a" : "#2a7a2a"); hr(x - .5, 118.5, 1.5, 1, night ? "#555566" : c);
-  } else for (let x = 60; x < 110; x += .5) if (Math.sin(x * 3) > -.5) hr(x, 120.5, .5, .5, "#ffffff");
+    hr(x, 132.5, .5, 2, night ? "#14401a" : "#2a7a2a"); hr(x - .5, 132, 1.5, 1, night ? "#555566" : c);
+  } else for (let x = 70; x < 116; x += .5) if (Math.sin(x * 3) > -.5) hr(x, 133.5, .5, .5, "#ffffff");
   // Trittsteine vom Haus in den Garten
-  for (const [sx, sy] of [[121, 126], [116, 131.5], [122, 137], [117, 142.5], [123, 148]]) { scheibe(sx, sy, 2, night ? "#55556a" : "#a8a8b4"); hr(sx - 1, sy - 1, 1.5, .5, night ? "#6a6a80" : "#d0d0dc"); }
+  for (const [sx, sy] of [[121, 137], [116, 141.5], [122, 146]]) { scheibe(sx, sy, 2, night ? "#55556a" : "#a8a8b4"); hr(sx - 1, sy - 1, 1.5, .5, night ? "#6a6a80" : "#d0d0dc"); }
   // Teich mit Seerosen (im Winter gefroren)
-  for (let k = -4; k <= 4; k += .5) { const w = Math.sqrt(16 - k * k) * 5; hr(270 - w, 138 + k, w * 2, .5, winter ? (night ? "#8a96b8" : "#cfe4f4") : night ? "#14285a" : "#3b7cc9"); }
-  hr(258, 135.5, 6, .5, winter ? "#ffffff" : night ? "#2a4a8a" : "#7ab8f0");
-  if (!winter) for (const [lx, ly] of [[262, 139], [276, 137], [281, 140]]) { scheibe(lx, ly, 1.2, night ? "#14401a" : "#2e9a3a"); if (!night && jz !== "herbst") hr(lx, ly - .5, .5, .5, "#ff9ad0"); }
-  for (let a = 0; a < Math.PI * 2; a += .35) hr(270 + Math.cos(a) * 20.5, 138 + Math.sin(a) * 4.3, 1, .5, night ? "#4a4a58" : "#9a9aa8");
+  for (let k = -3; k <= 3; k += .5) { const w = Math.sqrt(9 - k * k) * 4.6; hr(290 - w, 143 + k, w * 2, .5, winter ? (night ? "#8a96b8" : "#cfe4f4") : night ? "#14285a" : "#3b7cc9"); }
+  hr(281, 140.5, 6, .5, winter ? "#ffffff" : night ? "#2a4a8a" : "#7ab8f0");
+  if (!winter) for (const [lx, ly] of [[282, 143.5], [293, 142], [298, 144]]) { scheibe(lx, ly, 1.2, night ? "#14401a" : "#2e9a3a"); if (!night && jz !== "herbst") hr(lx, ly - .5, .5, .5, "#ff9ad0"); }
+  for (let a = 0; a < Math.PI * 2; a += .35) hr(290 + Math.cos(a) * 14.5, 143 + Math.sin(a) * 3.4, 1, .5, night ? "#4a4a58" : "#9a9aa8");
   // Gartenbank
-  hr(190, 133, 16, 1, night ? "#5a3a22" : "#9a6a3a"); hr(190, 131.5, 16, .5, night ? "#5a3a22" : "#b07a48"); hr(190, 130, 16, 1, night ? "#4a2e1a" : "#8a5a30");
-  hr(191, 134, 1, 3, "#333"); hr(204, 134, 1, 3, "#333"); hr(190.5, 129, .5, 5, "#333"); hr(205, 129, .5, 5, "#333");
+  hr(222, 141, 16, 1, night ? "#5a3a22" : "#9a6a3a"); hr(222, 139.5, 16, .5, night ? "#5a3a22" : "#b07a48"); hr(222, 138, 16, 1, night ? "#4a2e1a" : "#8a5a30");
+  hr(223, 142, 1, 3, "#333"); hr(236, 142, 1, 3, "#333"); hr(222.5, 137, .5, 5, "#333"); hr(237, 137, .5, 5, "#333");
   // Gartenzwerg
-  bild(160, 128, [
+  bild(176, 137, [
     "...kk...", "..kRRk..", "..kRRk..", ".kRRRRk.", ".kssssk.", ".ksksk..", ".kwwwwk.", "kwwwwwwk", "kBBBBBBk", "kBkkkkBk", ".kGGGGk.", ".kk..kk."
   ], { k: "#1a1a1a", R: night ? "#802020" : "#e03030", s: night ? "#a08070" : "#ffcc99", w: night ? "#a0a0a0" : "#ffffff", B: night ? "#203a70" : "#3a6ad0", G: night ? "#2a2a2a" : "#4a4a4a" });
   // Hecke unten
   for (let x = 0; x < W; x += 3) scheibe(x + 1.5, 149, 2.5, night ? "#0c3412" : (winter ? "#2a6a3a" : "#1e6a28"));
   if (winter) for (let x = 0; x < W; x += 3) hr(x, 146.5, 2, .5, "#ffffff");
   // Gartenlaterne
-  hr(231.5, 98, 2, 26, "#3c3c44"); hr(231.5, 98, .5, 26, "#5a5a66"); hr(230, 122, 5, 2, "#2c2c34");
-  hr(229, 95.5, 8, 1, "#4a4a55"); hr(230, 93.5, 6, 2, "#33333c"); hr(232, 92.5, 2, 1, "#33333c");
-  hr(230.5, 96.5, 5, 1, night ? "#fff0a0" : "#d8e0e8");
+  hr(255.5, 110, 2, 26, "#3c3c44"); hr(255.5, 110, .5, 26, "#5a5a66"); hr(254, 134, 5, 2, "#2c2c34");
+  hr(253, 107.5, 8, 1, "#4a4a55"); hr(254, 105.5, 6, 2, "#33333c"); hr(256, 104.5, 2, 1, "#33333c");
+  hr(254.5, 108.5, 5, 1, night ? "#fff0a0" : "#d8e0e8");
   if (night) {
-    g.fillStyle = "rgba(255,230,140,0.16)"; g.beginPath(); g.moveTo(230, 97.5); g.lineTo(236, 97.5); g.lineTo(249, 126); g.lineTo(217, 126); g.fill();
-    g.fillStyle = "rgba(255,230,140,0.10)"; g.beginPath(); g.ellipse(233, 126, 18, 3, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "rgba(255,230,140,0.16)"; g.beginPath(); g.moveTo(254, 109.5); g.lineTo(260, 109.5); g.lineTo(273, 138); g.lineTo(241, 138); g.fill();
+    g.fillStyle = "rgba(255,230,140,0.10)"; g.beginPath(); g.ellipse(257, 138, 18, 3, 0, 0, Math.PI * 2); g.fill();
   }
   // Laub unter dem Baum im Herbst
-  if (jz === "herbst") for (let i = 0; i < 40; i++) { const lx = BAUM.x - 14 + (i * 37 % 30), ly = 121 + (i * 13 % 9); hr(lx, ly, .5, .5, ["#d8701e", "#f0a830", "#b0461a"][i % 3]); }
+  if (jz === "herbst") for (let i = 0; i < 40; i++) { const lx = BAUM.x - 14 + (i * 37 % 30), ly = 134 + (i * 13 % 9); hr(lx, ly, .5, .5, ["#d8701e", "#f0a830", "#b0461a"][i % 3]); }
   baumZeichnen(jz, night);
 }
 function ground(night) { ebene("boden", (night ? "n" : "t") + jahreszeit(), () => bodenZeichnen(night)); }
@@ -1457,80 +1457,97 @@ function baumFall(t) {
 
 // --- Haus im 80er-Stil, Treppe mit Chromgeländer, Solarpanels mit Rahmen ---
 function hausZeichnen(ok, night) {
-  // 80er-Haus (Patricks Wunsch 22.11.2026): weisser Verputz, Neon in Pink und Türkis, schlichte Wände mit Postern, Schachbrettboden
+  // 80er-Haus, grösser (seit 22.11.2026): weisse Wände, Fenster, Einrichtung, Neon in Pink und Türkis, Schachbrettboden
   const d = night ? .62 : 1, mix = (hex) => { if (d === 1) return hex; const n = parseInt(hex.slice(1), 16); const f = v => Math.round(v * d).toString(16).padStart(2, "0"); return "#" + f(n >> 16) + f(n >> 8 & 255) + f(n & 255); };
   const PINK = "#ff4fa8", TUERKIS = "#35e0d8", GELB = "#ffd84a";
   const zufall = (a, b) => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v); };
-  // Fassade: weisser Verputz mit feiner Körnung, Sockel in Anthrazit
-  hr(38, 42, 154, 78, mix("#f2eee6"));
-  for (let x = 38; x < 192; x += .5) for (let y = 42.5; y < 120; y += 2) if (zufall(x, y) > .9) hr(x, y, .5, .5, mix("#dcd6ca"));
-  hr(38, 117, 154, 3, mix("#3a3a46"));
-  // Obergeschoss: schlichte Wand mit Bilderleiste und weichem Schatten unten
-  hr(42, 44, 146, 36, mix("#f1ebdd"));
-  hr(42, 44, 146, 1.5, mix("#ddd5c4")); hr(42, 47.5, 146, .5, mix("#c9bfa8"));
-  hr(42, 76, 146, 4, mix("#e6dfcf")); hr(42, 78.5, 146, 1.5, mix("#d8cfbc"));
-  // Poster «SOLAR»: Sonne über Bergen
-  hr(127.5, 48.5, 11, 10, "#111111"); hr(128, 49, 10, 9, mix("#1a2a6a"));
-  scheibe(133, 52.5, 2, mix("#ffd84a")); for (let a = 0; a < 8; a++) hr(133 + Math.cos(a * .785) * 3.2 - .25, 52.5 + Math.sin(a * .785) * 3.2 - .25, .5, .5, mix("#ffd84a"));
-  for (let x = 128; x < 138; x += .5) { const y = 55.5 - Math.max(0, 1.6 - Math.abs(x - 131) * .5) - Math.max(0, 1.2 - Math.abs(x - 135.5) * .5); hr(x, y, .5, 57 - y, mix("#35e0d8")); }
-  hr(128, 57, 10, 1, mix("#ff4fa8"));
-  // Erdgeschoss: türkise Wand, pinker Streifen, unten Glasbausteine
-  hr(42, 83, 146, 34, mix("#9fe3dd"));
-  hr(42, 101, 146, 1, mix(PINK)); hr(42, 102, 146, .5, mix("#c83a86"));
-  hr(42, 102.5, 146, 14.5, mix("#bfeeea"));
-  for (let x = 42; x < 188; x += 3) for (let y = 103; y < 117; y += 3) { hr(x + .5, y + .5, 2, 2, mix("#d8f8f4")); hr(x + .5, y + .5, 2, .5, mix("#f2fffd")); hr(x, y, 3, .5, mix("#8ccdc6")); hr(x, y, .5, 3, mix("#8ccdc6")); }
-  // Synthwave-Bild im OG: Sonnenuntergang über Gitter
-  hr(49.5, 48.5, 13, 9, "#111111");
+  // Fassade: weisser Verputz, Sockel
+  hr(24, 50, 192, 82, mix("#f2eee6"));
+  for (let x = 24; x < 216; x += .5) for (let y = 50.5; y < 132; y += 2) if (zufall(x, y) > .92) hr(x, y, .5, .5, mix("#dcd6ca"));
+  hr(24, 129, 192, 3, mix("#3a3a46"));
+  // Innenwände weiss mit Bilderleiste, Sockelleiste, weichem Schatten
+  for (const [y0, y1] of [[52, 90], [94, 129]]) {
+    hr(28, y0, 184, y1 - y0, mix("#fbfbf8"));
+    hr(28, y0, 184, 1, mix("#e2e2dc")); hr(28, y0 + 3, 184, .5, mix("#d6d6ce"));
+    hr(28, y1 - 3, 184, 2, mix("#ececE6".toLowerCase())); hr(28, y1 - 1.5, 184, 1.5, mix("#cfcfc8"));
+  }
+  hr(28, 111, 184, .5, mix(PINK));                               // Neonstreifen EG
+  // Fenster mit Rahmen, Glas, Sprosse; tags Himmel, nachts Licht oder dunkel
+  const fenster = (x, y, w, h, storen) => {
+    hr(x - 1, y - 1, w + 2, h + 2, mix("#ffffff")); hr(x - 1, y + h + 1, w + 2, 1, mix(PINK));
+    hr(x, y, w, h, night ? (ok ? "#ffd866" : "#1d2a48") : "#a9dcff");
+    if (!night) { hr(x + 1, y + 1, 3, .5, "#e8f6ff"); hr(x + 1, y + 1.5, .5, 2, "#e8f6ff"); hr(x + w - 4, y + h - 2, 3, .5, "#cfeaff");
+      hr(x, y + h * .6, w, h * .4, "#8ccaf0"); }                    // See im Fenster
+    hr(x + w / 2 - .25, y, .5, h, mix("#ffffff")); hr(x, y + h / 2 - .25, w, .5, mix("#ffffff"));
+    if (storen) for (let k = y + .5; k < y + h * .35; k += 1) hr(x, k, w, .5, night ? (ok ? "#e8b848" : "#2a3858") : mix("#e8f0f6"));
+  };
+  fenster(34, 58, 14, 12, false); fenster(194, 58, 12, 12, true); fenster(182, 99, 14, 11, true);
+  // Poster: Synthwave-Sonnenuntergang und «Solar»
+  hr(71.5, 57.5, 14, 10, "#111111");
   const sw = ["#2a0a4a", "#5a1070", "#a0207a", "#ff4f7a", "#ff9a4a"];
-  for (let i = 0; i < 5; i++) hr(50, 49 + i * .8, 12, .8, mix(sw[i]));
-  scheibe(56, 53, 2.5, mix(GELB)); hr(53.5, 52.5, 5, .5, mix("#ff4f7a")); hr(53.5, 53.5, 5, .5, mix("#ff9a4a"));
-  hr(50, 53, 12, 4, mix("#1a0630")); for (let x = 50; x < 62; x += 2) hr(x, 53, .5, 4, mix(PINK)); hr(50, 54.5, 12, .5, mix(PINK)); hr(50, 56, 12, .5, mix(PINK));
-  // Fenster OG mit Lamellen-Storen
-  hr(175, 51, 12, 12, mix("#ffffff"));
-  hr(176, 52, 10, 10, night ? (ok ? "#ffd866" : "#1d2a48") : "#a9dcff");
-  for (let y = 52.5; y < 59; y += 1) hr(176, y, 10, .5, night ? (ok ? "#e8b848" : "#2a3858") : mix("#e8f0f6"));
-  hr(176, 59, 10, .5, mix("#c8c8c8")); hr(183.5, 52, .5, 7, mix("#888888"));
-  hr(174, 63, 14, 1, mix(PINK));
-  // Decke/Boden OG: weisse Platte, Neonröhre darunter
-  hr(74, 80, 116, 3, mix("#e8e4dc")); hr(74, 80, 116, .5, mix("#ffffff")); hr(74, 82.5, 116, .5, mix("#bcb6aa"));
-  hr(76, 83, 112, .5, night ? TUERKIS : mix("#7ad8d0"));
-  // Boden EG: Schachbrett schwarz-weiss
-  for (let x = 42; x < 188; x += 2) for (let y = 117; y < 120; y += 1.5) hr(x, y, 2, 1.5, ((x / 2 + y / 1.5) | 0) % 2 ? mix("#202028") : mix("#f0f0f0"));
+  for (let i = 0; i < 5; i++) hr(72, 58 + i * .9, 13, .9, mix(sw[i]));
+  scheibe(78.5, 62.5, 2.5, mix(GELB)); hr(76, 62, 5, .5, mix("#ff4f7a")); hr(76, 63, 5, .5, mix("#ff9a4a"));
+  hr(72, 62.5, 13, 4.5, mix("#1a0630")); for (let x = 72; x < 85; x += 2) hr(x, 62.5, .5, 4.5, mix(PINK)); hr(72, 64, 13, .5, mix(PINK)); hr(72, 65.5, 13, .5, mix(PINK));
+  hr(171.5, 57.5, 11, 11, "#111111"); hr(172, 58, 10, 10, mix("#1a2a6a"));
+  scheibe(177, 61.5, 2, mix(GELB)); for (let a = 0; a < 8; a++) hr(177 + Math.cos(a * .785) * 3.2 - .25, 61.5 + Math.sin(a * .785) * 3.2 - .25, .5, .5, mix(GELB));
+  for (let x = 172; x < 182; x += .5) { const y = 65 - Math.max(0, 1.6 - Math.abs(x - 175) * .5) - Math.max(0, 1.2 - Math.abs(x - 179.5) * .5); hr(x, y, .5, 67 - y, mix(TUERKIS)); }
+  hr(172, 67, 10, 1, mix(PINK));
+  // Einrichtung OG: Bücherregal, Pflanze; EG: Sofa, Teppich, Pflanze, Stehlampe-Schatten
+  hr(148, 66, 14, 24, mix("#2a2a34")); hr(148, 66, 14, .5, mix("#4a4a58"));
+  for (let k = 0; k < 4; k++) {
+    const y = 67 + k * 5.5; hr(149, y + 4.5, 12, .5, mix("#4a4a58"));
+    for (let b = 0; b < 10; b++) { const bh = 3 + zufall(k, b) * 1.4; hr(149.5 + b * 1.1, y + 4.5 - bh, 1, bh, mix([PINK, TUERKIS, GELB, "#7a7aff", "#ffffff", "#ff8a3a"][(b + k) % 6])); }
+  }
+  const pflanze = (x, y, s) => {
+    hr(x - 2.5 * s, y - 4 * s, 5 * s, 4 * s, mix("#e8e8e8")); hr(x - 2.5 * s, y - 4 * s, 5 * s, .5, mix("#ffffff")); hr(x - 2.5 * s, y - 1.5 * s, 5 * s, .5, mix(PINK));
+    for (let i = 0; i < 9; i++) { const a = -Math.PI / 2 + (i - 4) * .33, l = (6 + (i % 3) * 2) * s;
+      for (let k = 0; k < l; k += .5) hr(x + Math.cos(a) * k * .8, y - 4 * s + Math.sin(a) * k, .5, .5, mix(k > l - 2 ? "#5ccd55" : "#2e8a30")); }
+  };
+  pflanze(64, 90, 1); pflanze(205, 90, 1.1); pflanze(68, 129, 1.2);
+  // Sofa im EG (pink, 80er)
+  hr(100, 118, 34, 8, mix("#d83a8a")); hr(100, 118, 34, .5, mix("#ff6ab0")); hr(98, 116, 4, 11, mix("#b82a72")); hr(132, 116, 4, 11, mix("#b82a72"));
+  hr(101, 122, 32, 4, mix("#ff4fa8")); hr(116.75, 122, .5, 4, mix("#b82a72")); hr(100, 126, 1, 3, "#222"); hr(133, 126, 1, 3, "#222");
+  hr(103, 119, 5, 3, mix(TUERKIS)); hr(103, 119, 5, .5, mix("#a8fff8"));   // Kissen
+  // Decke/Boden OG: weisse Platte mit Neon darunter, Treppenloch links
+  hr(62, 90, 150, 4, mix("#e8e4dc")); hr(62, 90, 150, .5, mix("#ffffff")); hr(62, 93.5, 150, .5, mix("#bcb6aa"));
+  hr(64, 94, 146, .5, night ? TUERKIS : mix("#7ad8d0"));
+  // Boden EG: Schachbrett schwarz-weiss, Teppich
+  for (let x = 28; x < 212; x += 2) for (let y = 129; y < 132; y += 1.5) hr(x, y, 2, 1.5, ((x / 2 + y / 1.5) | 0) % 2 ? mix("#202028") : mix("#f0f0f0"));
   // Treppe: schwarze Stufen, Chromgeländer
-  for (let i = 0; i < 8; i++) {
-    const x = 46 + i * 3, y = 114 - i * 4.8;
-    hr(x, y, 6, 1.5, mix("#22222a")); hr(x, y, 6, .5, mix("#4a4a58")); hr(x + 2.5, y + 1.5, 1, 3.3, mix("#555560"));
-    if (i % 2 === 0) hr(x + 4.5, y - 6, .5, 6, mix("#c8ccd6"));
+  for (let i = 0; i < 9; i++) {
+    const x = 30 + i * 3.4, y = 126 - i * 4.1;
+    hr(x, y, 6.5, 1.5, mix("#22222a")); hr(x, y, 6.5, .5, mix("#4a4a58")); hr(x + 2.5, y + 1.5, 1, 2.6, mix("#555560"));
+    if (i % 2 === 0) hr(x + 5, y - 6, .5, 6, mix("#c8ccd6"));
   }
-  g.strokeStyle = mix("#e0e4ec"); g.lineWidth = .5; g.beginPath(); g.moveTo(50.5, 108); g.lineTo(71.5, 74.5); g.stroke();
-  // Dach: anthrazit mit Ziegelreihen, Neon an der Traufe
-  for (let y = 12; y <= 44; y += .5) {
-    const hw = (y - 12) / 30 * 83, reihe = Math.floor((y - 12) / 2);
-    hr(115 - hw, y, hw * 2, .5, (y - 12) % 2 >= 1.5 ? mix("#24242e") : (y - 12) % 2 < .5 ? mix("#5a5a6a") : mix("#40404e"));
-    if ((y - 12) % 2 < 1.5) for (let x = 115 - hw + (reihe % 2) * 1.5; x < 115 + hw; x += 3) hr(x, y, .5, .5, mix("#2c2c38"));
+  g.strokeStyle = mix("#e0e4ec"); g.lineWidth = .5; g.beginPath(); g.moveTo(35.5, 120); g.lineTo(62.5, 86); g.stroke();
+  // Dach: anthrazit, Ziegelreihen, Neon an der Traufe
+  for (let y = 10; y <= 50; y += .5) {
+    const hw = (y - 10) / 40 * 104, reihe = Math.floor((y - 10) / 2);
+    hr(120 - hw, y, hw * 2, .5, (y - 10) % 2 >= 1.5 ? mix("#24242e") : (y - 10) % 2 < .5 ? mix("#5a5a6a") : mix("#40404e"));
+    if ((y - 10) % 2 < 1.5) for (let x = 120 - hw + (reihe % 2) * 1.5; x < 120 + hw; x += 3) hr(x, y, .5, .5, mix("#2c2c38"));
   }
-  hr(113, 11, 4, 1.5, mix("#22222a"));
-  hr(31, 44, 168, 1.5, "#2a2a34");
-  if (night) { g.fillStyle = "rgba(255,79,168,0.35)"; g.fillRect(31, 43, 168, 4); }
-  hr(31, 45, 168, .5, PINK);
-  // Kamin: weiss mit türkiser Kappe
-  hr(150, 16, 7, 14, mix("#f2eee6")); hr(150, 16, 1, 14, mix("#d8d2c6")); hr(149, 14, 9, 2, mix(TUERKIS)); hr(149, 14, 9, .5, mix("#a8fff8"));
-  // Fassade aussen: Neonstreifen senkrecht an den Ecken
-  if (night) { g.fillStyle = "rgba(53,224,216,0.35)"; g.fillRect(37.5, 46, 2, 70); g.fillRect(190.5, 46, 2, 70); }
-  hr(38.5, 46, .5, 70, TUERKIS); hr(191, 46, .5, 70, TUERKIS);
-  // Solarpanels: schwarze Module mit Chromrahmen
+  hr(118, 9, 4, 1.5, mix("#22222a"));
+  hr(14, 50, 212, 1.5, "#2a2a34");
+  if (night) { g.fillStyle = "rgba(255,79,168,0.35)"; g.fillRect(14, 49, 212, 4); }
+  hr(14, 51, 212, .5, PINK);
+  // Kamin
+  hr(168, 18, 8, 13, mix("#f2eee6")); hr(168, 18, 1, 13, mix("#d8d2c6")); hr(167, 16, 10, 2, mix(TUERKIS)); hr(167, 16, 10, .5, mix("#a8fff8"));
+  // Neon an den Hausecken
+  if (night) { g.fillStyle = "rgba(53,224,216,0.35)"; g.fillRect(23.5, 53, 2, 76); g.fillRect(214.5, 53, 2, 76); }
+  hr(24.5, 53, .5, 76, TUERKIS); hr(215, 53, .5, 76, TUERKIS);
+  // Solarpanels (weniger, grösser): Chromrahmen, schwarze Zellen
   for (const p of PANEL_ROWS) {
-    hr(p.x - .5, p.y - .5, 9, 4, mix("#d8dce6"));
-    hr(p.x, p.y, 8, 3, night ? "#0e1230" : "#141c50");
-    for (let x = p.x + 1; x < p.x + 8; x += 1) hr(x, p.y, .5, 3, night ? "#161c44" : "#232c70");
-    hr(p.x, p.y + 1.5, 8, .5, night ? "#161c44" : "#232c70");
-    if (!night) { hr(p.x + 1, p.y + .5, 2, .5, "#7a8ae8"); hr(p.x + 1, p.y + 1, .5, .5, "#7a8ae8"); }
+    hr(p.x - .5, p.y - .5, PW + 1, PH + 1, mix("#d8dce6"));
+    hr(p.x, p.y, PW, PH, night ? "#0e1230" : "#141c50");
+    for (let x = p.x + 1.5; x < p.x + PW; x += 1.5) hr(x, p.y, .5, PH, night ? "#161c44" : "#232c70");
+    for (let y = p.y + 1.5; y < p.y + PH; y += 1.5) hr(p.x, y, PW, .5, night ? "#161c44" : "#232c70");
+    if (!night) { hr(p.x + 1, p.y + .5, 3, .5, "#7a8ae8"); hr(p.x + 1, p.y + 1, .5, 1, "#7a8ae8"); }
   }
-  // Stromzähler-Kasten aussen
-  hr(192, 88, 12, 16, "#dcdcdc"); hr(192, 88, 12, .5, "#f4f4f4"); hr(193, 89, 10, 14, "#202020");
-  hr(194, 96, 8, 2, "#999999"); hr(194, 99.5, 8, 2.5, "#2e2e2e");
-  ptext(g, "KWH", 193, 90, "#ffffff");
-  hr(191.5, 104, 13, .5, "#9a9a9a");
+  // Stromzähler-Kasten aussen rechts
+  hr(218, 102, 12, 16, "#dcdcdc"); hr(218, 102, 12, .5, "#f4f4f4"); hr(219, 103, 10, 14, "#202020");
+  hr(220, 110, 8, 2, "#999999"); hr(220, 113.5, 8, 2.5, "#2e2e2e");
+  ptext(g, "KWH", 219, 104, "#ffffff");
+  hr(217.5, 118, 13, .5, "#9a9a9a");
 }
 function wanduhr(x, y) {   // echte Uhrzeit an der Wand im EG
   scheibe(x, y, 3.5, "#ff4fa8"); scheibe(x, y, 3, "#ffffff");
@@ -1540,48 +1557,72 @@ function wanduhr(x, y) {   // echte Uhrzeit an der Wand im EG
   for (let k = 0; k < 1.7; k += .5) hr(x + Math.sin(ah) * k - .25, y - Math.cos(ah) * k - .25, .5, .5, "#aa2222");
 }
 
-function hueLampen(night) {
+// Deckenlampen: immer sichtbar (Pendel mit Schirm); Hue-Lampen in echter Farbe, sonst nachts an, tags aus
+const DECKE = [{ y: 52, x0: 64, x1: 210 }, { y: 94, x0: 30, x1: 210 }];
+function pendel(lx, ly, an, farbe, hell, night) {
   const rgba = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${a})`;
+  if (an && night) {
+    g.fillStyle = rgba(farbe, .12 + .16 * hell); g.beginPath(); g.moveTo(lx - 2, ly + 6); g.lineTo(lx + 2, ly + 6); g.lineTo(lx + 13, ly + 34); g.lineTo(lx - 13, ly + 34); g.fill();
+  }
+  hr(lx - .25, ly, .5, 3.5, "#3a3a44");                                  // Kabel
+  hr(lx - 3, ly + 3.5, 6, 2, "#2a2a34"); hr(lx - 2.5, ly + 3.5, 5, .5, "#4a4a58"); hr(lx - 3.5, ly + 5, 7, .5, "#2a2a34");   // Schirm
+  hr(lx - 1.5, ly + 5.5, 3, 1, an ? farbe : "#8a8a90"); if (an) hr(lx - 1, ly + 5.5, 2, .5, "#ffffff");
+}
+function hueLampen(night) {
   const stock = hue.stockwerk || {};
-  for (const [oben, ly, x0, x1] of [[true, 45, 48, 172], [false, 84, 48, 186]]) {
+  for (const [oben, D] of [[true, DECKE[0]], [false, DECKE[1]]]) {
     const ls = hue.lampen.filter(l => (stock[l.raum] === 1) === oben);
-    const step = (x1 - x0) / Math.max(1, ls.length);
-    ls.forEach((l, i) => {
-      const lx = Math.round(x0 + step * (i + .5)), an = l.an && l.erreichbar;
-      if (an && night) {
-        g.fillStyle = rgba(l.farbe, 0.10 + 0.16 * l.helligkeit / 100);
-        g.beginPath(); g.moveTo(lx - 1, ly + 3); g.lineTo(lx + 1, ly + 3); g.lineTo(lx + 9, ly + 30); g.lineTo(lx - 9, ly + 30); g.fill();
-      }
-      R(lx, ly, 1, 1, "#444444");
-      R(lx - 1, ly + 1, 3, 2, !l.erreichbar ? "#4a2a2a" : an ? l.farbe : "#2c2c2c");
-    });
+    const step = (D.x1 - D.x0) / Math.max(1, ls.length);
+    ls.forEach((l, i) => pendel(Math.round(D.x0 + step * (i + .5)), D.y, l.an && l.erreichbar, l.erreichbar ? l.farbe : "#4a2a2a", l.helligkeit / 100, night));
   }
 }
-
+// UniFi-Access-Points an der Decke: weisse Scheibe, blauer LED-Ring (blinkt sanft)
+function accessPoint(x, y, t) {
+  hr(x - 4, y, 8, 1.5, "#f4f4f6"); hr(x - 3.5, y + 1.5, 7, .5, "#d8d8de"); hr(x - 4, y, 8, .5, "#ffffff");
+  const a = .55 + .45 * Math.sin(t * 1.6 + x);
+  g.fillStyle = `rgba(60,160,255,${a})`; g.fillRect(x - 2.5, y + 1.5, 5, .5);
+  hr(x - .25, y + 1.5, .5, .5, "#bfe4ff");
+}
 function house(t, ok, night) {
   ebene("haus", (night ? "n" : "t") + (ok ? "1" : "0"), () => hausZeichnen(ok, night));
   if (hue && hue.aktiv && hue.lampen.length) hueLampen(night);
-  else if (night && ok) { // Deckenlampen mit Lichtkegel (ohne Hue-Daten)
-    for (const [lx, ly] of [[110, 45], [158, 45], [100, 84], [150, 84]]) {
-      g.fillStyle = "rgba(255,225,130,0.22)"; g.beginPath(); g.moveTo(lx - 2, ly + 3); g.lineTo(lx + 2, ly + 3); g.lineTo(lx + 16, ly + 34); g.lineTo(lx - 16, ly + 34); g.fill();
-      hr(lx - .5, ly, 1, 1.5, "#444444"); hr(lx - 2.5, ly + 1.5, 5, 2, "#ffee88"); hr(lx - 2, ly + 1.5, 4, .5, "#fff6c0");
-    }
-  }
-  wanduhr(182, 90.5);
+  else for (const [lx, ly] of [[100, 52], [176, 52], [80, 94], [160, 94]]) pendel(lx, ly, night && ok, "#ffe08a", .8, night);
+  accessPoint(138, 52, t); accessPoint(118, 94, t);
+  wanduhr(150, 102);
   // Panels leuchten je nach Solarleistung
   const pvK = S && S.fronius_ok ? clamp(S.pv_w / 8000, 0, 1) : 0;
   for (const p of PANEL_ROWS) {
-    if (pvK > 0 && Math.sin(t * 3 + p.x * .3 + p.y) > 1 - pvK * 1.6) { g.fillStyle = "rgba(160,200,255,0.55)"; g.fillRect(p.x, p.y, 8, 3); hr(p.x + 1, p.y + .5, 3, .5, "#e8f0ff"); }
+    if (pvK > 0 && Math.sin(t * 3 + p.x * .3 + p.y) > 1 - pvK * 1.6) { g.fillStyle = "rgba(160,200,255,0.5)"; g.fillRect(p.x, p.y, PW, PH); hr(p.x + 1, p.y + .5, 4, .5, "#e8f0ff"); }
     else if (night && Math.sin(t * .7 + p.x) > .995) hr(p.x + 2, p.y + 1, 1, .5, "#aaaacc");
   }
   // Zählerscheibe dreht
   const m = Math.sin(meterAngle) * 3.5;
-  if (Math.cos(meterAngle) > 0) hr(197.5 + m, 96, .5, 2, "#ff2222");
-  hr(195, 100, 6, 1.5, "#40ff60");
+  if (Math.cos(meterAngle) > 0) hr(223.5 + m, 110, .5, 2, "#ff2222");
+  hr(221, 114, 6, 1.5, "#40ff60");
   // Sparschwein
   const pb = piggyBounce > 0 ? -Math.round(Math.sin(piggyBounce * 20) * 4) / 2 : 0;
-  bild(PIGGY.x - 7, FLOOR[0] - 9 + pb, SCHWEIN, { k: "#5a1a33", p: "#ff8fbf", P: "#e06b9e", h: "#ffc4de", s: "#2a0a18", m: "#ffd23a" });
+  schwein(PIGGY.x, FLOOR[0] + pb, t);
 }
+
+// Sparschwein, niedlich: runder Körper, grosser Kopf, Kulleraugen, Bäckchen, Ringelschwanz, Münzschlitz
+function schwein(x, y, t) {
+  const K = "#ff9cc8", D = "#e877aa", H = "#ffc8e0", N = "#ff7ab0";
+  for (let k = -4; k <= 4; k += .5) { const w = Math.sqrt(16 - k * k) * 1.45; hr(x - 2 - w, y - 6.5 + k, w * 2, .5, k > 2 ? D : K); }
+  hr(x - 5, y - 9.5, 4, .5, H); hr(x - 6, y - 9, 2, .5, H);                                     // Glanz auf dem Rücken
+  for (const lx of [-6, -3, 0.5]) { hr(x + lx, y - 3, 2, 3, D); hr(x + lx, y - .5, 2, .5, "#8a3a60"); }   // Beinchen mit Hufen
+  hr(x - 8.5, y - 7.5, .5, .5, D); hr(x - 9, y - 8, .5, .5, D); hr(x - 9, y - 8.5, .5, .5, D); hr(x - 8.5, y - 9, .5, .5, D); hr(x - 8, y - 8.5, .5, .5, D);   // Ringelschwanz
+  scheibe(x + 4, y - 8, 4, K); scheibe(x + 3.5, y - 8.5, 3, K); hr(x + 2, y - 11, 2, .5, H);   // Kopf
+  hr(x + 1.5, y - 12.5, 1.5, 1.5, D); hr(x + 2, y - 13, .5, .5, D); hr(x + 4.5, y - 12.5, 1.5, 1.5, D); hr(x + 5, y - 13, .5, .5, D);   // Öhrchen
+  hr(x + 6.5, y - 8.5, 2.5, 2.5, N); hr(x + 7, y - 9, 1.5, .5, N); hr(x + 7, y - 7.5, .5, .5, "#a83a6a"); hr(x + 8, y - 7.5, .5, .5, "#a83a6a");   // Schnäuzchen
+  const zu = Math.sin(t * .9) > .97;                                                              // ab und zu blinzeln
+  if (zu) hr(x + 4, y - 9.5, 1.5, .5, "#2a0a18");
+  else { hr(x + 4, y - 10.5, 1.5, 2, "#2a0a18"); hr(x + 4, y - 10.5, .5, .5, "#ffffff"); }
+  hr(x + 3, y - 7.5, 1.5, 1, "#ff6aa0");                                                          // Bäckchen
+  hr(x + 5.5, y - 5.5, 1.5, .5, "#a83a6a"); hr(x + 5, y - 6, .5, .5, "#a83a6a");                  // Lächeln
+  hr(x - 3.5, y - 10.5, 3, .5, "#7a2a50");                                                        // Münzschlitz
+  if (piggyBounce > 0) { hr(x - 3, y - 12, 2, 1.5, "#ffd23a"); hr(x - 3, y - 12, .5, .5, "#fff6b0"); }
+}
+
 const SCHWEIN = [
   "...........mm.................",
   "..........kmmk................",
@@ -1607,34 +1648,34 @@ const SCHWEIN = [
 function gwsZeichnen(night) {
   const d = night ? .62 : 1, mix = (hex) => { if (d === 1) return hex; const n = parseInt(hex.slice(1), 16); const f = v => Math.round(v * d).toString(16).padStart(2, "0"); return "#" + f(n >> 16) + f(n >> 8 & 255) + f(n & 255); };
   // Gebäude (klein, Backstein angedeutet)
-  hr(262, 100, 30, 18, mix("#a8a49e"));
-  for (let y = 101; y < 118; y += 1.5) hr(262, y, 30, .5, mix("#96928a"));
-  hr(261, 98, 32, 2, mix("#4e4e56")); hr(261, 98, 32, .5, mix("#707078"));
-  for (let x = 265; x < 290; x += 6) { const lit = night && x % 12 === 5; hr(x, 108, 3, 3, night ? (lit ? "#ffd866" : "#26364a") : "#7a96b0"); }
-  hr(275.5, 112, 3, 6, mix("#5a3416"));
-  hr(286, 112, 5, 6, mix("#4a7a4a")); hr(286, 112, 5, .5, mix("#6a9a6a"));
+  hr(272, 116, 30, 18, mix("#a8a49e"));
+  for (let y = 117.5; y < 134; y += 1.5) hr(272, y, 30, .5, mix("#96928a"));
+  hr(271, 114, 32, 2, mix("#4e4e56")); hr(271, 114, 32, .5, mix("#707078"));
+  for (let x = 275; x < 300; x += 6) { const lit = night && x % 12 === 3; hr(x, 124, 3, 3, night ? (lit ? "#ffd866" : "#26364a") : "#7a96b0"); }
+  hr(285.5, 128, 3, 6, mix("#5a3416"));
+  hr(296, 128, 5, 6, mix("#4a7a4a")); hr(296, 128, 5, .5, mix("#6a9a6a"));
   // Mast vorne im Garten
-  hr(219, 36, 3, 88, mix("#7a5636")); hr(219, 36, .5, 88, mix("#9a7450")); for (let y = 40; y < 124; y += 7) hr(220, y, 1, .5, mix("#5e4026"));
-  hr(212.5, 38, 16, 2, mix("#6a4a2c")); hr(212.5, 38, 16, .5, mix("#8a6a4a"));
-  for (const x of [213, 220, 227]) { hr(x, 35.5, 1, 2.5, "#e8e8f0"); hr(x, 36, 1, .5, "#b0b0c0"); }
+  hr(240, 36, 3, 98, mix("#7a5636")); hr(240, 36, .5, 98, mix("#9a7450")); for (let y = 40; y < 132; y += 7) hr(241, y, 1, .5, mix("#5e4026"));
+  hr(233.5, 38, 16, 2, mix("#6a4a2c")); hr(233.5, 38, 16, .5, mix("#8a6a4a"));
+  for (const x of [234, 241, 248]) { hr(x, 35.5, 1, 2.5, "#e8e8f0"); hr(x, 36, 1, .5, "#b0b0c0"); }
   // kleiner Mast beim Werk
-  hr(262, 92, .5, 8, mix("#5e4026")); hr(260.5, 92, 3.5, .5, mix("#5e4026"));
+  hr(272, 108, .5, 8, mix("#5e4026")); hr(270.5, 108, 3.5, .5, mix("#5e4026"));
   for (let s = 0; s <= 1; s += .002) { const p = wirePoint(s); hr(p.x, p.y, .5, .5, "#1c1c1c"); }
 }
 function gws(t, night) {
   ebene("gws", night ? "n" : "t", () => gwsZeichnen(night));
   const b = gwsBounce > 0 ? -Math.round(Math.sin(gwsBounce * 20) * 2) / 2 : 0;
-  hr(265, 101 + b, 18, 5.5, "#000000"); ptext(g, "GWS", 268, 101.5 + b, "#ffff55");
-  hr(284, 101 + b, 5, 5.5, "#000"); hr(286.5, 101.5 + b, 1, 2, "#ffff55"); hr(285.5, 103.5 + b, 2, .5, "#ffff55"); hr(285.5, 104 + b, 1, 1.5, "#ffff55");
-  if (S && S.fronius_ok && Math.abs(S.netz_w) > 50 && Math.sin(t * 20) > 0) hr(288, 110.5, .5, 1.5, "#ffff55");
+  hr(275, 117 + b, 18, 5.5, "#000000"); ptext(g, "GWS", 278, 117.5 + b, "#ffff55");
+  hr(294, 117 + b, 5, 5.5, "#000"); hr(296.5, 117.5 + b, 1, 2, "#ffff55"); hr(295.5, 119.5 + b, 2, .5, "#ffff55"); hr(295.5, 120 + b, 1, 1.5, "#ffff55");
+  if (S && S.fronius_ok && Math.abs(S.netz_w) > 50 && Math.sin(t * 20) > 0) hr(298, 126.5, .5, 1.5, "#ffff55");
   if (S && S.boerse && S.boerse.negativ) {
-    for (let i = 0; i < 4; i++) { const dy = (t * 9 + i * 4) % 10; hr(263 + i * 8, 96 + dy, .5, 1, "#55aaff"); }
-    if (Math.floor(t * 2) % 2) ptext(g, "-CHF", 268, 90, "#ff5555");
+    for (let i = 0; i < 4; i++) { const dy = (t * 9 + i * 4) % 10; hr(273 + i * 8, 112 + dy, .5, 1, "#55aaff"); }
+    if (Math.floor(t * 2) % 2) ptext(g, "-CHF", 278, 106, "#ff5555");
   }
 }
 
 // --- Figur: 16×42 halbe Pixel, schaut nach rechts (gespiegelt nach links); Beine und Arm werden bewegt ---
-const HELD_PAL = { k: "#1a1008", A: "#7a4a26", s: "#ffcc99", S: "#e0a070", a: "#5a3416", e: "#1a1008", w: "#f2f2f2", W: "#c8c8d0", j: "#3a6ad0", J: "#24479a", b: "#2a2a2a", g: "#d8b030", m: "#b05a40" };
+const HELD_PAL = { O: "#101018", o: "#7ad8ff", T: "#35e0d8", k: "#1a1008", A: "#7a4a26", s: "#ffcc99", S: "#e0a070", a: "#5a3416", e: "#1a1008", w: "#f2f2f2", W: "#c8c8d0", j: "#ff4fa8", J: "#c8307e", b: "#2a2a2a", g: "#d8b030", m: "#b05a40" };
 const HELD = [
   "................",
   "................",
@@ -1644,8 +1685,8 @@ const HELD = [
   "...kaAaaaaaaak..",
   "..kaaaaaaaaaak..",
   "..kaaaaaasaak...",
-  "...kaassseesk...",
-  "..kaasssssesk...",
+  "...kaassOOOOk...",
+  "..kaasssOoOOk...",
   "..kaSsssssssskk.",
   "...kaSssssssssk.",
   "...kaSsssssskk..",
@@ -1658,14 +1699,14 @@ const HELD = [
   "..kjJjjjwjjjjjk.",
   "..kjJjjjwjjjjjk.",
   "..kjJjjjjjjjjjk.",
-  "..kjJjjjjjjjjjk.",
-  "..kjJjjjjjjjjjk.",
+  "..kTTTTTTTTTTTk.",
+  "..kTTTTTTTTTTTk.",
   "..kjJjjjjjjjjjk.",
   "..kbbbbbgbbbbbk.",
   "..kjJjjjjjjjjjk.",
   "...kkkkkkkkkkk..",
 ];
-const HELD_SCHLAF = { 8: "...kaassskksk...", 9: "..kaasssssssk..." };
+const HELD_SCHLAF = { 8: "...kaassOOOOk...", 9: "..kaasssOOOOk..." };
 function hero_draw(t) {
   const x = Math.round(hero.x), y = Math.round(hero.y), d = hero.dir, sp = d < 0;
   const walking = hero.path.length > 0;
@@ -1674,18 +1715,18 @@ function hero_draw(t) {
   const zeilen = sleeping ? HELD.map((z, i) => HELD_SCHLAF[i] || z) : HELD;
   const ox = x - 4, oy = y - 21;
   // Beine (Hose) und Schuhe; beim Gehen schwingen sie gegeneinander
-  for (const [s, farbe, sch] of [[-1, "#4a4a6e", "#34344e"], [1, "#5a5a80", "#40405e"]]) {
+  for (const [s, farbe, sch] of [[-1, "#5a7ab8", "#46629a"], [1, "#6a8ac8", "#5272ae"]]) {
     const off = walking ? Math.round(Math.sin(ph) * s * 3) / 2 : 0;
     const lx = ox + (s < 0 ? 2 : 4) + off * (sp ? -1 : 1);
     hr(lx, oy + 13.5, 2, 6.5, farbe); hr(lx, oy + 13.5, .5, 6.5, sch);
     const lift = walking && Math.sin(ph) * s > .6 ? .5 : 0;
-    hr(sp ? lx - 1 : lx, oy + 20 - lift, 3, 1, "#1a1a1a"); hr(sp ? lx - 1 : lx, oy + 20 - lift, 3, .5, "#3e3e3e");
+    hr(sp ? lx - 1 : lx, oy + 20 - lift, 3, 1, "#f4f4f4"); hr(sp ? lx - 1 : lx, oy + 20 - lift, 3, .5, "#ff4fa8"); hr(sp ? lx - 1 : lx, oy + 20.5 - lift, 3, .5, "#9a9aa4");
   }
   bild(ox, oy, zeilen, HELD_PAL, sp);
   // Arm vorne: schwingt beim Gehen, sonst locker
   const arm = walking ? Math.round(Math.sin(ph + Math.PI) * 2) * .5 : 0;
   const ax = sp ? ox + 1 : ox + 5.5;
-  hr(ax + (sp ? -arm : arm) * .5, oy + 9, 1.5, 4, "#2a55b8"); hr(ax + (sp ? -arm : arm) * .5, oy + 9, .5, 4, "#1e3f8a");
+  hr(ax + (sp ? -arm : arm) * .5, oy + 9, 1.5, 4, "#e8409a"); hr(ax + (sp ? -arm : arm) * .5, oy + 11, 1.5, .5, "#35e0d8"); hr(ax + (sp ? -arm : arm) * .5, oy + 9, .5, 4, "#b02a72");
   hr(ax + (sp ? -arm : arm), oy + 13, 1.5, 1.5, "#ffcc99");
   if (sleeping) {
     const z = (t * 6) % 12;
@@ -1746,6 +1787,142 @@ const SPR = {
   ghost(x, y, t, w) { const n = clamp(Math.ceil(Math.log10((w || 1) + 1) * 1.5), 1, 5); for (let i = 0; i < n; i++) { const gx = x - 6 + i * 3 + Math.sin(t * 2 + i) * 2, gy = y - 12 - i % 2 * 3 + Math.sin(t * 3 + i * 2) * 2; R(gx, gy, 5, 6, "#ffffff"); R(gx, gy + 6, 1, 1, "#ffffff"); R(gx + 2, gy + 6, 1, 1, "#ffffff"); R(gx + 4, gy + 6, 1, 1, "#ffffff"); R(gx + 1, gy + 2, 1, 1, "#000"); R(gx + 3, gy + 2, 1, 1, "#000"); } },
 };
 
+// Geräte in doppelter Auflösung (seit 22.11.2026); x = Mitte, y = Boden. Ersetzt die groben Sprites gleichen Namens.
+const tisch = (x, y, b = 12) => { hr(x - b / 2, y - 9, b, 1, "#d8d8de"); hr(x - b / 2, y - 9, b, .5, "#f4f4f8"); hr(x - b / 2 + .5, y - 8, .5, 8, "#3a3a44"); hr(x + b / 2 - 1, y - 8, .5, 8, "#3a3a44"); };
+Object.assign(SPR, {
+  router(x, y, t) {
+    hr(x - 5, y - 3, 10, 3, "#1e1e26"); hr(x - 5, y - 3, 10, .5, "#44444f"); hr(x - 4.5, y - .5, 1, .5, "#000"); hr(x + 3.5, y - .5, 1, .5, "#000");
+    hr(x - 4, y - 8.5, .5, 5.5, "#2a2a32"); hr(x + 3.5, y - 8.5, .5, 5.5, "#2a2a32"); hr(x - 4.25, y - 9, 1, .5, "#55555f"); hr(x + 3.25, y - 9, 1, .5, "#55555f");
+    for (let i = 0; i < 4; i++) hr(x - 3.5 + i * 1.5, y - 1.5, .5, .5, Math.sin(t * (6 + i * 3) + i) > 0 ? "#55ff55" : "#1a5a1a");
+    if (Math.sin(t * 2) > .3) for (let k = 1; k < 3; k++) { hr(x - 4.5 - k, y - 10 - k, .5, .5, "#9ad8ff"); hr(x + 4 + k, y - 10 - k, .5, .5, "#9ad8ff"); }
+  },
+  switch(x, y, t) {
+    hr(x - 6, y - 3.5, 12, 3.5, "#d8d8de"); hr(x - 6, y - 3.5, 12, .5, "#f4f4f8"); hr(x - 6, y - .5, 12, .5, "#a8a8b0");
+    for (let i = 0; i < 6; i++) { hr(x - 5.5 + i * 1.8, y - 2.5, 1.2, 1, "#2a2a32"); if (Math.sin(t * (7 + i * 3) + i) > .2) hr(x - 5.5 + i * 1.8, y - 3, .5, .5, i % 2 ? "#ffaa33" : "#55ff55"); }
+  },
+  fridge(x, y, t) {
+    hr(x - 5.5, y - 21, 11, 21, "#f4f4f6"); hr(x - 5.5, y - 21, .5, 21, "#ffffff"); hr(x + 5, y - 21, .5, 21, "#c8c8d0");
+    hr(x - 5.5, y - 14, 11, .5, "#b8b8c0"); hr(x + 3, y - 19.5, .5, 4, "#9a9aa4"); hr(x + 3, y - 12.5, .5, 6, "#9a9aa4");
+    hr(x - 3, y - 18, 1.5, 1.5, "#ff4fa8"); hr(x - 1, y - 17, 1.5, 1.5, "#35e0d8"); hr(x - 3, y - 11, 2.5, 3, "#ffffff"); hr(x - 2.5, y - 10.5, 1.5, .5, "#ff5555");   // Magnete, Zettel
+    hr(x - 5, y - .5, 1, .5, "#555"); hr(x + 4, y - .5, 1, .5, "#555");
+    if (Math.sin(t * 30) > .7) hr(x + 6, y - 5, .5, .5, "#ccc");
+  },
+  fan(x, y, t) {   // Abluftventilator an der Wand
+    hr(x - 5, y - 20, 10, 10, "#f0f0f2"); hr(x - 5, y - 20, 10, .5, "#ffffff"); hr(x - 5, y - 10.5, 10, .5, "#c0c0c8");
+    scheibe(x, y - 15, 3.5, "#9a9aa4"); const a = t * 14;
+    for (let i = 0; i < 3; i++) for (let k = .5; k < 3; k += .5) hr(x + Math.cos(a + i * 2.09) * k - .25, y - 15 + Math.sin(a + i * 2.09) * k - .25, .5, .5, "#4a4a54");
+    hr(x - .5, y - 15.5, 1, 1, "#2a2a32");
+  },
+  heater(x, y, t) {   // Infrarot-Heizpaneel, glüht
+    hr(x - 7, y - 14, 14, 11, "#e8e8ec"); hr(x - 6.5, y - 13.5, 13, 10, "#ffffff");
+    for (let k = 0; k < 10; k += .5) { const v = .5 + .5 * Math.sin(t * 3 + k * .6); g.fillStyle = `rgba(255,${80 + v * 60},40,${.25 + v * .35})`; g.fillRect(x - 6.5, y - 13.5 + k, 13, .5); }
+    hr(x - 5, y - 3, .5, 3, "#9a9aa4"); hr(x + 4.5, y - 3, .5, 3, "#9a9aa4");
+    for (let i = 0; i < 3; i++) { const dy = (t * 6 + i * 2) % 5; hr(x - 4 + i * 4 + Math.sin(t * 4 + i), y - 16 - dy, .5, 1, "#ff9a66"); }
+  },
+  herd(x, y, t) {
+    hr(x - 7, y - 9, 14, 9, "#f4f4f6"); hr(x - 7, y - 9, 14, .5, "#ffffff"); hr(x - 6.5, y - 7, 13, .5, "#c8c8d0"); hr(x - 2, y - 5, 4, .5, "#9a9aa4");
+    hr(x - 7, y - 10, 14, 1, "#111"); hr(x - 5, y - 10, 4, .5, "#ff3333"); hr(x + 1, y - 10, 4, .5, Math.sin(t * 5) > 0 ? "#ff5533" : "#aa2222");
+    hr(x - 6, y - 14, 6, 4, "#c8ccd6"); hr(x - 6, y - 14, 6, .5, "#eef0f6"); hr(x - 7, y - 13, 1, .5, "#555"); hr(x, y - 13, 1, .5, "#555");   // Pfanne
+    for (let i = 0; i < 3; i++) hr(x - 4.5 + i * 1.5 + Math.sin(t * 3 + i) * .5, y - 16 - ((t * 7 + i * 2) % 5), .5, .5, "#e8e8e8");
+  },
+  ofen(x, y, t) {
+    hr(x - 6, y - 14, 12, 14, "#c8ccd6"); hr(x - 6, y - 14, 12, .5, "#eef0f6"); hr(x - 6, y - 14, 12, 2, "#2a2a32");
+    hr(x - 4.5, y - 13.5, .5, .5, "#ff5555"); hr(x - 3, y - 13.5, 1, .5, "#55ff55");
+    hr(x - 4.5, y - 11, 9, 8, "#1a1a20"); hr(x - 4, y - 10.5, 8, 7, Math.sin(t * 3) > 0 ? "#ff8833" : "#e86a22"); hr(x - 3, y - 6, 6, 1.5, "#d8a050");   // Pizza
+    hr(x - 4.5, y - 12, 9, .5, "#9a9aa4");
+  },
+  kettle(x, y, t) {
+    tisch(x, y, 10);
+    hr(x - 3, y - 15.5, 6, 6.5, "#f4f4f6"); hr(x - 3, y - 15.5, .5, 6.5, "#ffffff"); hr(x - 3, y - 10, 6, 1, "#3a6ad0");
+    hr(x + 3, y - 14.5, 1.5, .5, "#c8c8d0"); hr(x + 4, y - 14, .5, 3, "#c8c8d0"); hr(x - 4.5, y - 15, 1.5, .5, "#c8c8d0");
+    hr(x - 1, y - 16, 2, .5, "#3a3a44"); hr(x - 1, y - 12, 1, .5, "#55aaff");
+    for (let i = 0; i < 4; i++) hr(x - 1 + Math.sin(t * 4 + i) * 2, y - 18 - ((t * 9 + i * 3) % 9), .5, .5, "#ffffff");
+  },
+  spueler(x, y, t) {
+    hr(x - 6, y - 14, 12, 14, "#f4f4f6"); hr(x - 6, y - 14, 12, .5, "#ffffff"); hr(x - 6, y - 14, 12, 2, "#c8c8d0");
+    hr(x - 5, y - 13.5, 3, .5, "#2a2a32"); hr(x + 3, y - 13.5, .5, .5, "#55ff55"); hr(x - 3, y - 10, 6, .5, "#9a9aa4");
+    for (let i = 0; i < 4; i++) if (Math.sin(t * 6 + i * 2) > .3) { const by = (t * 4 + i) % 4; hr(x - 4 + i * 2.5, y - 16 - by, .5, .5, "#aaddff"); hr(x - 3.5 + i * 2.5, y - 16.5 - by, .5, .5, "#ffffff"); }
+  },
+  washer(x, y, t, c = "#f4f4f6") {
+    const s = Math.round(Math.sin(t * 25)) * .5;
+    hr(x - 6 + s, y - 14, 12, 14, c); hr(x - 6 + s, y - 14, 12, .5, "#ffffff"); hr(x - 6 + s, y - 14, 12, 2.5, "#d8d8de");
+    hr(x - 5 + s, y - 13.5, 3, 1, "#2a2a32"); hr(x + 2.5 + s, y - 13.5, 1.5, 1.5, "#9a9aa4");
+    scheibe(x + s, y - 6.5, 4, "#9a9aa4"); scheibe(x + s, y - 6.5, 3.2, "#2a4a7a"); scheibe(x + s, y - 6.5, 2.6, "#4a7ab8");
+    const a = t * 12; hr(x + s + Math.cos(a) * 1.5 - .5, y - 6.5 + Math.sin(a) * 1.5 - .5, 1, 1, "#ff4fa8"); hr(x + s - Math.cos(a) * 1.5 - .5, y - 6.5 - Math.sin(a) * 1.5 - .5, 1, 1, "#ffffff");
+    hr(x - 1.5 + s, y - 9, 1.5, .5, "#c8e8ff");
+  },
+  dryer(x, y, t) { SPR.washer(x, y, t, "#ecece4"); hr(x + 2, y - 13.5, 2.5, .5, "#ff5555"); },
+  pc(x, y, t) {
+    hr(x - 4, y - 17, 8, 17, "#16161c"); hr(x - 4, y - 17, 8, .5, "#3a3a44"); hr(x + 3.5, y - 17, .5, 17, "#2a2a32");
+    const c = `hsl(${(t * 120) % 360},100%,60%)`, c2 = `hsl(${(t * 120 + 120) % 360},100%,60%)`;
+    hr(x - 4, y - 17, .5, 17, c);
+    for (const fy of [-13, -7]) { scheibe(x, y + fy, 2.2, "#2a2a32"); for (let a = 0; a < 6.28; a += .5) hr(x + Math.cos(a) * 2 - .25, y + fy + Math.sin(a) * 2 - .25, .5, .5, fy < -10 ? c : c2); hr(x - .5, y + fy - .5, 1, 1, "#4a4a54"); }
+    hr(x - 2, y - 2.5, 4, .5, "#3a3a44"); hr(x + 2, y - 16, .5, .5, "#55aaff");
+  },
+  laptop(x, y, t) {
+    tisch(x, y, 12);
+    hr(x - 5, y - 10, 10, 1, "#9a9aa4"); hr(x - 5, y - 10, 10, .5, "#c8c8d0");
+    hr(x - 4.5, y - 17.5, 9, 7.5, "#3a3a44"); hr(x - 4, y - 17, 8, 6.5, "#0a1a0a");
+    for (let i = 0; i < 4; i++) hr(x - 3.5 + (i % 2), y - 16.5 + i * 1.5, 2 + ((i * 3 + Math.floor(t * 2)) % 4), .5, "#55ff55");
+    if (Math.floor(t * 2) % 2) hr(x + 1, y - 12, 1, .5, "#55ff55");
+  },
+  beamer(x, y, t) {
+    tisch(x, y, 10);
+    hr(x - 4, y - 12.5, 8, 3.5, "#f4f4f6"); hr(x - 4, y - 12.5, 8, .5, "#ffffff"); scheibe(x + 2.5, y - 10.75, 1.2, "#2a4a7a"); hr(x + 2, y - 11.25, .5, .5, "#c8e8ff");
+    const c = ["rgba(255,255,170,.35)", "rgba(170,255,255,.35)", "rgba(255,170,255,.35)"][Math.floor(t * 2) % 3];
+    g.fillStyle = c; g.beginPath(); g.moveTo(x + 3.5, y - 11.5); g.lineTo(x + 16, y - 20); g.lineTo(x + 16, y - 6); g.closePath(); g.fill();
+  },
+  boxen(x, y, t) {
+    for (const dx of [-6.5, 1.5]) {
+      hr(x + dx, y - 13, 5, 13, "#1a1a20"); hr(x + dx, y - 13, 5, .5, "#3a3a44");
+      scheibe(x + dx + 2.5, y - 10, 1.2, "#3a3a44"); hr(x + dx + 2.25, y - 10.25, .5, .5, "#6a6a74");
+      const s = Math.abs(Math.sin(t * 8 + dx)) > .6 ? 2.2 : 1.8; scheibe(x + dx + 2.5, y - 4.5, s, "#3a3a44"); scheibe(x + dx + 2.5, y - 4.5, s * .45, "#5a5a64");
+    }
+    if (Math.sin(t * 3) > .3) { const ny = (t * 4) % 4; hr(x, y - 21 - ny, .5, 3.5, "#35e0d8"); hr(x - 1.5, y - 18.5 - ny, 1.5, 1.5, "#35e0d8"); hr(x + .5, y - 21 - ny, 1.5, .5, "#35e0d8"); }
+  },
+  hue(x, y, t) {
+    const c = `hsl(${(t * 30) % 360},90%,65%)`, c2 = `hsl(${(t * 30) % 360},90%,82%)`;
+    hr(x - .25, y - 17, .5, 17, "#3a3a44"); hr(x - 3, y - .5, 6, .5, "#3a3a44"); hr(x - 2, y - 1, 4, .5, "#3a3a44");
+    hr(x - 4, y - 21, 8, 4, c); hr(x - 3.5, y - 21, 7, .5, c2); hr(x - 3, y - 17, 6, .5, c2);
+    g.fillStyle = `hsla(${(t * 30) % 360},90%,65%,.18)`; g.beginPath(); g.ellipse(x, y - 19, 8, 6, 0, 0, Math.PI * 2); g.fill();
+  },
+  lamp(x, y, t) {
+    hr(x - .25, y - 18, .5, 18, "#3a3a44"); hr(x - 3, y - .5, 6, .5, "#3a3a44"); hr(x - 2, y - 1, 4, .5, "#3a3a44");
+    for (let k = 0; k < 4; k += .5) hr(x - 2.5 - k * .4, y - 22 + k, 5 + k * .8, .5, k < .5 ? "#fff0c0" : "#ffd888");
+    g.fillStyle = "rgba(255,230,150,.16)"; g.beginPath(); g.moveTo(x - 4, y - 18); g.lineTo(x + 4, y - 18); g.lineTo(x + 8, y - 6); g.lineTo(x - 8, y - 6); g.fill();
+  },
+  lader(x, y, t) {
+    tisch(x, y, 10);
+    hr(x - 4, y - 15.5, 3, 6, "#1a1a20"); hr(x - 3.5, y - 15, 2, 4.5, "#2a4a7a"); const lv = Math.floor(t * 2) % 4;
+    for (let i = 0; i <= lv; i++) hr(x - 3, y - 11 - i, 1, .5, "#55ff55");
+    hr(x + 1, y - 13, 3, 4, "#2a2a32"); hr(x + 2, y - 13.5, 1, .5, "#2a2a32"); hr(x + 1.5, y - 12, 2, 2.5, Math.sin(t * 4) > 0 ? "#55ff55" : "#226622");
+    if (Math.sin(t * 3) > .5) { hr(x - 1, y - 20, .5, 2, "#ffff55"); hr(x - 1.5, y - 19, 1.5, .5, "#ffff55"); }
+  },
+  nuc(x, y, t) {
+    const sv = (S && S.server) || {}, cpu = sv.cpu_pct || 0;
+    hr(x - 6, y - 5, 12, 5, "#2a2a32"); hr(x - 6, y - 5, 12, .5, "#5a5a66"); hr(x - 6, y - .5, 12, .5, "#16161c");
+    for (let i = 0; i < 4; i++) hr(x - 5 + i * 1.2, y - 3.5, .5, 2.5, "#16161c");
+    hr(x + 4, y - 3.5, .5, .5, "#3399ff"); if (Math.sin(t * (3 + cpu * .1)) > .3) hr(x + 2.5, y - 3.5, .5, .5, "#ffaa33");
+    hr(x + 6, y - 2, 4, .5, "#444444");
+    ptext(g, "HOMI", x - 7, y - 12, "#35e0d8");
+    if ((sv.temp_c || 0) > 60) for (let i = 0; i < 3; i++) hr(x - 4 + i * 4 + Math.sin(t * 3 + i), y - 7 - ((t * 6 + i * 2) % 4), .5, .5, "#ff9966");
+  },
+  unbekannt(x, y, t) {
+    hr(x - 6, y - 10, 12, 10, "#b07a40"); hr(x - 6, y - 10, 12, .5, "#d09a60"); hr(x - 6, y - 5, 12, .5, "#8a5a2b"); hr(x - .5, y - 10, 1, 3, "#e8d0a0");
+    const c = Math.sin(t * 3) > 0 ? "#ffff55" : "#ffaa00";
+    hr(x - 1.5, y - 17, 3, .5, c); hr(x + 1.5, y - 16.5, .5, 1.5, c); hr(x, y - 15, 1.5, .5, c); hr(x, y - 14.5, .5, 1, c); hr(x, y - 12.5, .5, .5, c);
+  },
+  ghost(x, y, t, w) {
+    const n = clamp(Math.ceil(Math.log10((w || 1) + 1) * 1.5), 1, 5);
+    for (let i = 0; i < n; i++) {
+      const gx = x - 6 + i * 3 + Math.sin(t * 2 + i) * 2, gy = y - 13 - i % 2 * 3 + Math.sin(t * 3 + i * 2) * 2;
+      scheibe(gx + 2.5, gy + 2.5, 2.5, "rgba(255,255,255,.9)"); hr(gx, gy + 2.5, 5, 3, "rgba(255,255,255,.9)");
+      for (let k = 0; k < 5; k += 1) hr(gx + k, gy + 5.5, .5, .5, "rgba(255,255,255,.9)");
+      hr(gx + 1, gy + 2, .5, 1, "#1a1a2a"); hr(gx + 3, gy + 2, .5, 1, "#1a1a2a"); hr(gx + 1.75, gy + 3.5, 1, .5, "#ff8ab0");
+    }
+  },
+});
+
 function drawDevices(t) {
   for (const d of devices) {
     const y = FLOOR[d.slot.f];
@@ -1766,8 +1943,8 @@ function spawn(dt) {
     while (coinAcc >= 1) {
       coinAcc--;
       const toHouse = S.einspeisung_w > 0;
-      const a = toHouse ? { x: 274, y: 98 } : { x: PIGGY.x, y: FLOOR[0] - 10 };
-      const b = toHouse ? { x: PIGGY.x, y: FLOOR[0] - 10 } : { x: 274, y: 98 };
+      const a = toHouse ? { x: 287, y: 116 } : { x: PIGGY.x, y: FLOOR[0] - 10 };
+      const b = toHouse ? { x: PIGGY.x, y: FLOOR[0] - 10 } : { x: 287, y: 116 };
       coins.push({ a, b, s: 0, v: .45 + Math.random() * .2, toHouse, h: 30 + Math.random() * 25 });
     }
   }
@@ -1794,7 +1971,7 @@ function stepParticles(dt, t) {
     if (c.s >= 1) {
       coins.splice(i, 1);
       if (c.toHouse) { piggyBounce = .3; floaters.push({ x: PIGGY.x - 6, y: FLOOR[0] - 16, txt: "OINK", c: "#ff99cc", life: 1 }); }
-      else { gwsBounce = .3; floaters.push({ x: 266, y: 90, txt: "+CHF", c: "#ff5555", life: 1 }); }
+      else { gwsBounce = .3; floaters.push({ x: 280, y: 106, txt: "+CHF", c: "#ff5555", life: 1 }); }
       continue;
     }
     const x = c.a.x + (c.b.x - c.a.x) * c.s, y = c.a.y + (c.b.y - c.a.y) * c.s - Math.sin(c.s * Math.PI) * c.h;
@@ -1830,8 +2007,8 @@ cv.addEventListener("click", e => {
     const fy = FLOOR[d.slot.f];
     if (Math.abs(x - d.slot.x) < 9 && y > fy - 24 && y < fy + 2) return interact(d);
   }
-  if (x > 255 && x < 296 && y > 88 && y < 120) { sentence(`${verb} GWS`); return say(S && S.tarif ? `Die Gemeindewerke Stäfa. Verkaufen mir Strom für ${(S.tarif.bezug_chf_kwh * 100).toFixed(2)} Rp/kWh und zahlen ${(S.tarif.rueckliefer_chf_kwh * 100).toFixed(0)} Rp/kWh zurück.` : "Die Gemeindewerke Stäfa.", "#ffffff"); }
-  if (x >= 190 && x <= 206 && y >= 86 && y <= 106) { sentence(`${verb} Stromzähler`); return say(!S || !S.fronius_ok ? "Keine Daten vom Zähler." : S.netz_w < 0 ? `Der Zähler dreht rückwärts! ${fmtW(-S.netz_w)} gehen ans Netz.` : `Der Zähler dreht vorwärts. ${fmtW(S.netz_w)} kommen aus dem Netz.`); }
+  if (x > 270 && x < 306 && y > 104 && y < 133) { sentence(`${verb} GWS`); return say(S && S.tarif ? `Die Gemeindewerke Stäfa. Verkaufen mir Strom für ${(S.tarif.bezug_chf_kwh * 100).toFixed(2)} Rp/kWh und zahlen ${(S.tarif.rueckliefer_chf_kwh * 100).toFixed(0)} Rp/kWh zurück.` : "Die Gemeindewerke Stäfa.", "#ffffff"); }
+  if (x >= 216 && x <= 232 && y >= 100 && y <= 120) { sentence(`${verb} Stromzähler`); return say(!S || !S.fronius_ok ? "Keine Daten vom Zähler." : S.netz_w < 0 ? `Der Zähler dreht rückwärts! ${fmtW(-S.netz_w)} gehen ans Netz.` : `Der Zähler dreht vorwärts. ${fmtW(S.netz_w)} kommen aus dem Netz.`); }
   if (Math.abs(x - PIGGY.x) < 8 && y > FLOOR[0] - 12 && y < FLOOR[0] + 2) { sentence(`${verb} Sparschwein`); return walkTo(PIGGY.x - 10, 0, () => say(`Mein Sparschwein. Seit du zuschaust: ${(session >= 0 ? "+" : "") + session.toFixed(4)} CHF. Oink.`, "#ff99cc")); }
   if (y < 44 && x > 30 && x < 200) { sentence(`${verb} Solaranlage`); return say(S && S.fronius_ok ? (isNight() ? `Die Panels schlafen. Heute haben sie ${S.pv_heute_kwh.toFixed(2)} kWh geliefert.` : `Die Panels liefern ${fmtW(S.pv_w)}. Heute schon ${S.pv_heute_kwh.toFixed(2)} kWh.`) : "Keine Daten von den Panels."); }
   if (y < 118 && x > 40 && x < 190) {
@@ -1932,18 +2109,18 @@ function drawBoerse() {
 
 // ---------- Zufällige Ereignisse im und ums Haus (alle 25–70 s eines, mit Spruch) ----------
 // hinten = nach dem Himmel (hinter dem Haus), sonst vor allem anderen. u = Fortschritt 0..1
-const dach = x => 12 + Math.abs(x - 115) / 83 * 30;                 // Oberkante des Dachs bei x
+const dach = x => 10 + Math.abs(x - 120) / 104 * 40;                 // Oberkante des Dachs bei x
 const EREIGNISSE = [
   { id: "maeher", dauer: 24, tag: true, start() { say(pick(["Der Mähroboter dreht seine Runden. Natürlich mit Solarstrom.", "Brrrm. Der Mähroboter. Er heisst Rasenmäh-Roboter 3000.", "Der Mähroboter mäht. Der Gartenzwerg schaut kritisch."]), "#55ff55"); },
     draw(e, u, t) {
-      const bahn = Math.floor(u * 4), v = u * 4 - bahn, x = bahn % 2 ? 300 - v * 250 : 50 + v * 250, y = 130 + bahn * 4.5, f = bahn % 2 ? -1 : 1;
+      const bahn = Math.floor(u * 4), v = u * 4 - bahn, x = bahn % 2 ? 300 - v * 250 : 50 + v * 250, y = 137 + bahn * 3.3, f = bahn % 2 ? -1 : 1;
       hr(x - 4, y - 2.5, 8, 2.5, "#e8e8e8"); hr(x - 3, y - 3.5, 6, 1, "#ff7a1a"); hr(x - 4, y - .5, 8, .5, "#555");
       hr(x - 3, y, 1.5, 1, "#222"); hr(x + 1.5, y, 1.5, 1, "#222"); hr(x + f * 3, y - 2, .5, .5, Math.sin(t * 8) > 0 ? "#55ff55" : "#226622");
       for (let k = 1; k < 4; k++) hr(x - f * (4 + k * 2), y - 1 + Math.sin(t * 20 + k), .5, .5, "#5ccd55");
     } },
   { id: "katze", dauer: 22, start() { say(pick(["Eine Katze klettert aufs Dach. Prüft sie die Solarpanels?", "Miau. Die Nachbarskatze macht Dach-Inspektion."]), "#ffaa55"); },
     draw(e, u, t) {
-      const x = u < .4 ? 42 + u / .4 * 70 : u < .65 ? 112 : 112 + (u - .65) / .35 * 76, y = dach(x) - 1, sitzt = u >= .4 && u < .65;
+      const x = u < .4 ? 22 + u / .4 * 98 : u < .65 ? 120 : 120 + (u - .65) / .35 * 98, y = dach(x) - 1, sitzt = u >= .4 && u < .65;
       R(x - 4, y - 3, 7, 3, "#ff9933"); R(x + 2, y - 5, 3, 3, "#ff9933"); R(x + 2, y - 6, 1, 1, "#ff9933"); R(x + 4, y - 6, 1, 1, "#ff9933");
       R(x + 3, y - 4, 1, 1, "#000"); R(x - 5, y - 5 - (sitzt ? Math.round(Math.sin(t * 3)) : 0), 1, 3, "#ff9933");
       if (!sitzt) { const b = Math.floor(t * 8) % 2; R(x - 3 + b, y, 1, 1, "#cc6600"); R(x + 1 - b, y, 1, 1, "#cc6600"); }
@@ -1958,7 +2135,7 @@ const EREIGNISSE = [
     } },
   { id: "ufo", dauer: 16, hinten: false, start(e, n) { say(n ? "Ein UFO! Es sucht Solarstrom. Nachts? Viel Glück." : pick(["Ein UFO zapft unseren Solarstrom an! Hat es wenigstens einen Vertrag mit dem GWS?", "UFO über Uerikon! Es lädt kurz am Dach. Bitte nicht melden."]), "#55ff55"); },
     draw(e, u, t, n) {
-      const x = u < .2 ? W + 20 - u / .2 * (W - 152) : u < .8 ? 172 + Math.sin(t * 2) * 3 : 172 - (u - .8) / .2 * 220, y = u < .8 ? 15 + Math.sin(t * 3) : 15 - (u - .8) / .2 * 40;
+      const x = u < .2 ? W + 20 - u / .2 * (W - 162) : u < .8 ? 182 + Math.sin(t * 2) * 3 : 182 - (u - .8) / .2 * 230, y = u < .8 ? 12 + Math.sin(t * 3) : 12 - (u - .8) / .2 * 40;
       if (u > .25 && u < .75) { g.fillStyle = n ? "rgba(120,255,120,0.12)" : "rgba(120,255,120,0.25)"; g.beginPath(); g.moveTo(x - 3, y + 4); g.lineTo(x + 3, y + 4); g.lineTo(x + 10, 36); g.lineTo(x - 10, 33); g.fill(); }
       R(x - 9, y + 1, 18, 3, "#aaaaaa"); R(x - 4, y - 2, 8, 3, "#88ffcc"); R(x - 11, y + 2, 22, 1, "#777");
       for (let i = 0; i < 4; i++) R(x - 8 + i * 5, y + 2, 1, 1, Math.floor(t * 6 + i) % 2 ? "#ff5555" : "#ffff55");
@@ -1977,29 +2154,81 @@ const EREIGNISSE = [
     } },
   { id: "paket", dauer: 14, tag: true, start() { say(pick(["Eine Paketdrohne! Hoffentlich keine neue Kaffeemaschine – die braucht Strom.", "Drohnen-Lieferung! Neue Solarpanels? Leider nur Socken."]), "#ffff55"); },
     draw(e, u, t) {
-      const x = u < .35 ? W + 10 - u / .35 * (W - 130) : u < .55 ? 140 : 140 - (u - .55) / .45 * 200, y = u < .35 ? 60 + u / .35 * 50 : u < .55 ? 110 : 110 - (u - .55) / .45 * 90;
+      const x = u < .35 ? W + 10 - u / .35 * (W - 140) : u < .55 ? 150 : 150 - (u - .55) / .45 * 200, y = u < .35 ? 60 + u / .35 * 62 : u < .55 ? 122 : 122 - (u - .55) / .45 * 100;
       hr(x - 4, y - 1.5, 8, 1.5, "#333340"); hr(x - 6, y - 2.5, 3, .5, Math.sin(t * 40) > 0 ? "#cccccc" : "#666666"); hr(x + 3, y - 2.5, 3, .5, Math.sin(t * 40) > 0 ? "#666666" : "#cccccc");
       hr(x - 4.5, y - 2, .5, 1, "#333340"); hr(x + 4, y - 2, .5, 1, "#333340"); hr(x, y - 1, .5, .5, "#ff3030");
       if (u < .5) { hr(x - .5, y, .5, 2, "#222"); hr(x - 2, y + 2, 4, 3, "#bb8844"); hr(x - 2, y + 3, 4, .5, "#886633"); }
-      if (u >= .5) { hr(138, 120, 4, 3, "#bb8844"); hr(138, 121, 4, .5, "#886633"); }
+      if (u >= .5) { hr(148, 129, 4, 3, "#bb8844"); hr(148, 130, 4, .5, "#886633"); }
     } },
   { id: "maus", dauer: 5, start() { say(pick(["Eine Maus! Das Sparschwein erschrickt.", "Quiek! Eine Maus rennt durchs Wohnzimmer."]), "#ff99cc"); },
     draw(e, u, t) {
-      const x = 50 + u * 128, y = FLOOR[0], b = Math.floor(t * 14) % 2;
+      const x = 34 + u * 160, y = FLOOR[0], b = Math.floor(t * 14) % 2;
       R(x - 2, y - 2, 4, 2, "#888"); R(x + 2, y - 3, 1, 1, "#ffaaaa"); R(x - 5, y - 1 - b, 3, 1, "#ffaaaa");
       if (u > .9) piggyBounce = 1;
     } },
   { id: "schnecke", dauer: 45, tag: true, keinWinter: true, start() { say(pick(["Eine Schnecke kriecht übers Gras. Schneller als der Netzausbau.", "Schnecke unterwegs. Energieverbrauch: vorbildlich."]), "#55ff55"); },
-    draw(e, u, t) { const x = 150 + u * 30, y = 140; R(x, y - 1, 5, 1, "#ddcc99"); R(x + 1, y - 4, 3, 3, "#aa6633"); R(x + 2, y - 3, 1, 1, "#ffcc88"); R(x + 4, y - 3, 1, 2, "#ddcc99"); } },
+    draw(e, u, t) { const x = 150 + u * 30, y = 146; R(x, y - 1, 5, 1, "#ddcc99"); R(x + 1, y - 4, 3, 3, "#aa6633"); R(x + 2, y - 3, 1, 1, "#ffcc88"); R(x + 4, y - 3, 1, 2, "#ddcc99"); } },
   { id: "hund", dauer: 14, start() { say(pick(["Ein Hund besucht den Baum. Der Baum ist nicht begeistert.", "Wuff! Der Nachbarshund macht seine Runde durch den Garten."]), "#ffcc88"); },
     draw(e, u, t) {
-      const x = u < .45 ? W + 10 - u / .45 * (W - 18) : u < .65 ? 28 : 28 - (u - .65) / .35 * 50, y = 128, steht = u >= .45 && u < .65, b = steht ? 0 : Math.floor(t * 10) % 2;
+      const x = u < .45 ? W + 10 - u / .45 * (W - 14) : u < .65 ? 24 : 24 - (u - .65) / .35 * 50, y = 140, steht = u >= .45 && u < .65, b = steht ? 0 : Math.floor(t * 10) % 2;
       hr(x - 4, y - 5, 8, 3, "#885522"); hr(x - 6, y - 7, 3, 3, "#885522"); hr(x - 5.5, y - 6, .5, .5, "#000"); hr(x + 4, y - 7, 1, 2, "#885522");
       hr(x - 3 + b, y - 2, 1, 2, "#663311"); hr(x + 2 - b, y - 2, 1, 2, "#663311");
       if (steht && u > .5) { hr(x + 3, y - 4, 1, 1, "#663311"); hr(x + 5, y - 2, .5, .5, "#ffff55"); hr(x + 5.5, y - 1, .5, .5, "#ffff55"); }
     } },
   { id: "flieger", dauer: 7, start() { say(pick(["Ein Papierflieger aus dem Dachfenster. Flugmodus: an.", "Papierflieger! Ganz ohne Kerosin."]), "#ffffff"); },
-    draw(e, u, t) { const x = 186 + u * 150, y = 56 + u * 60 + Math.sin(u * 12) * 4; R(x, y, 5, 1, "#ffffff"); R(x + 1, y - 1, 3, 1, "#dddddd"); R(x + 2, y + 1, 2, 1, "#bbbbbb"); } },
+    draw(e, u, t) { const x = 208 + u * 120, y = 66 + u * 66 + Math.sin(u * 12) * 4; R(x, y, 5, 1, "#ffffff"); R(x + 1, y - 1, 3, 1, "#dddddd"); R(x + 2, y + 1, 2, 1, "#bbbbbb"); } },
+  { id: "enten", dauer: 20, tag: true, keinWinter: true, start() { say(pick(["Enten im Teich. Sie zahlen keine Stromrechnung.", "Quak, quak! Familie Ente macht eine Runde."]), "#ffee55"); },
+    draw(e, u, t) {
+      for (let i = 0; i < 3; i++) {
+        const x = 279 + ((u * 26 + i * 6) % 22), y = 143 + Math.sin(t * 2 + i) * .3, kl = i > 0 ? .7 : 1;
+        hr(x - 2 * kl, y - 1.5 * kl, 4 * kl, 1.5 * kl, i ? "#ffe066" : "#8a6a4a"); scheibe(x + 2 * kl, y - 2.5 * kl, 1 * kl, i ? "#ffe066" : "#2a8a4a");
+        hr(x + 2.8 * kl, y - 2.6 * kl, 1 * kl, .5, "#ff9a1a"); hr(x + 2 * kl, y - 3 * kl, .5, .5, "#000");
+      }
+    } },
+  { id: "frosch", dauer: 9, tag: true, keinWinter: true, start() { say(pick(["Quak! Ein Frosch macht Weitsprung.", "Ein Frosch hüpft aus dem Teich. Er sucht wohl die Steckdose."]), "#55ff55"); },
+    draw(e, u, t) {
+      const sp = Math.floor(u * 4), v = u * 4 - sp, x = 284 - sp * 12 - v * 12, y = 142 - Math.sin(v * Math.PI) * 6;
+      hr(x - 1.5, y - 1.5, 3, 1.5, "#3aa83a"); hr(x - 1, y - 2.5, 2, 1, "#4ac84a"); hr(x - 1, y - 3, .5, .5, "#000"); hr(x + .5, y - 3, .5, .5, "#000");
+      hr(x - 2, y, 1, .5, "#2a882a"); hr(x + 1, y, 1, .5, "#2a882a");
+    } },
+  { id: "feuerwerk", dauer: 10, nachtNur: true, hinten: true, start(e) { e.r = [0, 1, 2, 3].map(i => ({ x: rnd(30, 300), y: rnd(12, 40), t0: i * .22, c: pick(["#ff4fa8", "#35e0d8", "#ffd84a", "#ffffff", "#aa77ff"]) })); say(pick(["Feuerwerk über dem See! Hoffentlich nicht mit Solarstrom bezahlt.", "Ooooh! Aaaah! Feuerwerk über Uerikon."]), "#ffd84a"); },
+    draw(e, u, t) {
+      for (const r of e.r) {
+        const v = (u - r.t0) / .35; if (v < 0 || v > 1.6) continue;
+        if (v < .5) { hr(r.x, 100 - (100 - r.y) * v * 2, .5, 1.5, "#ffeeaa"); continue; }
+        const k = (v - .5) * 14;
+        for (let a = 0; a < 6.28; a += .4) { const px = r.x + Math.cos(a) * k, py = r.y + Math.sin(a) * k + (v - .5) * 3; if (v < 1.4 || Math.sin(t * 20 + a) > 0) hr(px, py, .5, .5, r.c); }
+      }
+    } },
+  { id: "disco", dauer: 10, start() { say(pick(["Disco-Modus! homi spendiert eine Lichtshow. Kosten: 0.0003 CHF.", "Saturday Night Fever im Wohnzimmer!"]), "#ff4fa8"); },
+    draw(e, u, t) {
+      const f = ["255,79,168", "53,224,216", "255,216,74", "170,119,255"];
+      for (let i = 0; i < 6; i++) { const c = f[(i + Math.floor(t * 4)) % 4]; g.fillStyle = `rgba(${c},.18)`; g.beginPath(); g.ellipse(50 + i * 30 + Math.sin(t * 3 + i) * 10, i % 2 ? 76 : 116, 9, 6, 0, 0, 6.3); g.fill(); }
+      scheibe(120, 98, 2.5, "#c8ccd6"); for (let a = 0; a < 6.28; a += .9) hr(120 + Math.cos(a + t * 2) * 1.8, 98 + Math.sin(a + t * 2) * 1.8, .5, .5, "#ffffff"); hr(119.75, 94, .5, 1.5, "#3a3a44");
+    } },
+  { id: "maulwurf", dauer: 16, keinWinter: true, start() { say(pick(["Ein Maulwurf baut Hügel. Der Mähroboter ist entsetzt.", "Da buddelt jemand im Rasen. Kein Smart Meter, nur ein Maulwurf."]), "#cc9966"); },
+    draw(e, u, t) {
+      const n = Math.min(4, Math.floor(u * 5));
+      for (let i = 0; i < n; i++) { const x = 140 + i * 18, y = 147 - (i % 2) * 4; scheibe(x, y, 2, "#5a3a20"); hr(x - 2.5, y + .5, 5, 1, "#4a2e18"); }
+      if (n < 4) { const x = 140 + n * 18, y = 147 - (n % 2) * 4, b = Math.sin(t * 6) > 0 ? .5 : 0; hr(x - 1.5, y - 2 - b, 3, 2, "#2a2a32"); hr(x - .5, y - 2.5 - b, 1, .5, "#ff9ab0"); }
+    } },
+  { id: "regenbogen", dauer: 25, tag: true, hinten: true, start() { say(pick(["Ein Regenbogen über dem See! Am Ende: ein Topf voller Kilowattstunden.", "Regenbogen! Die Sonne und der Regen haben sich vertragen."]), "#ffffff"); },
+    draw(e, u, t) {
+      const al = Math.min(1, u * 4, (1 - u) * 4) * .55, F = ["255,60,60", "255,150,40", "255,230,60", "60,200,80", "60,140,255", "140,80,220"];
+      F.forEach((c, i) => { g.strokeStyle = `rgba(${c},${al})`; g.lineWidth = 1; g.beginPath(); g.arc(250, 104, 46 - i, Math.PI, 2 * Math.PI); g.stroke(); });
+    } },
+  { id: "schneemann", dauer: 30, nurWinter: true, start() { say("Jemand baut einen Schneemann. Mit Karottennase und ohne Stromverbrauch.", "#ffffff"); },
+    draw(e, u, t) {
+      const x = 160, y = 146, n = Math.min(3, Math.floor(u * 4) + 1);
+      scheibe(x, y - 3, 3.5, "#ffffff"); if (n > 1) scheibe(x, y - 8.5, 2.6, "#ffffff");
+      if (n > 2) { scheibe(x, y - 12.5, 2, "#ffffff"); hr(x - .75, y - 13, .5, .5, "#000"); hr(x + .5, y - 13, .5, .5, "#000"); hr(x + 1, y - 12.5, 2, .5, "#ff8a1a"); hr(x - 2, y - 15, 4, .5, "#222"); hr(x - 1.5, y - 17, 3, 2, "#222"); }
+    } },
+  { id: "igel", dauer: 18, herbstNur: true, start() { say("Ein Igel raschelt durchs Laub. Er sucht ein Winterquartier.", "#cc9966"); },
+    draw(e, u, t) {
+      const x = -6 + u * 80, y = 140, b = Math.floor(t * 6) % 2 * .5;
+      scheibe(x, y - 2, 2.5, "#6a4a2a"); for (let k = -2; k <= 2; k += 1) hr(x - 2 + k * .6, y - 4.5 + Math.abs(k) * .4, .5, 1, "#3a2a1a");
+      hr(x + 2, y - 2, 1.5, 1, "#c8a070"); hr(x + 3.5, y - 2, .5, .5, "#000"); hr(x - 1, y, .5, .5 + b, "#3a2a1a"); hr(x + 1, y, .5, 1 - b, "#3a2a1a");
+    } },
   { id: "samichlaus", dauer: 12, nachtNur: true, monat: 11, hinten: true, start() { say("Ho ho ho! Der Schlitten fährt elektrisch – mit Rentierkraft.", "#ff5555"); },
     draw(e, u, t) {
       const x = W + 20 - u * (W + 80), y = 18 + Math.sin(u * 8) * 4;
@@ -2008,12 +2237,12 @@ const EREIGNISSE = [
       R(x - 22, y + 2, 22, 1, "#ccaa66");
     } },
 ];
-let ereignis = null, ereignisAb = performance.now() / 1000 + (location.search.includes("ereignis=") ? 1 : 15);
+let ereignis = null, ereignisAb = performance.now() / 1000 + (location.search.includes("ereignis=") ? 1 : 8);
 const ER_TEST = new URLSearchParams(location.search).get("ereignis");   // ?ereignis=ufo zeigt eines sofort (Test)
 function ereignisse(t, night, hinten) {
   if (!hinten && !ereignis && t > ereignisAb) {
     const m = new Date().getMonth();
-    const passt = EREIGNISSE.filter(e => !(e.keinWinter && jahreszeit() === "winter") && !(e.id === "maeher" && jahreszeit() === "winter") && !(e.tag && night) && !(e.nachtNur && !night) && (e.monat == null || e.monat === m) && !(e.id === "paket" && new Date().getDay() === 0));
+    const passt = EREIGNISSE.filter(e => !(e.nurWinter && jahreszeit() !== "winter") && !(e.herbstNur && jahreszeit() !== "herbst") && !(e.keinWinter && jahreszeit() === "winter") && !(e.id === "maeher" && jahreszeit() === "winter") && !(e.tag && night) && !(e.nachtNur && !night) && (e.monat == null || e.monat === m) && !(e.id === "paket" && new Date().getDay() === 0));
     const e = EREIGNISSE.find(x => x.id === ER_TEST) || pick(passt);
     ereignis = { def: e, t0: t };
     e.start(ereignis, night);
@@ -2021,7 +2250,7 @@ function ereignisse(t, night, hinten) {
   }
   if (!ereignis || !!ereignis.def.hinten !== hinten) return;
   const u = (t - ereignis.t0) / ereignis.def.dauer;
-  if (u >= 1) { ereignis = null; ereignisAb = t + rnd(25, 70); return; }
+  if (u >= 1) { ereignis = null; ereignisAb = t + rnd(12, 35); return; }
   ereignis.def.draw(ereignis, u, t, night);
 }
 
@@ -2038,10 +2267,12 @@ function monStart() {
   b.id = "mon-buehne"; r.id = "mon-rahmen";
   r.append(cv, $("talk")); b.append(r); document.body.prepend(b);
   const passen = () => {
-    SK = Math.max(2, 2 * Math.floor(Math.min(innerWidth / W, innerHeight / H) / 2));   // gerade, damit halbe Pixel scharf bleiben
+    // gezeichnet wird mit geradem SK (halbe Pixel bleiben scharf), angezeigt so gross wie Platz ist
+    const f = Math.min(innerWidth / W, innerHeight / H);
+    SK = Math.min(6, Math.max(2, 2 * Math.ceil(f / 2)));
     cv.width = W * SK; cv.height = H * SK;
-    cv.style.width = cv.width + "px"; cv.style.height = cv.height + "px";
-    r.style.setProperty("--mon-schrift", Math.max(10, Math.round(SK * 5)) + "px");
+    cv.style.width = Math.floor(W * f) + "px"; cv.style.height = Math.floor(H * f) + "px";
+    r.style.setProperty("--mon-schrift", Math.max(10, Math.round(f * 4.5)) + "px");
   };
   passen(); addEventListener("resize", passen);
   document.fonts && document.fonts.load("26px VT323");
