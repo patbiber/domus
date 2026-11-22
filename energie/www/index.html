@@ -1282,46 +1282,98 @@ function ebene(name, key, zeichne) {
 }
 
 // --- Hintergrund: Himmel mit Dither-Übergängen, Alpen, Hügel am anderen Ufer, Zürichsee ---
-const GIPFEL = [[10, 74, .9], [46, 66, 1.1], [86, 75, .8], [132, 63, 1], [176, 71, .9], [214, 61, 1.15], [258, 70, .85], [300, 64, 1]];
-function hintergrund(night) {
-  const B = night ? ["#05051e", "#0a0a2c", "#120f3c", "#1c1650", "#261d5e"] : ["#3f7fe8", "#5590ef", "#6ca3f4", "#86b8f8", "#a6cffc"];
-  const OBEN = night ? "#020212" : "#3070e0";
-  hr(0, -OY, W, OY, OBEN);
-  for (let i = 0; i < 5; i++) hr(0, i * 20, W, 20, B[i]);
-  for (let k = 0; k < 4; k++) for (let x = (k % 2) * .5; x < W; x += 1) hr(x, -1 + k * .5, .5, .5, k < 2 ? B[0] : OBEN);
-  for (let i = 1; i < 5; i++) for (let k = 0; k < 4; k++) {
-    const y = i * 20 - 1 + k * .5;
-    for (let x = (k % 2) * .5; x < W; x += 1) hr(x, y, .5, .5, k < 2 ? B[i] : B[i - 1]);
+// --- Hintergrund (überarbeitet 22.11.2026): Himmel je Tageszeit, zwei Alpenketten, Ufer mit Wald und Dörfern, See mit Spiegelung ---
+// Sonnenauf- und -untergang Zürich je Monat (Stunden, mit Sommerzeit, gerundet)
+const AUFGANG = [8.2, 7.7, 6.9, 6.9, 6.0, 5.5, 5.7, 6.3, 7.1, 7.8, 7.6, 8.1], UNTERGANG = [16.9, 17.6, 18.4, 20.2, 20.9, 21.4, 21.3, 20.7, 19.7, 18.6, 17.0, 16.6];
+function tagesphase(night) {
+  if (night) return "nacht";
+  const d = new Date(), h = d.getHours() + d.getMinutes() / 60, m = d.getMonth();
+  return h < AUFGANG[m] + 1.2 ? "morgen" : h > UNTERGANG[m] - 1.2 ? "abend" : "tag";
+}
+const HIMMEL = {   // Farbstützpunkte von oben (y -25) bis Horizont (y 100)
+  tag: [[0, "#2a64d0"], [.55, "#5a98ec"], [1, "#c4e4ff"]],
+  morgen: [[0, "#34509e"], [.5, "#b88ab8"], [.8, "#f4a898"], [1, "#ffd8a0"]],
+  abend: [[0, "#24307a"], [.45, "#8a4a8a"], [.75, "#e8707a"], [1, "#ffb060"]],
+  nacht: [[0, "#020210"], [.6, "#0c0c30"], [1, "#22205a"]],
+};
+const BERGE_HINTEN = [[22, 58], [70, 52], [118, 60], [160, 50], [205, 56], [250, 49], [292, 55], [330, 60]];
+const BERGE_VORN = [[-5, 78], [40, 70], [95, 79], [140, 68], [190, 76], [236, 67], [282, 74], [325, 70]];
+function farbeMisch(a, b, u) { const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); const A = p(a), B = p(b); return "#" + A.map((v, i) => Math.round(v + (B[i] - v) * u).toString(16).padStart(2, "0")).join(""); }
+function himmelFarbe(stuetzen, u) { for (let i = 1; i < stuetzen.length; i++) if (u <= stuetzen[i][0]) { const [u0, c0] = stuetzen[i - 1], [u1, c1] = stuetzen[i]; return farbeMisch(c0, c1, (u - u0) / (u1 - u0)); } return stuetzen[stuetzen.length - 1][1]; }
+function hintergrund(phase) {
+  const night = phase === "nacht", St = HIMMEL[phase];
+  // Himmel: 14 Farbstufen, Übergänge im 2×2-Raster gedithert (Retro-Verlauf)
+  const N = 14, y0 = -OY, y1 = 100;
+  for (let y = y0; y < y1; y += .5) {
+    const u = (y - y0) / (y1 - y0), s = u * N, i = Math.floor(s), f = s - i;
+    const ca = himmelFarbe(St, i / N), cb = himmelFarbe(St, Math.min(1, (i + 1) / N));
+    hr(0, y, W, .5, ca);
+    const schwelle = [.2, .6, .8, .4];
+    for (let x = ((y * 2) % 2) * .5; x < W; x += 1) if (f > schwelle[((x * 2) % 2) + ((y * 2) % 2) * 2]) hr(x, y, .5, .5, cb);
   }
-  const berg = night ? "#1d2140" : "#8193bb", hang = night ? "#161936" : "#6b7ca6", schnee = night ? "#9aa0c0" : "#f4f8ff", schneeS = night ? "#7a80a0" : "#cfd9ee";
+  const dunst = himmelFarbe(St, .92);
+  // Berge: Kette hinten (dunstig) und vorn (Licht/Schatten, Felsrinnen, gezackter Schnee)
+  const kette = (spitzen, steil, basis, hell, schatten, schnee, schneeS, rinnen) => {
+    for (let x = 0; x < W; x += .5) {
+      let best = spitzen[0], y = 999;
+      for (const p of spitzen) { const v = p[1] + Math.abs(x - p[0]) * steil; if (v < y) { y = v; best = p; } }
+      y += Math.sin(x * 1.3 + best[0]) * .6 + Math.sin(x * 3.1) * .3;
+      const rechts = x > best[0];
+      hr(x, y, .5, basis - y, rechts ? schatten : hell);
+      if (rinnen && Math.sin(x * 2.7 + best[0]) > .75) hr(x, y + 3, .5, Math.min(8, basis - y - 3), rechts ? farbeMisch(schatten, "#000000", .15) : farbeMisch(hell, "#000000", .08));
+      const grenze = best[1] + 5 + Math.sin(x * 2.1) * 1.5 + Math.sin(x * 5.3) * .8;
+      if (y < grenze) hr(x, y, .5, grenze - y, rechts ? schneeS : schnee);
+    }
+  };
+  if (night) {
+    kette(BERGE_HINTEN, .62, 101, "#1a1c3e", "#141634", "#4a4e78", "#3a3e66", false);
+    kette(BERGE_VORN, .75, 101, "#151730", "#101228", "#7a80a8", "#5a6088", true);
+  } else {
+    const hz = phase === "tag" ? 1 : .8;
+    kette(BERGE_HINTEN, .62, 101, farbeMisch("#9aaad0", dunst, .45), farbeMisch("#8090bc", dunst, .45), farbeMisch("#ffffff", dunst, .25), farbeMisch("#d8e2f4", dunst, .3), false);
+    kette(BERGE_VORN, .75, 101, farbeMisch("#7a8cb4", dunst, .15 * hz), "#5a6a94", phase === "abend" ? "#ffe0c8" : phase === "morgen" ? "#ffe8e0" : "#f6faff", "#c4d0e8", true);
+    const dc = farbeMisch(dunst, "#ffffff", .3); for (let k = 0; k < 22; k++) { g.fillStyle = dc + Math.round(k / 22 * 110).toString(16).padStart(2, "0"); g.fillRect(0, 90 + k * .5, W, .5); }   // Dunst über dem See, weich
+  }
+  // Hügel am anderen Ufer: Wiesen, Wald, Dörfer mit Kirche
   for (let x = 0; x < W; x += .5) {
-    let best = null, y = 999;
-    for (const p of GIPFEL) { const v = p[1] + Math.abs(x - p[0]) * p[2] * .55; if (v < y) { y = v; best = p; } }
-    y += Math.sin(x * 1.7 + best[0]) * .5;
-    const rechts = x > best[0];
-    hr(x, y, .5, 101 - y, rechts ? hang : berg);
-    const grenze = best[1] + 4.5 + Math.sin(x * 2.3) * 1.2;
-    if (y < grenze) hr(x, y, .5, grenze - y, rechts ? schneeS : schnee);
+    const y = 96 + Math.sin(x * .045) * 2.2 + Math.sin(x * .13 + 1) * .8;
+    hr(x, y, .5, 104 - y, night ? "#0e2a20" : "#5a8a4e");
+    if (Math.sin(x * .09 + 2) > .1) { const wy = y + .5 + Math.abs(Math.sin(x * 1.7)) * .8; hr(x, wy - 1, .5, 104 - wy + 1, night ? "#0a2018" : (Math.sin(x * 2.3) > 0 ? "#2e6a34" : "#3a7a3e")); }
   }
-  // Hügel am anderen Seeufer mit Dörfern
-  const huegel = night ? "#0f2a22" : "#4f7f4a", huegelD = night ? "#0b2019" : "#3f6b3c";
-  for (let x = 0; x < W; x += .5) {
-    const y = 97 + Math.sin(x * .045) * 2.2 + Math.sin(x * .13 + 1) * .8;
-    hr(x, y, .5, 104 - y, (x * 2 | 0) % 7 === 0 ? huegelD : huegel);
+  for (const [dx, kirche] of [[30, true], [92, false], [148, false], [205, true], [262, false], [305, false]]) {
+    for (let k = 0; k < 5; k++) {
+      const hx = dx + k * 3 - 6, hy = 98.5 + Math.sin(hx * .045) * 2.2;
+      if (night) { if ((hx * 7) % 3 < 2) hr(hx, hy, .5, .5, "#ffd877"); }
+      else { hr(hx, hy, 2, 1.5, "#f2eee2"); hr(hx - .25, hy - .75, 2.5, .75, "#b84a34"); hr(hx + .5, hy + .5, .5, .5, "#6a7a8a"); }
+    }
+    if (kirche) { const kx = dx + 2, ky = 97.5 + Math.sin(kx * .045) * 2.2;
+      if (!night) { hr(kx, ky - 3, 1.5, 4.5, "#f2eee2"); hr(kx - .25, ky - 5, 2, 2, "#5a6a6a"); hr(kx + .5, ky - 6, .5, 1, "#5a6a6a"); hr(kx + .5, ky - 2, .5, .5, "#e0b040"); }
+      else hr(kx + .5, ky - 2, .5, .5, "#ffd877"); }
   }
-  for (let x = 6; x < W; x += 17) {
-    const y = 99.5 + Math.sin(x * .045) * 2.2;
-    if (night) { if ((x * 7) % 3 !== 0) hr(x, y, .5, .5, "#ffdd77"); }
-    else { hr(x, y, 1.5, 1, "#f0ece0"); hr(x, y - .5, 1.5, .5, "#b04030"); }
-  }
-  // See mit Wellen
-  const see = night ? "#0d1d48" : "#3b7cc9", seeH = night ? "#1d3570" : "#6aa6e6", seeT = night ? "#0a1638" : "#2f6bb3";
-  hr(0, 103.5, W, 28.5, see);
-  hr(0, 103.5, W, .5, seeH);
-  for (let y = 105; y < 132; y += 1.5) for (let x = 0; x < W; x += .5) {
+  // See: Verlauf von der Ferne (hell, dunstig) zum Ufer (tief), Spiegelung der Berge, Wellen, Segelboote
+  const seeF = night ? "#16285a" : phase === "abend" ? "#7a7ab0" : phase === "morgen" ? "#8aa0d0" : "#6aa6e0";
+  const seeN = night ? "#0a1838" : "#2a62b0";
+  for (let y = 103.5; y < 132; y += .5) hr(0, y, W, .5, farbeMisch(seeF, seeN, Math.min(1, (y - 103.5) / 22)));
+  g.save(); g.globalAlpha = night ? .18 : .22;                                        // Spiegelung der vorderen Kette
+  for (let x = 0; x < W; x += .5) { let y = 999; for (const p of BERGE_VORN) y = Math.min(y, p[1] + Math.abs(x - p[0]) * .75); const tief = (101 - y) * .35; hr(x, 103.5, .5, tief, night ? "#000010" : "#3a4a7a"); }
+  g.restore();
+  for (let y = 105; y < 132; y += 1.25) for (let x = 0; x < W; x += .5) {
     const v = Math.sin(x * .9 + y * 3.1) + Math.sin(x * .23 - y);
-    if (v > 1.55) hr(x, y, .5, .5, seeH); else if (v < -1.6) hr(x, y, .5, .5, seeT);
+    if (v > 1.5) hr(x, y, .5, .5, night ? "#2a4a8a" : farbeMisch(seeF, "#ffffff", .35)); else if (v < -1.6) hr(x, y, .5, .5, night ? "#06102a" : "#1e4e94");
   }
+  hr(0, 103.5, W, .5, night ? "#2a3a6a" : farbeMisch(seeF, "#ffffff", .5));                  // Uferlinie gegenüber
+  for (const [bx, by, s] of [[78, 108, 1], [246, 112, 1.3]]) {                                  // Segelboote
+    hr(bx - 2 * s, by, 4 * s, .75 * s, night ? "#3a3a4a" : "#f4f4f4"); hr(bx - .25, by - 4 * s, .5, 4 * s, "#5a4a3a");
+    for (let k = 0; k < 3.5 * s; k += .5) hr(bx + .25, by - 4 * s + k, k * .6, .5, night ? "#4a4a5a" : "#ffffff");
+    if (!night) hr(bx - 2 * s, by + .75 * s, 4 * s, .5, "#ffffff55");
+  }
+  // Schilf an unserem Ufer (links und rechts vom Haus)
+  for (let x = 0; x < W; x += .75) { if (x > 20 && x < 222) continue; const hh = 2 + Math.abs(Math.sin(x * 2.9)) * 3; hr(x, 132 - hh, .25 + (x % 1.5 ? 0 : .25), hh, night ? "#1a3a20" : (Math.sin(x * 1.7) > 0 ? "#6a8a3a" : "#8aa048")); if (!night && Math.sin(x * 4.1) > .8) hr(x - .25, 132 - hh - 1, .75, 1.25, "#6a4a2a"); }
+}
+// Glitzern auf dem See unter der Sonne (bewegt)
+function seeGlitzer(t, sx) {
+  if (isNight()) return;
+  for (let i = 0; i < 18; i++) { const x = sx + Math.sin(i * 7.3) * (8 + i * .8), y = 106 + (i * 1.37 % 22); if (Math.sin(t * 3 + i * 2.1) > .55) hr(x, y, i % 3 ? .5 : 1, .5, "#ffffff"); }
 }
 
 function wolke(x, y, s, night) {
@@ -1334,7 +1386,8 @@ function wolke(x, y, s, night) {
 let shooting = null;
 function sky(t, ok) {
   const night = isNight();
-  ebene("hinten", night ? "n" : "t", () => hintergrund(night));
+  const phase = tagesphase(night);
+  ebene("hinten", phase, () => hintergrund(phase));
   const std = new Date().getHours() + new Date().getMinutes() / 60;
   if (night) {
     for (const s of STARS) if (s.y < 70 && Math.sin(t * 2 + s.p) > -.3) hr(s.x, s.y, .5, .5, Math.sin(t * 3 + s.p) > .8 ? "#ffffff" : "#ffffcc");
@@ -1353,6 +1406,7 @@ function sky(t, ok) {
   // Sonnenbogen über das Haus je nach Tageszeit
   const sx = 12 + frac * 220, sy = 62 - Math.sin(frac * Math.PI) * 80;   // mittags frei über dem Dach
   const pv = S ? S.pv_w : 0, r = 6.5 + Math.min(pv / 800, 6);
+  seeGlitzer(t, Math.min(Math.max(sx, 230), 315));
   scheibe(sx, sy, r + 6, "rgba(255,240,150,0.12)"); scheibe(sx, sy, r + 3.5, "rgba(255,240,150,0.22)");
   for (let a = 0; a < 12; a++) {
     const ang = a * Math.PI / 6 + t * .4, len = r + 4 + Math.sin(t * 5 + a) * 1.5 + pv / 1200;
