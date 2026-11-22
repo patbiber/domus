@@ -1441,14 +1441,6 @@ function bodenZeichnen(night) {
   // Hecke unten
   for (let x = 0; x < W; x += 3) scheibe(x + 1.5, 149, 2.5, night ? "#0c3412" : (winter ? "#2a6a3a" : "#1e6a28"));
   if (winter) for (let x = 0; x < W; x += 3) hr(x, 146.5, 2, .5, "#ffffff");
-  // Gartenlaterne
-  hr(255.5, 110, 2, 26, "#3c3c44"); hr(255.5, 110, .5, 26, "#5a5a66"); hr(254, 134, 5, 2, "#2c2c34");
-  hr(253, 107.5, 8, 1, "#4a4a55"); hr(254, 105.5, 6, 2, "#33333c"); hr(256, 104.5, 2, 1, "#33333c");
-  hr(254.5, 108.5, 5, 1, night ? "#fff0a0" : "#d8e0e8");
-  if (night) {
-    g.fillStyle = "rgba(255,230,140,0.16)"; g.beginPath(); g.moveTo(254, 109.5); g.lineTo(260, 109.5); g.lineTo(273, 138); g.lineTo(241, 138); g.fill();
-    g.fillStyle = "rgba(255,230,140,0.10)"; g.beginPath(); g.ellipse(257, 138, 18, 3, 0, 0, Math.PI * 2); g.fill();
-  }
   // Laub unter dem Baum im Herbst
   if (jz === "herbst") for (let i = 0; i < 40; i++) { const lx = BAUM.x - 14 + (i * 37 % 30), ly = 134 + (i * 13 % 9); hr(lx, ly, .5, .5, ["#d8701e", "#f0a830", "#b0461a"][i % 3]); }
   baumZeichnen(jz, night);
@@ -1709,72 +1701,85 @@ function gws(t, night) {
   }
 }
 
-// Figur wie in den klassischen Point-and-Click-Adventures (seit 22.11.2026): 28 px gross, schlanke Proportionen,
-// dunkelbraune Aussenkontur statt Schwarz, Schattierung in Stufen; Profil nach rechts (gespiegelt nach links).
-// Kopf und Oberkörper als Pixelbild (20 × 33 halbe Pixel), Beine und Arm werden bewegt.
+// Figur (Redesign 22.11.2026): fröhlich, halbe Frontansicht wie in den Point-and-Click-Adventures, 28 px gross.
+// Grosse Augen, Lachen, Bäckchen, Sonnenbrille im Haar, türkiser Hoodie mit Sonne, Jeans, rote Sneakers.
+// Kopf und Oberkörper als Pixelbild (22 × 31 halbe Pixel); Arme und Beine werden bewegt, im Stand winkt sie ab und zu.
 const HELD = [
-  "......oooooo........",
-  "....ooaaaaaaoo......",
-  "...oaaAAhhAAaao.....",
-  "..oaaAhhhhhhAAao....",
-  "..oaAAAAAAAAAAAao...",
-  "..oaaAAAAAAAAAAo....",
-  "..oaaaAsssssAAao....",
-  "..oaaassssssssso....",
-  "..oaaesssssssssso...",
-  "..oaaessGGGGGGGo....",
-  "..oaaessGggGGGso....",
-  "...oaesssssssnsso...",
-  "...oasssssssnnssso..",
-  "....osSsssssssso....",
-  "....osSssmmmsso.....",
-  ".....oSsssssso......",
-  "......oSSSSo........",
-  "....ooKKKKKKoo......",
-  "...oKKjjjjjjKKo.....",
-  "..ojjjjjdjdjjjjo....",
-  "..ojJjjjdjdjjjjo....",
-  "..ojJjjjjjjjjjjo....",
-  "..ojJjjjjYYjjjjo....",
-  "..ojJjjjPTTPjjjo....",
-  "..ojJjjjjjjjjjjo....",
-  "..ojJjjjjjjjjjjo....",
-  "..ojJjjQQQQQjjjo....",
-  "..ojJjjQjjjQjjjo....",
-  "..ojJjjQjjjQjjjo....",
-  "..ojJjjjjjjjjjjo....",
-  "..ojJjjjjjjjjjjo....",
-  "...oJJJJJJJJJJo.....",
-  "...oooooooooooo.....",
+  "......oooooooo........",
+  "....ooaAAhhAAaoo......",
+  "...oaAhhhAAAhhAao.....",
+  "..oaAAAGGGGGGGAAao....",
+  "..oaAAGgGGGGGGGAAo....",
+  "..oaaAAAAAAAAAAAAo....",
+  "..oaaAsssssAssssAo....",
+  "..oaasbbbsssbbbsso....",
+  "..oassswwpssswwpso....",
+  "..oessswppssswppso....",
+  "..oesssssssSsssssso...",
+  "..oascccssSSssccsso...",
+  "...osMssssssssMso.....",
+  "...ossMMtttttMMso.....",
+  "....osssMrrrMsso......",
+  ".....osssssssso.......",
+  "......oSSSSSSo........",
+  "....ooVVTTTTVVoo......",
+  "...oVTTTTTTTTTTTo.....",
+  "..oTTTTTTdTdTTTTTo....",
+  "..oUTTTTTdTdTTTTTo....",
+  "..oUTTTTTTTTTTTTTo....",
+  "..oUTTTTTYYYTTTTTo....",
+  "..oUTTTTYYYYYTTTTo....",
+  "..oUTTTTTYYYTTTTTo....",
+  "..oUTTTTTTTTTTTTTo....",
+  "..oUTTTTTTTTTTTTTo....",
+  "..oUTTTTTTTTTTTTTo....",
+  "..oUTTTTTTTTTTTTTo....",
+  "..oUTTTQQQQQQQTTTo....",
+  "..oUTTTQTTTTTQTTTo....",
+  "..oUTTTQQQQQQQTTTo....",
+  "..oUUUUUUUUUUUUUUo....",
+  "...ooooooooooooooo....",
 ];
-const HELD_PAL = { o: "#2a1a0c", a: "#3a2410", A: "#5a3a1a", h: "#8a6030", s: "#f0b890", S: "#c88860", n: "#d89a70", e: "#e0a07a",
-  G: "#14141c", g: "#6ab8f0", m: "#a04a3a", j: "#2c2c38", J: "#1a1a22", K: "#40404e", d: "#e8e8e8", Y: "#ffd84a", P: "#ff4fa8", T: "#35e0d8", Q: "#16161c" };
-const HELD_SCHLAF = {};
+const HELD_PAL = { o: "#3a2214", a: "#6a3a14", A: "#9a5a24", h: "#c88a44", s: "#ffcc9e", S: "#e8a070", c: "#ff8e84", w: "#ffffff", p: "#2a1a10",
+  b: "#4a2810", M: "#7a2a20", t: "#ffffff", r: "#e85a5a", G: "#1a1a22", g: "#8ad0ff", T: "#2ac8c0", U: "#1a9890", V: "#7af0e8", d: "#ffffff",
+  Y: "#ffd84a", Q: "#1a9890", e: "#f0b080" };
+const HELD_ZU = { 8: "..oassssssssssssso....", 9: "..oesspppssspppsso...." };   // Augen zu (Blinzeln, Schlafen)
 const HELD_H = 28;
 function hero_draw(t) {
   const x = Math.round(hero.x), y = Math.round(hero.y), d = hero.dir, sp = d < 0;
   const walking = hero.path.length > 0;
-  const ph = walking ? t * 8 : 0, sw = Math.sin(ph);
+  const ph = walking ? t * 8 : 0;
   const sleeping = !(S && S.fronius_ok) && !walking;
-  const ox = x - 5, oy = y - HELD_H;
-  // Beine in Blue Jeans und Sneakers; beim Gehen schwingen sie gegeneinander (hinteres Bein dunkler)
-  for (const [s, farbe, sch, hell] of [[-1, "#24447e", "#1a3464", "#2e5494"], [1, "#2f5aa0", "#22457e", "#4070c0"]]) {
+  const blinzeln = Math.sin(t * .9 + 1) > .985;
+  const winkt = !walking && !sleeping && (t % 9) < 1.6;
+  const ox = x - 5.5, oy = y - HELD_H, fl = v => sp ? 2 * x - v : v;   // fl spiegelt eine x-Koordinate um die Mitte
+  const arm = (vorne, schwung, hoch) => {      // Arm im Hoodie mit Hand
+    const sx = vorne ? x + 3 : x - 5, dx = schwung;
+    const col = vorne ? "#2ac8c0" : "#1a9890";
+    if (hoch) {                                 // winken: Arm nach oben, Hand wackelt
+      const wk = Math.sin(t * 14) * .5;
+      hr(fl(sx + .5) - (sp ? 2.5 : 0), oy + 11, 2.5, 7, "#3a2214"); hr(fl(sx + 1) - (sp ? 1.5 : 0), oy + 11.5, 1.5, 6.5, col);
+      hr(fl(sx + .75 + wk) - (sp ? 2 : 0), oy + 9, 2, 2.5, "#3a2214"); hr(fl(sx + 1 + wk) - (sp ? 1.5 : 0), oy + 9.5, 1.5, 1.5, "#ffcc9e");
+      return;
+    }
+    hr(fl(sx - .5 + dx * .4) - (sp ? 3 : 0), oy + 9, 3, 7.5, "#3a2214"); hr(fl(sx + dx * .4) - (sp ? 2 : 0), oy + 9.5, 2, 6.5, col);
+    hr(fl(sx + dx * .7 - .25) - (sp ? 2.5 : 0), oy + 16, 2.5, 2.5, "#3a2214"); hr(fl(sx + dx * .7) - (sp ? 2 : 0), oy + 16.5, 2, 1.5, "#ffcc9e");
+  };
+  const sw = walking ? Math.sin(ph) * 1.5 : 0;
+  arm(false, -sw, false);                                                     // hinterer Arm
+  // Beine in Jeans, rote Sneakers; schwingen gegeneinander
+  for (const [s, farbe, sch, hell] of [[-1, "#2f58a8", "#244590", "#4a78d0"], [1, "#3a68c0", "#2a5098", "#5a88e0"]]) {
     const off = walking ? Math.round(Math.sin(ph) * s * 4) / 2 : 0;
-    const lx = ox + (s < 0 ? 2.5 : 4.5) + off * (sp ? -1 : 1);
-    hr(lx - .5, oy + 16, 3.5, 10.5, "#2a1a0c");
-    hr(lx, oy + 16, 2.5, 10.5, farbe); hr(lx + (sp ? 2 : 0), oy + 16, .5, 10.5, hell); hr(lx + (sp ? 0 : 2), oy + 16, .5, 10.5, sch);
-    hr(lx, oy + 21, 2.5, .5, sch);                                                   // Knie
+    const lx = fl(x + (s < 0 ? -3.5 : .5) + off) - (sp ? 3 : 0);
+    hr(lx - .5, oy + 16.5, 4, 10, "#3a2214"); hr(lx, oy + 16.5, 3, 9.5, farbe); hr(lx, oy + 16.5, .5, 9.5, hell); hr(lx + 2.5, oy + 16.5, .5, 9.5, sch);
+    hr(lx, oy + 21.5, 3, .5, sch);
     const lift = walking && Math.sin(ph) * s > .6 ? .5 : 0;
-    const fx = sp ? lx - 1.5 : lx - .5;
-    hr(fx, oy + 26 - lift, 4.5, 2, "#2a1a0c"); hr(fx + .5, oy + 26 - lift, 3.5, 1.5, "#f4f4f4"); hr(fx + .5, oy + 27 - lift, 3.5, .5, "#c8c8d0"); hr(fx + (sp ? .5 : 2), oy + 26.5 - lift, 1.5, .5, "#ff4fa8");
+    const fx = lx - (sp ? 1 : 0);
+    hr(fx - .5, oy + 25.5 - lift, 5, 2.5, "#3a2214"); hr(fx, oy + 26 - lift, 4, 1.5, "#e83a3a"); hr(fx, oy + 26 - lift, 4, .5, "#ff6a6a"); hr(fx, oy + 27 - lift, 4, .5, "#ffffff");
   }
-  bild(ox, oy, HELD, HELD_PAL, sp);
-  // Arm vorne im Hoodie: schwingt beim Gehen
-  const arm = walking ? Math.sin(ph + Math.PI) * 1.5 : 0;
-  const ax = sp ? ox + 2.5 : ox + 5, dx = (sp ? -arm : arm);
-  hr(ax - .5 + dx * .3, oy + 17.5, 3, 7, "#2a1a0c"); hr(ax + dx * .3, oy + 17.5, 2, 6.5, "#2c2c38"); hr(ax + dx * .3 + (sp ? 1.5 : 0), oy + 17.5, .5, 6.5, "#40404e");
-  hr(ax + dx * .6, oy + 23.5, 2, .5, "#1a1a22");
-  hr(ax + dx * .7 - .25, oy + 24, 2.5, 2, "#2a1a0c"); hr(ax + dx * .7, oy + 24, 2, 1.5, "#f0b890"); hr(ax + dx * .7, oy + 25, 2, .5, "#c88860");
+  const zeilen = sleeping || blinzeln ? HELD.map((z, i) => HELD_ZU[i] || z) : HELD;
+  bild(ox, oy, zeilen, HELD_PAL, sp);
+  arm(true, sw, winkt);                                                       // vorderer Arm (winkt im Stand ab und zu)
   if (sleeping) {
     const z = (t * 6) % 12;
     ptext(g, "Z", x + 4, y - 32 - z, "#aaaaff"); ptext(g, "Z", x + 8, y - 38 - ((z + 6) % 12), "#8888dd");
