@@ -1344,8 +1344,8 @@ function sky(t, ok) {
     return;
   }
   const frac = clamp((std - 6) / 14.5, 0, 1);
-  // Sonnenbogen im freien Himmel rechts über See und Bergen (nicht hinter dem Dach oder dem Sprechtext)
-  const sx = 240 + frac * 72, sy = 66 - Math.sin(frac * Math.PI) * 52;
+  // Sonnenbogen über das Haus je nach Tageszeit
+  const sx = 12 + frac * 220, sy = 62 - Math.sin(frac * Math.PI) * 54;
   const pv = S ? S.pv_w : 0, r = 6.5 + Math.min(pv / 800, 6);
   scheibe(sx, sy, r + 6, "rgba(255,240,150,0.12)"); scheibe(sx, sy, r + 3.5, "rgba(255,240,150,0.22)");
   for (let a = 0; a < 12; a++) {

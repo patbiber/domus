@@ -24,7 +24,7 @@
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color: #fff; cursor: none; }
   body { font-family: var(--term); -webkit-font-smoothing: none; }
-  #bild { position: absolute; inset: 1.2vh 1.2vw; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; gap: 1vh;
+  #bild { position: absolute; inset: 1.2vh 1.2vw; display: grid; grid-template-rows: minmax(0, 1fr) auto auto; gap: 1vh;
     border: calc(var(--u) * .5) solid var(--blau); padding: 1.6vh 1.6vw; transition: transform 2s; }
   #bild::after { content: ""; position: absolute; inset: 0; pointer-events: none;
     background: repeating-linear-gradient(to bottom, transparent 0 2px, rgba(0,0,0,.22) 2px 3px); }
@@ -33,8 +33,9 @@
   .logo { font: calc(var(--u) * 3.4)/1 var(--pix); color: var(--gelb); letter-spacing: .1em;
     text-shadow: .08em .08em 0 #ff9900, .16em .16em 0 #cc2200, .24em .24em 0 #5a0d6e; }
   .logo small { font-size: .3em; color: var(--eisblau); text-shadow: none; margin-left: 1.2em; vertical-align: .9em; letter-spacing: .1em; }
-  .uhr { text-align: right; font: calc(var(--u) * 3.4)/1 var(--pix); color: #fff; }
-  .uhr small { display: block; font-size: .32em; color: var(--eisblau); margin-top: .7em; }
+  .uhr { text-align: center; font: calc(var(--u) * 3.2)/1 var(--pix); color: #fff; border: 3px solid var(--blau); padding: 1.4vh .4vw; background: #07051a; }
+  .uhr small { display: block; font-size: .3em; line-height: 1.5; color: var(--eisblau); margin-top: .8em; }
+  .marke { position: absolute; right: 1.2vw; bottom: 1.4vh; font: calc(var(--u) * .9)/1 var(--pix); color: var(--hellblau); letter-spacing: .1em; }
   .uhr .p { animation: blink 2s steps(2) infinite; }
 
   #minus { display: none; font: calc(var(--u) * 2)/1.5 var(--pix); text-align: center; color: var(--gelb); background: #2a0000;
@@ -98,6 +99,7 @@
   #liste i { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--hellblau); }
   #liste .orange { color: #ffaa33; } #liste .leer { color: var(--grau); }
   .fuss { font: calc(var(--u) * 1.35)/1.6 var(--pix); color: var(--gelb); text-align: center; min-height: 1.6em; text-shadow: 2px 2px 0 #000; }
+  #bild .fuss { padding: 0 15vw; }
   .fuss.alt { color: var(--rot); animation: blink 1s steps(2) infinite; }
   @keyframes blink { 50% { opacity: .35; } }
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
@@ -105,13 +107,10 @@
 </head>
 <body>
 <div id="bild">
-  <div class="kopf">
-    <div class="logo">homi 64<small>ENERGIE-MONITOR</small></div>
-    <div class="uhr"><span id="zeit">--:--</span><small id="datum"></small></div>
-  </div>
   <div class="mitte">
     <iframe id="haus-bild" src="index.html?monitor" title="homi-Haus mit allen Verbrauchern" scrolling="no" tabindex="-1"></iframe>
     <div class="spalte">
+      <div class="uhr"><span id="zeit">--:--</span><small id="datum"></small></div>
       <div id="minus"></div>
       <div class="fluss">
         <div class="kachel sonne"><div class="k">☀ SONNE</div><div class="v" id="pv">–</div><div class="s" id="pv-s"></div></div>
@@ -124,6 +123,7 @@
   </div>
   <div class="tafel"><h2><span>WER FRISST DEN STROM?</span><span class="punkte" id="summe"></span></h2><ul id="liste"></ul></div>
   <div class="fuss" id="fuss">homi startet …</div>
+  <div class="marke">homi 64 · ENERGIE-MONITOR</div>
 </div>
 <script>
 "use strict";
