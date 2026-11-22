@@ -538,7 +538,7 @@ let heiz = null, heizW = 0;   // /api/heizung, geschätzte Heizleistung (0 = hei
 let verb = "Gehe zu";
 const shown = { pv: 0, haus: 0, netz: 0, zahle: 0, bekomme: 0 };
 let session = 0, sessionStart = performance.now();
-const hero = { x: 120, y: FLOOR[0], dir: 1, path: [], step: 0, onArrive: null, idleT: 0 };
+const hero = { x: 120, y: FLOOR[0], dir: 1, path: [], step: 0, onArrive: null, idleT: 0, zustand: "da", wann: 0 };
 const particles = [], coins = [], floaters = [];
 let piggyBounce = 0, gwsBounce = 0, meterAngle = 0;
 let talkUntil = 0;
@@ -593,16 +593,11 @@ function renderInventory() {
 // ---------- Figur ----------
 function floorOf(y) { return Math.abs(y - FLOOR[1]) < 2 ? 1 : 0; }
 function walkTo(x, f, onArrive) {
-  const cur = floorOf(hero.y);
-  const pts = [];
-  if (cur !== f) {
-    if (cur === 0) pts.push({ x: 34, y: FLOOR[0] }, { x: 64, y: FLOOR[1] });
-    else pts.push({ x: 64, y: FLOOR[1] }, { x: 34, y: FLOOR[0] });
+  if (hero.zustand !== "da") {                                                // Papa ist weg oder schläft
+    if (onArrive) onArrive(); else say(hero.zustand === "schlaf" ? "Zzz… morgen wieder… Zzz" : "Ich bin gerade nicht zu Hause. Das Haus läuft auf Grundlast.", "#aaaaff");
+    return;
   }
-  const minX = f === 1 ? 66 : 34;
-  pts.push({ x: clamp(x, minX, 206), y: FLOOR[f] });
-  hero.path = pts;
-  hero.onArrive = onArrive || null;
+  wegFuer(hero, x, f, onArrive);
 }
 
 function say(text, color = "#ffff55", ms = 4200) {
@@ -891,6 +886,7 @@ async function pollZuordnung() {
     const z = await (await fetch("api/zuordnung", { cache: "no-store" })).json();
     const ir = CATALOG.find(c => c.id === "infrarot");
     if (z && z.infrarot_w) { ir.w = z.infrarot_w; ir.ab = Math.round(z.infrarot_w * .7); }
+    if (z && z.grundlast_w > 30) grundlastW = z.grundlast_w;
   } catch {}
 }
 
@@ -1175,6 +1171,12 @@ function tweenStats(dt) {
 // ---------- Plaudereien ----------
 function chatter() {
   if (performance.now() < talkUntil || hero.path.length) return;
+  if (hero.zustand === "schlaf") { if (Math.random() < .4) say(pick(["Zzz…", "Zzz… Kilowattstunden… Zzz…", "Träume von Sonnenschein… Zzz", "Zzz… das Sparschwein grunzt im Schlaf…"]), "#aaaaff"); return; }
+  if (hero.zustand === "weg") {
+    if (Math.random() < .5) say(pick(["Niemand zu Hause. Der Kühlschrank hält die Stellung.", `Alle ausgeflogen. Das Haus braucht gerade ${S && S.fronius_ok ? fmtW(S.verbrauch_w) : "fast nichts"}.`,
+      "Leeres Haus, leiser Zähler. So soll es sein.", "Der Router wartet geduldig, bis alle heimkommen.", "Psst. Das Haus macht Grundlast-Yoga."]), "#aaddff");
+    return;
+  }
   if (!S || !S.fronius_ok) { if (Math.random() < .3) say(pick(["Zzz…", "Zzz… Kilowattstunden… Zzz…", "Träume von Sonnenschein… Zzz"]), "#aaaaff"); return; }
   const rp = S.tarif && S.tarif.rueckliefer_chf_kwh != null ? (S.tarif.rueckliefer_chf_kwh * 100).toFixed(0) : "?";
   const big = devices.filter(d => !REST_IDS.includes(d.id)).sort((a, b) => b.w - a.w)[0];
@@ -1229,6 +1231,7 @@ function chatter() {
 }
 
 function wander() {
+  if (hero.zustand !== "da") return;
   if (devices.some(d => d.id === "staubsauger") && !hero.path.length) { const f = Math.random() < .5 ? 0 : 1; return walkTo(f ? rnd(70, 200) : rnd(40, 200), f); }   // saugt: kreuz und quer
   if (hero.path.length || !devices.length || performance.now() < talkUntil - 1500) return;
   const d = pick(devices);
@@ -2046,11 +2049,36 @@ const KIND = {
 for (const [id, d] of Object.entries(KIND)) { d.img = new Image(); d.img.src = `familie-${id}.png`; }
 const kinder = [
   { id: "junge", x: 150, y: FLOOR[1], dir: -1 }, { id: "girly", x: 185, y: FLOOR[0], dir: 1 }, { id: "holzhacker", x: 92, y: FLOOR[0], dir: 1 },
-].map(p => ({ ...p, path: [], onArrive: null, akt: null, bis: 0, t0: 0, phase: Math.random() * 6, schlaeft: false, hit: false, hits: 0, blase: 0 }));
+].map(p => ({ ...p, path: [], onArrive: null, akt: null, bis: 0, t0: 0, phase: Math.random() * 6, zustand: "da", wann: 0, hit: false, hits: 0, blase: 0 }));
+const sichtbar = p => p.zustand === "da" || p.zustand === "geht";
 const GARTEN_Y = 144.5, KLOTZ = { x: 40, y: 145 };
 let holzStapel = 8 + Math.floor(Math.random() * 4);
 const spaene = [], blasen = [];
-function schlafenszeit() { const h = new Date().getHours(); return h >= 21 || h < 7; }
+function stunde() { const d = new Date(); return d.getHours() + d.getMinutes() / 60; }
+function schlafenszeit() { const h = stunde(); return h >= 20.5 || h < 7; }      // Kinder
+// ---------- Anwesenheit nach echtem Verbrauch ----------
+// Braucht das Haus kaum mehr als die Grundlast (ohne die von homi gesteuerte Heizung und die Solarladestation), ist niemand
+// wach zu Hause: tagsüber sind Papa bei der Arbeit und die Kinder in der Schule oder unterwegs, abends und nachts schlafen alle.
+// «Ruhig» erst nach 15 Minuten unter der Schwelle, «Betrieb» nach 2 Minuten darüber (Kühlschrank-Spitzen zählen nicht).
+let grundlastW = 150;
+const anw = { ruhig: null, unter: null, ueber: null, start: true };
+function hausRuhig() {
+  if (!S || !S.fronius_ok) return anw.ruhig ?? false;
+  const w = Math.max(0, S.verbrauch_w - heizW - ladeW), now = performance.now(), schwelle = grundlastW + 80;
+  if (w < schwelle) { anw.ueber = null; anw.unter ??= now; } else { anw.unter = null; anw.ueber ??= now; }
+  if (anw.ruhig === null) anw.ruhig = w < schwelle;                         // beim Laden sofort
+  else if (anw.unter && now - anw.unter > 15 * 60e3) anw.ruhig = true;
+  else if (anw.ueber && now - anw.ueber > 2 * 60e3) anw.ruhig = false;
+  return anw.ruhig;
+}
+function sollZustand(kind) {
+  const h = stunde(), ruhig = hausRuhig();
+  if (kind && schlafenszeit()) return "schlaf";
+  if (!kind && h < 6.5) return "schlaf";                                    // Papa: nach Mitternacht sowieso
+  if (ruhig) return h >= 21 || h < 7 ? "schlaf" : "weg";
+  return "da";
+}
+const werktag = () => { const d = new Date().getDay(); return d > 0 && d < 6; };
 function ortVon(y) { return y > 131 ? 2 : Math.abs(y - FLOOR[1]) < 2 ? 1 : 0; }
 // Weg für ein Kind: Stockwerke über die Treppe, in den Garten über die Trittsteine
 function wegFuer(p, x, ziel, onArrive, gy = GARTEN_Y) {
@@ -2059,15 +2087,54 @@ function wegFuer(p, x, ziel, onArrive, gy = GARTEN_Y) {
   if (cur === 1 && ziel !== 1) { pts.push({ x: 64, y: FLOOR[1] }, { x: 34, y: FLOOR[0] }); cur = 0; }
   if (cur === 0 && ziel === 1) pts.push({ x: 34, y: FLOOR[0] }, { x: 64, y: FLOOR[1] });
   if (cur === 0 && ziel === 2) pts.push({ x: 121, y: FLOOR[0] }, { x: 119, y: 137 });
-  pts.push(ziel === 2 ? { x: clamp(x, 6, 255), y: gy } : { x: clamp(x, ziel === 1 ? 68 : 36, 206), y: FLOOR[ziel] });
+  pts.push(ziel === 2 ? { x: clamp(x, -20, 255), y: gy } : { x: clamp(x, ziel === 1 ? 68 : 36, 206), y: FLOOR[ziel] });
   p.path = pts; p.onArrive = onArrive || null;
 }
 function tun(p, akt, sek) { return () => { p.akt = akt; p.t0 = performance.now() / 1000; p.bis = performance.now() + sek * 1000; p.hits = 0; }; }
+// Kommen und Gehen: jede Person für sich, mit etwas Verzögerung, damit nicht alle gleichzeitig loslaufen
+function wechsel(p, soll, istHeld) {
+  const now = performance.now();
+  if (p.zustand === "geht") return;
+  const jetzt = p.zustand === "da" ? "da" : p.zustand;
+  if (soll === jetzt) { p.wann = 0; return; }
+  if (anw.start) {                                                            // erste Daten: gleich richtig hinstellen
+    p.zustand = soll; p.path = []; p.akt = null;
+    if (istHeld && soll === "da" && ortVon(p.y) === 2) { p.x = 120; p.y = FLOOR[0]; }
+    return;
+  }
+  if (!p.wann) { p.wann = now + rnd(0, 25000); return; }
+  if (now < p.wann) return;
+  p.wann = 0; p.akt = null;
+  if (jetzt === "da") {                                                       // geht weg oder schlafen
+    p.zustand = "geht";
+    if (soll === "weg") wegFuer(p, -16, 2, () => { p.zustand = "weg"; }, rnd(141, 146));
+    else if (istHeld) wegFuer(p, 186, 1, () => { p.zustand = "schlaf"; });   // Papa geht ins Bett
+    else wegFuer(p, 212, 1, () => { p.zustand = "schlaf"; });                 // Kinder in ihr Zimmer
+    return "geht";
+  }
+  if (soll === "da") {                                                        // kommt heim oder steht auf
+    if (jetzt === "weg") { p.x = -16; p.y = rnd(141, 146); wegFuer(p, istHeld ? rnd(60, 140) : rnd(40, 200), istHeld ? 0 : (Math.random() < .5 ? 1 : 0)); }
+    else { p.x = istHeld ? 186 : 210; p.y = FLOOR[1]; p.dir = -1; }
+    p.zustand = "da";
+    return jetzt === "weg" ? "kommt" : "steht auf";
+  }
+  p.zustand = soll;                                                           // weg ↔ schlaf ohne Weg
+}
 function familieDenken() {
-  const nacht = isNight(), schlaf = schlafenszeit(), now = performance.now();
+  const now = performance.now(), nacht = isNight();
+  const papa = wechsel(hero, sollZustand(false), true);
+  let kids = null;
+  for (const p of kinder) { const r = wechsel(p, sollZustand(true), false); kids = kids || r; }
+  if (S && S.fronius_ok) anw.start = false;
+  const sag = (t, c) => { if (performance.now() > talkUntil - 2000) say(t, c); };
+  const arbeit = werktag() && stunde() < 17;
+  if (papa === "geht") sag(sollZustand(false) === "weg" ? (arbeit ? "Tschüss! Ich geh arbeiten. Das Haus spart solange." : "Ich geh kurz raus. Das Haus hütet die Grundlast.") : "Gute Nacht! Die Panels schlafen auch.", "#ffffff");
+  else if (papa === "kommt") sag("Bin wieder da! Mal schauen, was der Zähler sagt.", "#ffffff");
+  else if (papa === "steht auf") sag("Guten Morgen! Erst Kaffee, dann Kilowatt.", "#ffffff");
+  else if (kids === "geht") sag(sollZustand(true) === "weg" ? (arbeit ? "Kinder: Ab in die Schule!" : "Kinder: Wir gehen zu Freunden!") : "Kinder: Gute Nacht, Papa!", "#ff9ad0");
+  else if (kids === "kommt") sag("Kinder: Wir sind wieder da! Was gibt's zu essen?", "#ff9ad0");
   for (const p of kinder) {
-    if (schlaf) { p.schlaeft = true; p.path = []; p.akt = null; continue; }
-    if (p.schlaeft) { p.schlaeft = false; p.x = rnd(160, 205); p.y = FLOOR[1]; p.dir = -1; }   // aufstehen im Schlafzimmer
+    if (p.zustand !== "da") continue;
     if (p.path.length || (p.akt && now < p.bis)) continue;
     p.akt = null;
     if (Math.random() < .3) continue;                                     // kurz herumstehen
@@ -2087,7 +2154,7 @@ function familieDenken() {
 }
 function familieSchritt(dt, t) {
   for (const p of kinder) {
-    if (p.schlaeft) continue;
+    if (!sichtbar(p)) continue;
     if (p.path.length) {
       const z = p.path[0], dx = z.x - p.x, dy = z.y - p.y, dist = Math.hypot(dx, dy), sp = KIND[p.id].tempo * dt;
       if (Math.abs(dx) > .3) p.dir = dx > 0 ? 1 : -1;
@@ -2117,7 +2184,7 @@ function familieSchritt(dt, t) {
 // Hackklotz mit Scheit und Holzstapel im Garten
 function holzplatz(t, night) {
   const m = (a, b) => night ? b : a, { x, y } = KLOTZ;
-  const kind = kinder.find(p => p.id === "holzhacker"), hackt = kind && kind.akt === "holzen" && !kind.schlaeft;
+  const kind = kinder.find(p => p.id === "holzhacker"), hackt = kind && kind.akt === "holzen" && kind.zustand === "da";
   hr(x - 2.5, y - 2.5, 5, 2.5, m("#7a4e2a", "#3e2814")); hr(x - 2.5, y - 2.5, 1, 2.5, m("#5a3618", "#2e1c0e")); hr(x + 1.5, y - 2.5, .5, 2.5, m("#9a6a3a", "#4e3420"));
   hr(x - 2.5, y - 3, 5, .5, m("#e0b880", "#6e5638")); hr(x - 1.5, y - 3, 3, .5, m("#c8985e", "#5e482e"));
   hr(x - 3, y - .5, 6, .5, m("#5a3618", "#2e1c0e"));
@@ -2162,7 +2229,7 @@ function kindZeichnen(p, t) {
 // Ball, Noten, Herzen und Blasen über den Figuren
 function kinderExtras(t) {
   for (const p of kinder) {
-    if (p.schlaeft || p.path.length) continue;
+    if (!sichtbar(p) || p.path.length) continue;
     const seit = t - p.t0;
     if (p.akt === "fussball") {
       const b = Math.abs(Math.sin(seit * 3.2 * Math.PI / 2)), bx = p.x + p.dir * 2.6, by = p.y - 1.4 - b * 10;
@@ -2183,9 +2250,28 @@ function kinderExtras(t) {
     g.globalAlpha = 1;
   }
 }
+// Papa schläft: Kopf aus Patricks Zeichnung auf dem Kissen, Decke hebt und senkt sich, Zzz
+function papaImBett(t) {
+  if (HELD_IMG.complete && HELD_IMG.naturalWidth) {
+    const s = HELD_H / HELD_IMG.naturalHeight, sw = 80, sh = 60, w = sw * s, h = sh * s;
+    g.save(); g.translate(153.2, 81.6 - w / 2); g.rotate(-Math.PI / 2);
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
+    g.drawImage(HELD_IMG, 52, 0, sw, sh, -w / 2, 0, w, h);
+    g.restore();
+  }
+  const atem = Math.sin(t * 1.3) * .35;
+  for (let x = 159; x < 184; x += .5) {                                       // Decke über dem Körper, bis zum Kinn
+    const u = (x - 159) / 25, b = (u < .35 ? 4 + atem : u < .55 ? 3 : u < .88 ? 1.9 : 2.6) * Math.sin(Math.min(1, (x - 158.5) / 1.5) * Math.PI / 2);
+    hr(x, 80.5 - b, .5, b + 2, "#22a8a0"); hr(x, 80.5 - b, .5, .5, "#a8fff8");
+  }
+  hr(158.5, 76.5, 1, 6, "#f4f4f8"); hr(158.5, 76.5, 1, .5, "#ffffff");      // umgeschlagener Deckenrand
+  const z = (t * 5) % 10;
+  ptext(g, "z", 163, 66 - z, "#aaaaff"); ptext(g, "Z", 167, 62 - ((z + 5) % 10), "#8888dd");
+}
 // Alle Personen nach Tiefe (y) zeichnen: wer weiter vorn steht, kommt später
 function leuteZeichnen(t) {
-  const alle = [{ y: hero.y - .01, z: () => hero_draw(t) }, ...kinder.filter(p => !p.schlaeft).map(p => ({ y: p.y, z: () => kindZeichnen(p, t) }))];
+  if (hero.zustand === "schlaf") papaImBett(t);
+  const alle = [...(sichtbar(hero) ? [{ y: hero.y - .01, z: () => hero_draw(t) }] : []), ...kinder.filter(sichtbar).map(p => ({ y: p.y, z: () => kindZeichnen(p, t) }))];
   alle.sort((a, b) => a.y - b.y).forEach(a => a.z());
   kinderExtras(t);
 }
@@ -2480,7 +2566,7 @@ cv.addEventListener("click", e => {
   const x = (e.clientX - r.left) * W / r.width, y = (e.clientY - r.top) * H / r.height - OY;
   for (const p of kinder) {
     const d = KIND[p.id];
-    if (!p.schlaeft && Math.abs(x - p.x) < 4 && y > p.y - d.hoehe && y < p.y + 1) { sentence(`${verb} ${d.name}`); return say(pick(d.spruch), d.farbe); }
+    if (sichtbar(p) && Math.abs(x - p.x) < 4 && y > p.y - d.hoehe && y < p.y + 1) { sentence(`${verb} ${d.name}`); return say(pick(d.spruch), d.farbe); }
   }
   for (const d of devices) {
     const fy = FLOOR[d.slot.f] + (d.slot.dy || 0);
