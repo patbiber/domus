@@ -4,7 +4,8 @@ Ein Raspberry Pi zeigt am 17-Zoll-Bildschirm im Gang die homi-Seite im C64-Look,
 Die Anzeige ist **http://192.168.1.23:8099/monitor.html** (`energie/www/monitor.html`). Die Adresse
 192.168.1.23 ist die feste Adresse von homi und wechselt bei einem Ausfall mit auf den Reserve-PC.
 
-- **Oben:** Sonne → Haus ← Netz, live, alle 10 s neu.
+- **Oben links:** das Retro-Haus von homi mit allen Verbrauchern, jedes Gerät mit Namen und Watt (`index.html?monitor`,
+  auf Full HD 4-fach aufgelöst). Die Figur läuft herum und erzählt. **Oben rechts:** Sonne, Haus, Netz, alle 10 s neu.
 - **Unten:** Alle 15 s wechselt die Tafel: Börsenpreis heute · letzte 24 Stunden · Sonnenprognose ·
   Dachstock-Heizung · Wochenbericht · Tipp vom Energieberater.
 - **Fusszeile:** homi sagt, was gerade los ist. Ohne Daten seit 2 Minuten blinkt sie rot.
