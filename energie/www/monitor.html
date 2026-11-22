@@ -7,7 +7,8 @@
 <title>homi Monitor</title>
 <!-- Monitor-Modus für den Bildschirm im Gang (Raspberry Pi, Anleitung monitor/README.md):
      Vollbild ohne Bedienung, wechselt alle 15 s die untere Tafel, holt die Daten selbst.
-     Bewusst leicht gebaut (kein Canvas-Haus, kaum Animation), damit auch ein alter Pi flüssig bleibt.
+     Oben links das Retro-Haus mit allen Verbrauchern (index.html?monitor im iframe, 4-fach aufgelöst, beschriftet;
+     Patricks Wunsch 22.11.2026), rechts Sonne/Haus/Netz. Braucht einen Pi 3 oder neuer (im Gang: Pi 4).
      Parameter: ?tafel=preis|tag|prognose|heizung|woche|tipp hält eine Tafel fest (zum Testen). -->
 <style>
   @font-face { font-family: "Press Start 2P"; src: url("fonts/PressStart2P-Regular.ttf") format("truetype"); }
@@ -23,16 +24,16 @@
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color: #fff; cursor: none; }
   body { font-family: var(--term); -webkit-font-smoothing: none; }
-  #bild { position: absolute; inset: 1.2vh 1.2vw; display: grid; grid-template-rows: auto auto 1fr auto; gap: 1.6vh;
+  #bild { position: absolute; inset: 1.2vh 1.2vw; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 1.2vh;
     border: calc(var(--u) * .5) solid var(--blau); padding: 1.6vh 1.6vw; transition: transform 2s; }
   #bild::after { content: ""; position: absolute; inset: 0; pointer-events: none;
     background: repeating-linear-gradient(to bottom, transparent 0 2px, rgba(0,0,0,.22) 2px 3px); }
 
   .kopf { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 3px solid var(--blau); padding-bottom: 1.2vh; }
-  .logo { font: calc(var(--u) * 4.2)/1 var(--pix); color: var(--gelb); letter-spacing: .1em;
+  .logo { font: calc(var(--u) * 3.4)/1 var(--pix); color: var(--gelb); letter-spacing: .1em;
     text-shadow: .08em .08em 0 #ff9900, .16em .16em 0 #cc2200, .24em .24em 0 #5a0d6e; }
   .logo small { font-size: .3em; color: var(--eisblau); text-shadow: none; margin-left: 1.2em; vertical-align: .9em; letter-spacing: .1em; }
-  .uhr { text-align: right; font: calc(var(--u) * 4.2)/1 var(--pix); color: #fff; }
+  .uhr { text-align: right; font: calc(var(--u) * 3.4)/1 var(--pix); color: #fff; }
   .uhr small { display: block; font-size: .32em; color: var(--eisblau); margin-top: .7em; }
   .uhr .p { animation: blink 2s steps(2) infinite; }
 
@@ -48,11 +49,21 @@
   .kachel .s { font-size: calc(var(--u) * 3); color: var(--grau); }
   .sonne .v { color: var(--gelb); } .haus .v { color: var(--rot); } .netz .v { color: var(--cyan); }
   .netz.raus { border-color: var(--gruen-d); } .netz.raus .v { color: var(--gruen); }
+  /* Mitte: das Retro-Haus (index.html?monitor, ganzzahlig skaliert: 1280×600 auf Full HD) und rechts die drei Zahlen */
+  .mitte { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1.2vw; height: 56vh; }
+  #haus-bild { height: 100%; aspect-ratio: 320 / 150; border: 0; background: #000; display: block; }
+  .spalte { display: flex; flex-direction: column; gap: 1vh; min-height: 0; }
+  .spalte .fluss { flex: 1; grid-template-columns: 1fr; grid-template-rows: 1fr 1fr 1fr; gap: 1vh; min-height: 0; }
+  .spalte .pfeil { display: none; }
+  .spalte .kachel { display: flex; flex-direction: column; justify-content: center; padding: 1vh 1vw; }
+  .spalte .kachel .v { font-size: calc(var(--u) * 4.4); margin: 1vh 0 .6vh; }
+  .spalte .kachel .s { font-size: calc(var(--u) * 2.6); }
+  .spalte #minus { font-size: calc(var(--u) * 1.3); }
   .pfeil { font: calc(var(--u) * 4)/1 var(--pix); color: var(--gruen); }
   .pfeil.still { color: #333; }
   .pfeil.lauf { animation: blink 1.4s steps(2) infinite; }
 
-  .tafel { border: 3px solid var(--blau); display: flex; flex-direction: column; min-height: 0; padding: 1.4vh 1.2vw; }
+  .tafel { border: 3px solid var(--blau); overflow: hidden; display: flex; flex-direction: column; min-height: 0; padding: 1.4vh 1.2vw; }
   .tafel h2 { margin: 0 0 1.2vh; font: calc(var(--u) * 1.9)/1.2 var(--pix); color: var(--gelb); display: flex; justify-content: space-between; gap: 1em; }
   .tafel h2 .punkte { color: var(--hellblau); letter-spacing: .3em; white-space: nowrap; }
   .tafel h2 .punkte b { color: var(--gelb); font-weight: normal; }
@@ -89,14 +100,17 @@
     <div class="logo">homi 64<small>ENERGIE-MONITOR</small></div>
     <div class="uhr"><span id="zeit">--:--</span><small id="datum"></small></div>
   </div>
-  <div>
-    <div id="minus"></div>
-    <div class="fluss">
-      <div class="kachel sonne"><div class="k">☀ SONNE</div><div class="v" id="pv">–</div><div class="s" id="pv-s"></div></div>
-      <div class="pfeil" id="p1">→</div>
-      <div class="kachel haus"><div class="k">■ HAUS</div><div class="v" id="haus">–</div><div class="s" id="haus-s"></div></div>
-      <div class="pfeil" id="p2">←</div>
-      <div class="kachel netz" id="netz-k"><div class="k">● NETZ</div><div class="v" id="netz">–</div><div class="s" id="netz-s"></div></div>
+  <div class="mitte">
+    <iframe id="haus-bild" src="index.html?monitor" title="homi-Haus mit allen Verbrauchern" scrolling="no" tabindex="-1"></iframe>
+    <div class="spalte">
+      <div id="minus"></div>
+      <div class="fluss">
+        <div class="kachel sonne"><div class="k">☀ SONNE</div><div class="v" id="pv">–</div><div class="s" id="pv-s"></div></div>
+        <div class="pfeil" id="p1">→</div>
+        <div class="kachel haus"><div class="k">■ HAUS</div><div class="v" id="haus">–</div><div class="s" id="haus-s"></div></div>
+        <div class="pfeil" id="p2">←</div>
+        <div class="kachel netz" id="netz-k"><div class="k">● NETZ</div><div class="v" id="netz">–</div><div class="s" id="netz-s"></div></div>
+      </div>
     </div>
   </div>
   <div class="tafel"><h2><span id="titel"></span><span class="punkte" id="punkte"></span></h2><div id="inhalt"></div></div>

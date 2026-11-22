@@ -309,6 +309,15 @@
     .sich, .res { grid-column: 1 / -1; }   /* lange Zeilen: auf dem Handy volle Breite */
   }
   @media (prefers-reduced-motion: reduce) { #boot { display: none; } }
+
+  /* Monitor-Modus (?monitor, eingebettet in monitor.html): nur das Haus, 4-fach aufgelöst und beschriftet */
+  html.mon, html.mon body { margin: 0; height: 100%; overflow: hidden; background: #000; cursor: none; }
+  html.mon .gehaeuse { display: none !important; }
+  #mon-buehne { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+  #mon-rahmen { position: relative; }
+  #mon-rahmen #scene { width: auto; box-shadow: none; cursor: none; aspect-ratio: auto; }
+  #mon-rahmen #talk { position: absolute; left: 0; right: 0; top: 1.2%; min-height: 0; padding: 0 22%; pointer-events: none;
+    font: var(--mon-schrift, 16px)/1.5 "Press Start 2P", monospace; text-shadow: 3px 3px 0 #000, -1px -1px 0 #000; }
 </style>
 </head>
 <body>
@@ -425,6 +434,9 @@
 // ---------- Grundlagen ----------
 const W = 320, H = 150;
 const cv = document.getElementById("scene"), g = cv.getContext("2d");
+// Monitor-Modus (?monitor): nur die Szene, ganzzahlig hochskaliert (SK Bildpunkte je Szenenpixel) und mit Beschriftung
+const MON = new URLSearchParams(location.search).has("monitor");
+let SK = 1;
 const $ = id => document.getElementById(id);
 const R = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -1626,6 +1638,76 @@ function drawBoerse() {
   if (min < 0) ptext(B, min.toFixed(0) + " RP", w - 30, h - 6, "#ff5555");
 }
 
+
+// ---------- Monitor-Modus: Bühne, Grösse, Beschriftung ----------
+// Kurze Namen für die Schilder über den Geräten
+const MON_NAME = { router: "Router", netzwerk: "Switch", foodcenter: "Kühlen", ventilator: "Lüfter", infrarot: "Heizung",
+  induktion: "Herd", backofen: "Backofen", wasserkocher: "Kocher", spuelmaschine: "Spüler", waschmaschine: "Waschen",
+  tumbler: "Tumbler", desktop: "PC", notebooks: "Laptops", beamer: "Beamer", aktivboxen: "Boxen", hue: "Hue",
+  licht_wohnen: "Licht", licht_gang_oben: "Licht", licht_gang: "Licht", laden: "Lader", nuc: "homi", ghost: "Standby",
+  unbekannt: "???" };
+// Höhe der Geräte-Sprites (Szenenpixel), damit das Schild knapp darüber sitzt
+const MON_HOCH = { router: 7, fridge: 20, kettle: 17, laptop: 17, washer: 14, dryer: 14, lamp: 22, heater: 12, pc: 16,
+  switch: 4, fan: 19, herd: 16, ofen: 14, spueler: 18, beamer: 13, boxen: 21, hue: 20, lader: 22, nuc: 13, unbekannt: 17, ghost: 16 };
+function monStart() {
+  document.documentElement.classList.add("mon");
+  const b = document.createElement("div"), r = document.createElement("div");
+  b.id = "mon-buehne"; r.id = "mon-rahmen";
+  r.append(cv, $("talk")); b.append(r); document.body.prepend(b);
+  const passen = () => {
+    SK = Math.max(1, Math.floor(Math.min(innerWidth / W, innerHeight / H)));
+    cv.width = W * SK; cv.height = H * SK;
+    cv.style.width = cv.width + "px"; cv.style.height = cv.height + "px";
+    r.style.setProperty("--mon-schrift", Math.max(10, Math.round(SK * 5)) + "px");
+  };
+  passen(); addEventListener("resize", passen);
+  document.fonts && document.fonts.load("26px VT323");
+}
+// Schilder in echten Bildschirmpunkten (feiner als die Szene), Schrift VT323
+function monMass() { const gr = Math.max(14, Math.round(SK * 6.5)); return { gr, zh: Math.round(gr * .9), pad: Math.max(3, SK) }; }
+function monBreite(zeilen) {
+  const { gr, pad } = monMass();
+  g.font = `${gr}px VT323, monospace`;
+  return Math.ceil(Math.max(...zeilen.map(([t]) => g.measureText(t).width))) + 2 * pad;
+}
+function monSchild(cx, unten, zeilen) {
+  const { gr, zh, pad } = monMass();
+  const breit = monBreite(zeilen), hoch = zeilen.length * zh + pad;
+  const x = Math.round(cx - breit / 2), y = Math.round(unten - hoch);
+  g.fillStyle = "rgba(0,0,0,.7)"; g.fillRect(x, y, breit, hoch);
+  g.font = `${gr}px VT323, monospace`; g.textAlign = "center"; g.textBaseline = "top";
+  zeilen.forEach(([t, c], i) => { g.fillStyle = c; g.fillText(t, x + breit / 2, y + pad / 2 + i * zh); });
+  g.textAlign = "start";
+}
+const monW = w => w >= 1000 ? (w / 1000).toFixed(w >= 10000 ? 1 : 2) + " kW" : Math.round(w) + " W";
+function monBeschriften() {
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  const { zh, pad } = monMass(), hoch = 2 * zh + pad, luft = SK * 2;
+  // je Stockwerk von links nach rechts; überlappt ein Schild das vorige, kommt es in die zweite Reihe
+  // (Dachstock: darüber, Erdgeschoss: unter dem Boden)
+  for (const f of [0, 1]) {
+    const reihe = [-1e9, -1e9];
+    for (const d of devices.filter(d => d.slot.f === f).sort((a, b) => a.slot.x - b.slot.x)) {
+      const c = d.w >= 1000 ? "#ff5555" : d.w >= 100 ? "#ffaa33" : "#55ff55";
+      const z = [[MON_NAME[d.id] || d.name.split(" ")[0], "#eeeeee"], [monW(d.w), c]];
+      const br = monBreite(z), cx = d.slot.x * SK, links = cx - br / 2;
+      const r = links >= reihe[0] + luft ? 0 : links >= reihe[1] + luft ? 1 : 0;
+      reihe[r] = cx + br / 2;
+      const decke = f === 1 ? 44 : 83, hs = MON_HOCH[d.spr] || 20;
+      const unten0 = Math.max((FLOOR[f] - hs - 2) * SK, decke * SK + hoch);
+      const unten = r === 0 ? unten0 : f === 1 ? unten0 - hoch - luft : (FLOOR[0] + 2) * SK + hoch;
+      monSchild(cx, unten, z);
+    }
+  }
+  if (S && S.fronius_ok) {
+    monSchild(40 * SK, 40 * SK, [["Solar", "#ffff55"], [monW(S.pv_w), "#ffff55"]]);
+    monSchild(198 * SK, 87 * SK, [["Haus", "#eeeeee"], [monW(S.verbrauch_w), "#ff5555"]]);
+    const raus = S.netz_w < 0, c = raus ? "#55ff55" : "#55ffff";
+    monSchild(280 * SK, 58 * SK, [[raus ? "Einspeisen" : "Bezug", c], [monW(Math.abs(S.netz_w)), c]]);
+  }
+}
+if (MON) monStart();
+
 // ---------- Hauptschleife ----------
 let last = performance.now();
 function frame(now) {
@@ -1633,6 +1715,7 @@ function frame(now) {
   const t = now / 1000;
   const ok = !!(S && S.fronius_ok);
   const night = isNight();
+  if (MON) { g.setTransform(SK, 0, 0, SK, 0, 0); g.imageSmoothingEnabled = false; }
   sky(t, ok); ground(night); house(t, ok, night); gws(t, night);
   drawDevices(t);
   for (const d of devices) d.wob = Math.min(1, d.wob + dt);
@@ -1640,6 +1723,7 @@ function frame(now) {
   stepParticles(dt, t);
   stepHero(dt);
   hero_draw(t);
+  if (MON) monBeschriften();
   tweenStats(dt);
   requestAnimationFrame(frame);
 }
