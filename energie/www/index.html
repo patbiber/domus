@@ -1714,15 +1714,15 @@ function gws(t, night) {
 }
 
 // --- Figur: 16×42 halbe Pixel, schaut nach rechts (gespiegelt nach links); Beine und Arm werden bewegt ---
-const HELD_PAL = { O: "#101018", o: "#7ad8ff", T: "#35e0d8", B: "#5a3416", H: "#9a9fac", P: "#5a5f6c", k: "#1a1008", A: "#7a4a26", s: "#ffcc99", S: "#e0a070", a: "#5a3416", e: "#1a1008", w: "#f2f2f2", W: "#c8c8d0", j: "#7a7f8c", J: "#5a5f6c", b: "#2a2a2a", g: "#d8b030", m: "#b05a40" };
+const HELD_PAL = { O: "#101018", o: "#7ad8ff", B: "#5a3416", Y: "#ffd400", y: "#fff3a0", r: "#ff7a1a", R: "#d85a0a", L: "#e8eef4", G: "#4a3018", Z: "#a8aeb8", X: "#c8c8d0", k: "#1a1008", A: "#7a4a26", s: "#ffcc99", S: "#e0a070", a: "#5a3416", e: "#1a1008", w: "#f2f2f2", W: "#c8c8d0", j: "#7a7f8c", J: "#5a5f6c", b: "#2a2a2a", g: "#d8b030", m: "#b05a40" };
 const HELD = [
   "................",
-  "................",
   ".....kkkkkk.....",
-  "....kaaAaaaak...",
-  "...kaaAaaaaaak..",
-  "...kaAaaaaaaak..",
-  "..kaaaaaaaaaak..",
+  "....kYYYYYYk....",
+  "...kYyYYYYYYk...",
+  "...kYyYYYYYYk...",
+  "..kYYYYYYYYYYYk.",
+  ".kkkkkkkkkkkkkkk",
   "..kaaaaaasaak...",
   "...kaassOOOOk...",
   "..kaasssOoOOk...",
@@ -1732,20 +1732,20 @@ const HELD = [
   "....kBBBmmmBk...",
   ".....kBBBBBBk...",
   "......kBBBk.....",
-  "....kkHHHHHkk...",
-  "...kjjHHjHHjjk..",
-  "..kjjjjwjwjjjjk.",
-  "..kjJjjwjwjjjjk.",
-  "..kjJjjjjjjjjjk.",
-  "..kjJjjjjjjjjjk.",
-  "..kjJjPPPPPjjjk.",
-  "..kjJjPjjjPjjjk.",
-  "..kjJjPPPPPjjjk.",
-  "..kjjjjjjjjjjjk.",
-  "..kJJJJJJJJJJJk.",
+  "....kkrrrrrkk...",
+  "...krrrrWrrrrk..",
+  "..krrrrrWrrrrrk.",
+  "..krRrrrWrrrrrk.",
+  "..krRrrrWrrrrrk.",
+  "..kLLLLLLLLLLLk.",
+  "..krRrrrWrrrrrk.",
+  "..krRrrrWrrrrrk.",
+  "..kGGGGGXGGGGGk.",
+  "..kGZGGGGGGZGGk.",
+  "..krZrrrrrrZrrk.",
   "...kkkkkkkkkkk..",
 ];
-const HELD_SCHLAF = { 8: "...kaassOOOOk...", 9: "..kaasssOOOOk..." };
+const HELD_SCHLAF = { 8: "...kaassOOOOk...", 9: "..kaasssOOOOk..." };   // Solar-Elektriker: Helm, oranger Overall mit Reflexstreifen, Werkzeuggurt
 function hero_draw(t) {
   const x = Math.round(hero.x), y = Math.round(hero.y), d = hero.dir, sp = d < 0;
   const walking = hero.path.length > 0;
@@ -1754,19 +1754,21 @@ function hero_draw(t) {
   const zeilen = sleeping ? HELD.map((z, i) => HELD_SCHLAF[i] || z) : HELD;
   const ox = x - 4, oy = y - 21;
   // Beine (Hose) und Schuhe; beim Gehen schwingen sie gegeneinander
-  for (const [s, farbe, sch] of [[-1, "#2a4f96", "#1f3d78"], [1, "#3460ac", "#26498a"]]) {   // Blue Jeans
+  for (const [s, farbe, sch] of [[-1, "#e86a12", "#c8500a"], [1, "#ff7a1a", "#d85a0a"]]) {   // Overall-Hosenbeine
     const off = walking ? Math.round(Math.sin(ph) * s * 3) / 2 : 0;
     const lx = ox + (s < 0 ? 2 : 4) + off * (sp ? -1 : 1);
-    hr(lx, oy + 13.5, 2, 6.5, farbe); hr(lx, oy + 13.5, .5, 6.5, sch);
+    hr(lx, oy + 13.5, 2, 6.5, farbe); hr(lx, oy + 13.5, .5, 6.5, sch); hr(lx, oy + 17, 2, .5, "#e8eef4");
     const lift = walking && Math.sin(ph) * s > .6 ? .5 : 0;
-    hr(sp ? lx - 1 : lx, oy + 20 - lift, 3, 1, "#f4f4f4"); hr(sp ? lx - 1 : lx, oy + 20 - lift, 3, .5, "#ff4fa8"); hr(sp ? lx - 1 : lx, oy + 20.5 - lift, 3, .5, "#9a9aa4");
+    hr(sp ? lx - 1 : lx, oy + 20 - lift, 3, 1, "#22201c"); hr(sp ? lx - 1 : lx, oy + 20 - lift, 3, .5, "#4a4238"); hr(sp ? lx - 1 : lx, oy + 20.5 - lift, 3, .5, "#111");
   }
   bild(ox, oy, zeilen, HELD_PAL, sp);
   // Arm vorne: schwingt beim Gehen, sonst locker
   const arm = walking ? Math.round(Math.sin(ph + Math.PI) * 2) * .5 : 0;
   const ax = sp ? ox + 1 : ox + 5.5;
-  hr(ax + (sp ? -arm : arm) * .5, oy + 9, 1.5, 4, "#7a7f8c"); hr(ax + (sp ? -arm : arm) * .5, oy + 12.5, 1.5, .5, "#5a5f6c"); hr(ax + (sp ? -arm : arm) * .5, oy + 9, .5, 4, "#5a5f6c");
+  hr(ax + (sp ? -arm : arm) * .5, oy + 9, 1.5, 4, "#ff7a1a"); hr(ax + (sp ? -arm : arm) * .5, oy + 11, 1.5, .5, "#e8eef4"); hr(ax + (sp ? -arm : arm) * .5, oy + 9, .5, 4, "#d85a0a");
   hr(ax + (sp ? -arm : arm), oy + 13, 1.5, 1.5, "#ffcc99");
+  const mx = ax + (sp ? -arm : arm) + (sp ? -1 : 1);                          // Messgerät in der Hand
+  hr(mx, oy + 12.5, 2, 3, "#ffd400"); hr(mx + .5, oy + 13, 1, 1, "#1a2a1a"); hr(mx + .5, oy + 13, .5, .5, "#55ff55"); hr(mx + .5, oy + 15.5, .5, 1.5, "#e02020"); hr(mx + 1, oy + 15.5, .5, 1.5, "#202020");
   if (sleeping) {
     const z = (t * 6) % 12;
     ptext(g, "Z", x + 4, y - 25 - z, "#aaaaff"); ptext(g, "Z", x + 8, y - 31 - ((z + 6) % 12), "#8888dd");
