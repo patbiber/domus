@@ -86,6 +86,11 @@ Andere Zeiten lassen sich beim Aufruf mitgeben, z. B. `… | sudo HOMI_AUS=22 HO
   Verkehr übers Kabel. Ohne Kabel: `ssh homi@192.168.1.31`.
 - **Bleibt der Bildschirm schwarz**, obwohl es Tag ist: Liefert der NUC keine Daten, zeigt die Seite «homi ist nicht erreichbar».
   Ist er ganz schwarz, den Strom des Pi kurz trennen.
+- **Bluetooth-Lautsprecher** «Blackwater Speaker» (7E:0C:8C:AA:96:0A, gekoppelt 22.11.2026): Ton über PipeWire,
+  Lautsprecher ist Standard-Ausgang. Ist er aus und wieder an, verbindet ihn `/etc/cron.d/homi-lautsprecher` innert
+  2 Minuten neu. Test: `ssh homi-monitor 'XDG_RUNTIME_DIR=/run/user/1000 pw-play /usr/share/sounds/alsa/Front_Center.wav'`.
+  Neuen koppeln: Lautsprecher in den Kopplungsmodus, dann am Pi `bluetoothctl` → `scan on`, `pair <MAC>`, `trust <MAC>`,
+  `connect <MAC>`; beim Skript `HOMI_LAUTSPRECHER=<MAC>` mitgeben.
 - **Datenschutz:** Die Firewall des NUC (`system/firewall.nft`) gibt Port 8099 nur für den Pi (192.168.1.30 und .31) frei,
   andere Geräte im Heimnetz kommen nicht direkt an homi. Es werden keine neuen Daten gesammelt.
 - **Eingerichtet am 22.11.2026:** Raspberry Pi 4 (4 GB), Raspberry Pi OS Lite Trixie 64-bit, MAC dc:a6:32:18:71:cf.

@@ -42,7 +42,7 @@ URL="$URL"
 until curl -fs -o /dev/null -m 5 "\$URL"; do sleep 5; done      # warten, bis Netz und homi da sind
 exec cage -s -- $BROWSER --kiosk --noerrdialogs --disable-infobars --no-first-run --incognito \\
   --disable-translate --disable-features=Translate,TranslateUI --check-for-update-interval=31536000 \\
-  --disk-cache-size=1 --password-store=basic --ozone-platform=wayland --renderer-process-limit=2 "\$URL"
+  --disk-cache-size=1 --password-store=basic --ozone-platform=wayland --renderer-process-limit=2 --autoplay-policy=no-user-gesture-required "\$URL"
 EOF
 chmod 755 /usr/local/bin/homi-monitor
 
@@ -74,6 +74,13 @@ EOF
 systemctl set-default multi-user.target
 systemctl disable --now lightdm 2>/dev/null || true
 usermod -aG video,render,input "$NUTZER" 2>/dev/null || true
+
+echo "== Ton: PipeWire mit Bluetooth (Lautsprecher koppeln: siehe monitor/README.md)"
+apt-get install -y -q --no-install-recommends pipewire pipewire-pulse wireplumber libspa-0.2-bluetooth pipewire-alsa alsa-utils
+loginctl enable-linger "$NUTZER"
+if [ -n "${HOMI_LAUTSPRECHER:-}" ]; then   # MAC eines gekoppelten Bluetooth-Lautsprechers: alle 2 Minuten neu verbinden
+  echo "*/2 * * * * root bluetoothctl info $HOMI_LAUTSPRECHER | grep -q \"Connected: yes\" || bluetoothctl connect $HOMI_LAUTSPRECHER >/dev/null 2>&1" >/etc/cron.d/homi-lautsprecher
+fi
 
 echo "== Nachtruhe ${AUS}–${AN} Uhr, Neustart sonntags 04:30"
 cat >/etc/cron.d/homi-monitor <<EOF
