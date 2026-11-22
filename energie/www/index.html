@@ -524,8 +524,8 @@ const PLATZ = {
   waschmaschine: { x: 179, f: 0 }, tumbler: { x: 190, f: 0 }, ventilator: { x: 204, f: 0, dy: -20 },
 };
 const SLOTS = [{ x: 145, f: 1 }, { x: 204, f: 1 }, { x: 74, f: 0 }, { x: 200, f: 0 }, { x: 110, f: 1 }, { x: 60, f: 0 }];   // für Gespenster, Unbekanntes
-const PIGGY = { x: 248, f: 0, dy: 10 };   // steht im Garten rechts vom Haus
-const PIGGY_Y = () => FLOOR[0] + PIGGY.dy;
+const PIGGY = { x: 191, f: 1, dy: -9 };   // steht auf dem Nachttisch im Schlafzimmer
+const PIGGY_Y = () => FLOOR[PIGGY.f] + PIGGY.dy;
 
 // ---------- Zustand ----------
 let S = null;               // letzter /api/status
@@ -1240,7 +1240,7 @@ const dachHW = y => 50 + (y - 10) * 1.4;     // halbe Dachbreite bei y (Mitte x 
 [[15.5, 7], [24, 8], [32.5, 9]].forEach(([y, n]) => {
   for (let i = 0; i < n; i++) PANEL_ROWS.push({ x: 120 - n * (PW + 1) / 2 + i * (PW + 1) + .5, y });
 });
-const WIRE = [{ x: 224, y: 102 }, { x: 241, y: 36 }, { x: 272.5, y: 108 }];   // Zähler – Mast – GWS
+const WIRE = [{ x: 224, y: 102 }, { x: 248, y: 104 }, { x: 272.5, y: 108 }];   // Zähler – GWS direkt
 function wirePoint(s) { // s 0..1 über beide Abschnitte, mit Durchhang
   const seg = s < .45 ? 0 : 1, u = seg ? (s - .45) / .55 : s / .45;
   const a = WIRE[seg], b = WIRE[seg + 1];
@@ -1640,7 +1640,7 @@ function house(t, ok, night) {
   hr(221, 114, 6, 1.5, "#40ff60");
   // Sparschwein
   const pb = piggyBounce > 0 ? -Math.round(Math.sin(piggyBounce * 20) * 4) / 2 : 0;
-  skaliert(PIGGY.x, FLOOR[0] + PIGGY.dy, .5, () => schwein(PIGGY.x, FLOOR[0] + PIGGY.dy + pb, t));
+  skaliert(PIGGY.x, PIGGY_Y(), .5, () => schwein(PIGGY.x, PIGGY_Y() + pb, t));
 }
 
 // Sparschwein, niedlich: runder Körper, grosser Kopf, Kulleraugen, Bäckchen, Ringelschwanz, Münzschlitz
@@ -1683,7 +1683,7 @@ const SCHWEIN = [
   "...kkkk..kkk...kkkk.kkk.......",
 ];
 
-// --- Gemeindewerk hinten am Ufer (diese Seeseite): klein, mit Trafo; Mast vorne, Leitungen dorthin ---
+// --- Gemeindewerk hinten am Ufer (diese Seeseite): klein, mit Trafo; Leitung direkt zum Zähler am Haus ---
 function gwsZeichnen(night) {
   const d = night ? .62 : 1, mix = (hex) => { if (d === 1) return hex; const n = parseInt(hex.slice(1), 16); const f = v => Math.round(v * d).toString(16).padStart(2, "0"); return "#" + f(n >> 16) + f(n >> 8 & 255) + f(n & 255); };
   // Gebäude (klein, Backstein angedeutet)
@@ -1693,10 +1693,6 @@ function gwsZeichnen(night) {
   for (let x = 275; x < 300; x += 6) { const lit = night && x % 12 === 3; hr(x, 124, 3, 3, night ? (lit ? "#ffd866" : "#26364a") : "#7a96b0"); }
   hr(285.5, 128, 3, 6, mix("#5a3416"));
   hr(296, 128, 5, 6, mix("#4a7a4a")); hr(296, 128, 5, .5, mix("#6a9a6a"));
-  // Mast vorne im Garten
-  hr(240, 36, 3, 98, mix("#7a5636")); hr(240, 36, .5, 98, mix("#9a7450")); for (let y = 40; y < 132; y += 7) hr(241, y, 1, .5, mix("#5e4026"));
-  hr(233.5, 38, 16, 2, mix("#6a4a2c")); hr(233.5, 38, 16, .5, mix("#8a6a4a"));
-  for (const x of [234, 241, 248]) { hr(x, 35.5, 1, 2.5, "#e8e8f0"); hr(x, 36, 1, .5, "#b0b0c0"); }
   // kleiner Mast beim Werk
   hr(272, 108, .5, 8, mix("#5e4026")); hr(270.5, 108, 3.5, .5, mix("#5e4026"));
   for (let s = 0; s <= 1; s += .002) { const p = wirePoint(s); hr(p.x, p.y, .5, .5, "#1c1c1c"); }
@@ -1713,65 +1709,75 @@ function gws(t, night) {
   }
 }
 
-// --- Figur: 16×42 halbe Pixel, schaut nach rechts (gespiegelt nach links); Beine und Arm werden bewegt ---
-const HELD_PAL = { k: "#000000", a: "#4a2c10", A: "#7a4a22", s: "#e8a878", S: "#c07850", B: "#5a3412", O: "#101018", o: "#7ad8ff", m: "#a04a3a", w: "#f0f0f0", j: "#26262e", J: "#121218", H: "#3a3a46", Q: "#16161c", Y: "#ffd84a", T: "#35e0d8", P: "#ff4fa8", e: "#000000" };
-const HELD = [            // eigene Figur im Stil der Adventures der 80er: grosser Kopf, spitze Nase, schwarze Konturen
-  ".....kkkkkk.....",
-  "...kkaaaaaaak...",
-  "..kaaAAaaaaaak..",
-  "..kaAaaaaaaaaak.",
-  "..kaaaaaaaaaaak.",
-  "..kaaaaaaaaaak..",
-  "..kaaaaaaaaaak..",
-  "..kaaasssssssk..",
-  "..kaasssssssssk.",
-  "..kaasOOOOOOssk.",
-  "..kaasOOoOOOssk.",
-  "..kassssssssssskk",
-  "..kaBsssssssssskk",
-  "..kaBBsssBBBBk...",
-  "...kBBBBmmBBBk...",
-  "...kBBBBBBBBk....",
-  "....kBBBBBBk.....",
-  ".....kkSSkk......",
-  "....kkHHHHHkk....",
-  "...kjjHHjHHjjk...",
-  "..kjjjjwjwjjjjk..",
-  "..kjJjjwjwjjjjk..",
-  "..kjJjjjYYjjjjk..",
-  "..kjJjjPTTPjjjk..",
-  "..kjJjjjjjjjjjk..",
-  "..kjJjQQQQQjjjk..",
-  "..kjJjQjjjQjjjk..",
-  "..kjjjjjjjjjjjk..",
-  "...kJJJJJJJJJk...",
-  "...kkkkkkkkkkk...",
+// Figur wie in den klassischen Point-and-Click-Adventures (seit 22.11.2026): 28 px gross, schlanke Proportionen,
+// dunkelbraune Aussenkontur statt Schwarz, Schattierung in Stufen; Profil nach rechts (gespiegelt nach links).
+// Kopf und Oberkörper als Pixelbild (20 × 33 halbe Pixel), Beine und Arm werden bewegt.
+const HELD = [
+  "......oooooo........",
+  "....ooaaaaaaoo......",
+  "...oaaAAhhAAaao.....",
+  "..oaaAhhhhhhAAao....",
+  "..oaAAAAAAAAAAAao...",
+  "..oaaAAAAAAAAAAo....",
+  "..oaaaAsssssAAao....",
+  "..oaaassssssssso....",
+  "..oaaesssssssssso...",
+  "..oaaessGGGGGGGo....",
+  "..oaaessGggGGGso....",
+  "...oaesssssssnsso...",
+  "...oasssssssnnssso..",
+  "....osSsssssssso....",
+  "....osSssmmmsso.....",
+  ".....oSsssssso......",
+  "......oSSSSo........",
+  "....ooKKKKKKoo......",
+  "...oKKjjjjjjKKo.....",
+  "..ojjjjjdjdjjjjo....",
+  "..ojJjjjdjdjjjjo....",
+  "..ojJjjjjjjjjjjo....",
+  "..ojJjjjjYYjjjjo....",
+  "..ojJjjjPTTPjjjo....",
+  "..ojJjjjjjjjjjjo....",
+  "..ojJjjjjjjjjjjo....",
+  "..ojJjjQQQQQjjjo....",
+  "..ojJjjQjjjQjjjo....",
+  "..ojJjjQjjjQjjjo....",
+  "..ojJjjjjjjjjjjo....",
+  "..ojJjjjjjjjjjjo....",
+  "...oJJJJJJJJJJo.....",
+  "...oooooooooooo.....",
 ];
-const HELD_SCHLAF = { 10: "..kaasOOOOOOssk." };   // cooler Typ: Föhnfrisur, Bart, Sonnenbrille, schwarzer Hoodie, Blue Jeans, Sneakers   // Solar-Elektriker: Helm, oranger Overall mit Reflexstreifen, Werkzeuggurt
+const HELD_PAL = { o: "#2a1a0c", a: "#3a2410", A: "#5a3a1a", h: "#8a6030", s: "#f0b890", S: "#c88860", n: "#d89a70", e: "#e0a07a",
+  G: "#14141c", g: "#6ab8f0", m: "#a04a3a", j: "#2c2c38", J: "#1a1a22", K: "#40404e", d: "#e8e8e8", Y: "#ffd84a", P: "#ff4fa8", T: "#35e0d8", Q: "#16161c" };
+const HELD_SCHLAF = {};
+const HELD_H = 28;
 function hero_draw(t) {
   const x = Math.round(hero.x), y = Math.round(hero.y), d = hero.dir, sp = d < 0;
   const walking = hero.path.length > 0;
   const ph = walking ? t * 8 : 0, sw = Math.sin(ph);
   const sleeping = !(S && S.fronius_ok) && !walking;
-  const zeilen = sleeping ? HELD.map((z, i) => HELD_SCHLAF[i] || z) : HELD;
-  const ox = x - 4, oy = y - 21;
-  // Beine (Hose) und Schuhe; beim Gehen schwingen sie gegeneinander
-  for (const [s, farbe, sch] of [[-1, "#2a4f96", "#1f3d78"], [1, "#3460ac", "#26498a"]]) {   // Blue Jeans
-    const off = walking ? Math.round(Math.sin(ph) * s * 3) / 2 : 0;
-    const lx = ox + (s < 0 ? 2 : 4) + off * (sp ? -1 : 1);
-    hr(lx, oy + 14.5, 2, 5.5, farbe); hr(lx, oy + 14.5, .5, 5.5, sch); hr(lx, oy + 17.5, 2, .5, "#4a70b8"); hr(lx + (s < 0 ? 0 : 1.5), oy + 14.5, .5, 5.5, "#000");
+  const ox = x - 5, oy = y - HELD_H;
+  // Beine in Blue Jeans und Sneakers; beim Gehen schwingen sie gegeneinander (hinteres Bein dunkler)
+  for (const [s, farbe, sch, hell] of [[-1, "#24447e", "#1a3464", "#2e5494"], [1, "#2f5aa0", "#22457e", "#4070c0"]]) {
+    const off = walking ? Math.round(Math.sin(ph) * s * 4) / 2 : 0;
+    const lx = ox + (s < 0 ? 2.5 : 4.5) + off * (sp ? -1 : 1);
+    hr(lx - .5, oy + 16, 3.5, 10.5, "#2a1a0c");
+    hr(lx, oy + 16, 2.5, 10.5, farbe); hr(lx + (sp ? 2 : 0), oy + 16, .5, 10.5, hell); hr(lx + (sp ? 0 : 2), oy + 16, .5, 10.5, sch);
+    hr(lx, oy + 21, 2.5, .5, sch);                                                   // Knie
     const lift = walking && Math.sin(ph) * s > .6 ? .5 : 0;
-    hr(sp ? lx - 1.5 : lx, oy + 19.5 - lift, 3.5, 1.5, "#000"); hr(sp ? lx - 1 : lx, oy + 19.5 - lift, 2.5, 1, "#f4f4f4"); hr(sp ? lx - 1 : lx, oy + 20 - lift, 2.5, .5, "#ff4fa8");
+    const fx = sp ? lx - 1.5 : lx - .5;
+    hr(fx, oy + 26 - lift, 4.5, 2, "#2a1a0c"); hr(fx + .5, oy + 26 - lift, 3.5, 1.5, "#f4f4f4"); hr(fx + .5, oy + 27 - lift, 3.5, .5, "#c8c8d0"); hr(fx + (sp ? .5 : 2), oy + 26.5 - lift, 1.5, .5, "#ff4fa8");
   }
-  bild(ox, oy, zeilen, HELD_PAL, sp);
-  // Arm vorne: schwingt beim Gehen, sonst locker
-  const arm = walking ? Math.round(Math.sin(ph + Math.PI) * 2) * .5 : 0;
-  const ax = sp ? ox + 1 : ox + 5.5;   // Schulter
-  hr(ax + (sp ? -arm : arm) * .5 - .5, oy + 9.5, 2.5, 4.5, "#000"); hr(ax + (sp ? -arm : arm) * .5, oy + 9.5, 1.5, 4, "#26262e"); hr(ax + (sp ? -arm : arm) * .5, oy + 13, 1.5, .5, "#121218"); hr(ax + (sp ? -arm : arm) * .5, oy + 9.5, .5, 4, "#3a3a46");
-  hr(ax + (sp ? -arm : arm), oy + 13.5, 1.5, 1.5, "#e8a878");
+  bild(ox, oy, HELD, HELD_PAL, sp);
+  // Arm vorne im Hoodie: schwingt beim Gehen
+  const arm = walking ? Math.sin(ph + Math.PI) * 1.5 : 0;
+  const ax = sp ? ox + 2.5 : ox + 5, dx = (sp ? -arm : arm);
+  hr(ax - .5 + dx * .3, oy + 17.5, 3, 7, "#2a1a0c"); hr(ax + dx * .3, oy + 17.5, 2, 6.5, "#2c2c38"); hr(ax + dx * .3 + (sp ? 1.5 : 0), oy + 17.5, .5, 6.5, "#40404e");
+  hr(ax + dx * .6, oy + 23.5, 2, .5, "#1a1a22");
+  hr(ax + dx * .7 - .25, oy + 24, 2.5, 2, "#2a1a0c"); hr(ax + dx * .7, oy + 24, 2, 1.5, "#f0b890"); hr(ax + dx * .7, oy + 25, 2, .5, "#c88860");
   if (sleeping) {
     const z = (t * 6) % 12;
-    ptext(g, "Z", x + 4, y - 25 - z, "#aaaaff"); ptext(g, "Z", x + 8, y - 31 - ((z + 6) % 12), "#8888dd");
+    ptext(g, "Z", x + 4, y - 32 - z, "#aaaaff"); ptext(g, "Z", x + 8, y - 38 - ((z + 6) % 12), "#8888dd");
   }
 }
 
@@ -2069,7 +2075,7 @@ cv.addEventListener("click", e => {
   }
   if (x > 270 && x < 306 && y > 104 && y < 133) { sentence(`${verb} GWS`); return say(S && S.tarif ? `Die Gemeindewerke Stäfa. Verkaufen mir Strom für ${(S.tarif.bezug_chf_kwh * 100).toFixed(2)} Rp/kWh und zahlen ${(S.tarif.rueckliefer_chf_kwh * 100).toFixed(0)} Rp/kWh zurück.` : "Die Gemeindewerke Stäfa.", "#ffffff"); }
   if (x >= 216 && x <= 232 && y >= 100 && y <= 120) { sentence(`${verb} Stromzähler`); return say(!S || !S.fronius_ok ? "Keine Daten vom Zähler." : S.netz_w < 0 ? `Der Zähler dreht rückwärts! ${fmtW(-S.netz_w)} gehen ans Netz.` : `Der Zähler dreht vorwärts. ${fmtW(S.netz_w)} kommen aus dem Netz.`); }
-  if (Math.abs(x - PIGGY.x) < 6 && y > PIGGY_Y() - 9 && y < PIGGY_Y() + 1) { sentence(`${verb} Sparschwein`); return walkTo(206, 0, () => say(`Mein Sparschwein. Seit du zuschaust: ${(session >= 0 ? "+" : "") + session.toFixed(4)} CHF. Oink.`, "#ff99cc")); }
+  if (Math.abs(x - PIGGY.x) < 6 && y > PIGGY_Y() - 9 && y < PIGGY_Y() + 1) { sentence(`${verb} Sparschwein`); return walkTo(PIGGY.x - 10, 1, () => say(`Mein Sparschwein. Seit du zuschaust: ${(session >= 0 ? "+" : "") + session.toFixed(4)} CHF. Oink.`, "#ff99cc")); }
   if (y < 44 && x > 30 && x < 200) { sentence(`${verb} Solaranlage`); return say(S && S.fronius_ok ? (isNight() ? `Die Panels schlafen. Heute haben sie ${S.pv_heute_kwh.toFixed(2)} kWh geliefert.` : `Die Panels liefern ${fmtW(S.pv_w)}. Heute schon ${S.pv_heute_kwh.toFixed(2)} kWh.`) : "Keine Daten von den Panels."); }
   if (y < 118 && x > 40 && x < 190) {
     const f = y < 81 ? 1 : 0;
