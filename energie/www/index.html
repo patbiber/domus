@@ -1714,15 +1714,15 @@ function gws(t, night) {
 }
 
 // --- Figur: 16×42 halbe Pixel, schaut nach rechts (gespiegelt nach links); Beine und Arm werden bewegt ---
-const HELD_PAL = { k: "#000000", Y: "#e8d060", y: "#fff0a0", s: "#e8a878", S: "#c07850", a: "#5a3a10", B: "#6a4218", O: "#101018", o: "#7ad8ff", m: "#a04a3a", w: "#f0f0f0", W: "#c8c8d0", r: "#e06a20", R: "#b04c10", L: "#d8dce4", G: "#3a2810", Z: "#a8aeb8", X: "#c8c8d0", e: "#000000" };
+const HELD_PAL = { k: "#000000", a: "#4a2c10", A: "#7a4a22", s: "#e8a878", S: "#c07850", B: "#5a3412", O: "#101018", o: "#7ad8ff", m: "#a04a3a", w: "#f0f0f0", j: "#26262e", J: "#121218", H: "#3a3a46", Q: "#16161c", Y: "#ffd84a", T: "#35e0d8", P: "#ff4fa8", e: "#000000" };
 const HELD = [            // eigene Figur im Stil der Adventures der 80er: grosser Kopf, spitze Nase, schwarze Konturen
-  "................",
-  "....kkkkkkk.....",
-  "...kYYYYYYYk....",
-  "..kYyyYYYYYYk...",
-  "..kYyYYYYYYYk...",
-  "..kYYYYYYYYYYk..",
-  ".kkkkkkkkkkkkkk.",
+  ".....kkkkkk.....",
+  "...kkaaaaaaak...",
+  "..kaaAAaaaaaak..",
+  "..kaAaaaaaaaaak.",
+  "..kaaaaaaaaaaak.",
+  "..kaaaaaaaaaak..",
+  "..kaaaaaaaaaak..",
   "..kaaasssssssk..",
   "..kaasssssssssk.",
   "..kaasOOOOOOssk.",
@@ -1734,20 +1734,20 @@ const HELD = [            // eigene Figur im Stil der Adventures der 80er: gross
   "...kBBBBBBBBk....",
   "....kBBBBBBk.....",
   ".....kkSSkk......",
-  "....kkrrWrrkk....",
-  "...krrrrWrrrrk...",
-  "..krrrrrWrrrrrk..",
-  "..krRrrrWrrrrrk..",
-  "..kLLLLLLLLLLLk..",
-  "..krRrrrWrrrrrk..",
-  "..krRrrrWrrrrrk..",
-  "..kGGGGGXGGGGGk..",
-  "..kGZGGGGGGZGGk..",
-  "..krZrrrrrrZrrk..",
-  "...krrrrrrrrrk...",
+  "....kkHHHHHkk....",
+  "...kjjHHjHHjjk...",
+  "..kjjjjwjwjjjjk..",
+  "..kjJjjwjwjjjjk..",
+  "..kjJjjjYYjjjjk..",
+  "..kjJjjPTTPjjjk..",
+  "..kjJjjjjjjjjjk..",
+  "..kjJjQQQQQjjjk..",
+  "..kjJjQjjjQjjjk..",
+  "..kjjjjjjjjjjjk..",
+  "...kJJJJJJJJJk...",
   "...kkkkkkkkkkk...",
 ];
-const HELD_SCHLAF = { 10: "..kaasOOOOOOssk." };   // Solar-Elektriker: Helm, oranger Overall mit Reflexstreifen, Werkzeuggurt
+const HELD_SCHLAF = { 10: "..kaasOOOOOOssk." };   // cooler Typ: Föhnfrisur, Bart, Sonnenbrille, schwarzer Hoodie, Blue Jeans, Sneakers   // Solar-Elektriker: Helm, oranger Overall mit Reflexstreifen, Werkzeuggurt
 function hero_draw(t) {
   const x = Math.round(hero.x), y = Math.round(hero.y), d = hero.dir, sp = d < 0;
   const walking = hero.path.length > 0;
@@ -1756,21 +1756,19 @@ function hero_draw(t) {
   const zeilen = sleeping ? HELD.map((z, i) => HELD_SCHLAF[i] || z) : HELD;
   const ox = x - 4, oy = y - 21;
   // Beine (Hose) und Schuhe; beim Gehen schwingen sie gegeneinander
-  for (const [s, farbe, sch] of [[-1, "#e86a12", "#c8500a"], [1, "#ff7a1a", "#d85a0a"]]) {   // Overall-Hosenbeine
+  for (const [s, farbe, sch] of [[-1, "#2a4f96", "#1f3d78"], [1, "#3460ac", "#26498a"]]) {   // Blue Jeans
     const off = walking ? Math.round(Math.sin(ph) * s * 3) / 2 : 0;
     const lx = ox + (s < 0 ? 2 : 4) + off * (sp ? -1 : 1);
-    hr(lx, oy + 14.5, 2, 5.5, farbe); hr(lx, oy + 14.5, .5, 5.5, sch); hr(lx, oy + 17.5, 2, .5, "#d8dce4"); hr(lx + (s < 0 ? 0 : 1.5), oy + 14.5, .5, 5.5, "#000");
+    hr(lx, oy + 14.5, 2, 5.5, farbe); hr(lx, oy + 14.5, .5, 5.5, sch); hr(lx, oy + 17.5, 2, .5, "#4a70b8"); hr(lx + (s < 0 ? 0 : 1.5), oy + 14.5, .5, 5.5, "#000");
     const lift = walking && Math.sin(ph) * s > .6 ? .5 : 0;
-    hr(sp ? lx - 1.5 : lx, oy + 20 - lift, 3.5, 1, "#000"); hr(sp ? lx - 1 : lx, oy + 20 - lift, 2.5, .5, "#3a3028");
+    hr(sp ? lx - 1.5 : lx, oy + 19.5 - lift, 3.5, 1.5, "#000"); hr(sp ? lx - 1 : lx, oy + 19.5 - lift, 2.5, 1, "#f4f4f4"); hr(sp ? lx - 1 : lx, oy + 20 - lift, 2.5, .5, "#ff4fa8");
   }
   bild(ox, oy, zeilen, HELD_PAL, sp);
   // Arm vorne: schwingt beim Gehen, sonst locker
   const arm = walking ? Math.round(Math.sin(ph + Math.PI) * 2) * .5 : 0;
   const ax = sp ? ox + 1 : ox + 5.5;   // Schulter
-  hr(ax + (sp ? -arm : arm) * .5 - .5, oy + 9.5, 2.5, 4.5, "#000"); hr(ax + (sp ? -arm : arm) * .5, oy + 9.5, 1.5, 4, "#e06a20"); hr(ax + (sp ? -arm : arm) * .5, oy + 11.5, 1.5, .5, "#d8dce4"); hr(ax + (sp ? -arm : arm) * .5, oy + 9.5, .5, 4, "#b04c10");
+  hr(ax + (sp ? -arm : arm) * .5 - .5, oy + 9.5, 2.5, 4.5, "#000"); hr(ax + (sp ? -arm : arm) * .5, oy + 9.5, 1.5, 4, "#26262e"); hr(ax + (sp ? -arm : arm) * .5, oy + 13, 1.5, .5, "#121218"); hr(ax + (sp ? -arm : arm) * .5, oy + 9.5, .5, 4, "#3a3a46");
   hr(ax + (sp ? -arm : arm), oy + 13.5, 1.5, 1.5, "#e8a878");
-  const mx = ax + (sp ? -arm : arm) + (sp ? -1 : 1);                          // Messgerät in der Hand
-  hr(mx - .5, oy + 12.5, 3, 4, "#000"); hr(mx, oy + 13, 2, 3, "#e8d060"); hr(mx + .5, oy + 13.5, 1, 1, "#1a2a1a"); hr(mx + .5, oy + 13.5, .5, .5, "#55ff55"); hr(mx + .5, oy + 16, .5, 1.5, "#e02020"); hr(mx + 1, oy + 16, .5, 1.5, "#202020");
   if (sleeping) {
     const z = (t * 6) % 12;
     ptext(g, "Z", x + 4, y - 25 - z, "#aaaaff"); ptext(g, "Z", x + 8, y - 31 - ((z + 6) % 12), "#8888dd");
