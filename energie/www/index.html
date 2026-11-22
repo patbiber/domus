@@ -1344,11 +1344,12 @@ function sky(t, ok) {
     return;
   }
   const frac = clamp((std - 6) / 14.5, 0, 1);
-  const sx = 12 + frac * 220, sy = 62 - Math.sin(frac * Math.PI) * 54;
-  const pv = S ? S.pv_w : 0, r = 5 + Math.min(pv / 900, 6);
-  scheibe(sx, sy, r + 2.5, "rgba(255,240,150,0.25)");
+  // Sonnenbogen im freien Himmel rechts über See und Bergen (nicht hinter dem Dach oder dem Sprechtext)
+  const sx = 240 + frac * 72, sy = 66 - Math.sin(frac * Math.PI) * 52;
+  const pv = S ? S.pv_w : 0, r = 6.5 + Math.min(pv / 800, 6);
+  scheibe(sx, sy, r + 6, "rgba(255,240,150,0.12)"); scheibe(sx, sy, r + 3.5, "rgba(255,240,150,0.22)");
   for (let a = 0; a < 12; a++) {
-    const ang = a * Math.PI / 6 + t * .4, len = r + 3 + Math.sin(t * 5 + a) * 1.5 + pv / 1500;
+    const ang = a * Math.PI / 6 + t * .4, len = r + 4 + Math.sin(t * 5 + a) * 1.5 + pv / 1200;
     for (let k = r + 1.5; k < len; k += .5) hr(sx + Math.cos(ang) * k, sy + Math.sin(ang) * k, .5, .5, a % 2 ? "#ffee55" : "#fff3a0");
   }
   scheibe(sx, sy, r, "#ffcf30"); scheibe(sx - .8, sy - .8, r - 1.2, "#ffe14a"); hr(sx - r * .5, sy - r * .6, 1.5, 1, "#fff6b0");
