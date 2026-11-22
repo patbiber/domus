@@ -515,11 +515,16 @@ const REST_IDS = ["ghost", "unbekannt"];
 
 // Plätze im Haus (x = Mitte, f = Stockwerk)
 const FLOOR = [129, 90];
-const SLOTS = [
-  { x: 78, f: 1 }, { x: 100, f: 1 }, { x: 122, f: 1 }, { x: 144, f: 1 }, { x: 166, f: 1 }, { x: 188, f: 1 },
-  { x: 76, f: 0 }, { x: 98, f: 0 }, { x: 120, f: 0 }, { x: 142, f: 0 }, { x: 164, f: 0 },
-];
-const PIGGY = { x: 198, f: 0 };
+// Feste Plätze je Gerät und Zimmer (EG: Wohnzimmer links, Küche rechts; OG: Büro links, Schlafzimmer rechts); dy = über dem Boden
+const PLATZ = {
+  desktop: { x: 78, f: 1 }, notebooks: { x: 100, f: 1, dy: -2.8, ohneTisch: true }, router: { x: 121, f: 1 }, netzwerk: { x: 90, f: 1, dy: -10 }, aktivboxen: { x: 68, f: 1 },
+  infrarot: { x: 140, f: 1, dy: -6 }, hue: { x: 198, f: 1 }, licht_gang_oben: { x: 127, f: 1 },
+  beamer: { x: 102, f: 0 }, lader: { x: 86, f: 0 }, licht_wohnen: { x: 100, f: 0 }, licht_gang: { x: 117, f: 0 },
+  foodcenter: { x: 129, f: 0 }, spuelmaschine: { x: 141, f: 0 }, induktion: { x: 154, f: 0 }, backofen: { x: 154, f: 0 }, wasserkocher: { x: 166, f: 0 },
+  waschmaschine: { x: 179, f: 0 }, tumbler: { x: 190, f: 0 }, ventilator: { x: 204, f: 0, dy: -20 },
+};
+const SLOTS = [{ x: 145, f: 1 }, { x: 204, f: 1 }, { x: 74, f: 0 }, { x: 200, f: 0 }, { x: 110, f: 1 }, { x: 60, f: 0 }];   // für Gespenster, Unbekanntes
+const PIGGY = { x: 112, f: 0, dy: -6 };   // steht auf dem Tischchen im Wohnzimmer
 
 // ---------- Zustand ----------
 let S = null;               // letzter /api/status
@@ -553,16 +558,15 @@ function rollDevices(target) {
   const passt = c => c.zeit.some(([a, b]) => h >= a && h < b);
   const kand = CATALOG.filter(c => !c.dauer && passt(c) && !(c.id === "infrarot" && heiz && heiz.aktiv)).map(c => [c, c.w + Math.random() * 400]).sort((a, b) => b[1] - a[1]).map(x => x[0]);
   for (const d of kand) {
-    if (chosen.filter(d => !d.fest).length >= SLOTS.length - 2) break;   // Platz für Gespenster und Unbekanntes
+    if (chosen.filter(d => !d.fest).length >= 14) break;
     const rest = target - sum;
     if (rest >= d.ab) add({ ...d, w: Math.min(d.w, Math.round(rest)) });
   }
   const remain = Math.round(target - sum);
   chosen.push(...restGeraete(remain));
   const slots = [...SLOTS].sort(() => Math.random() - .5);
-  const dach = slots.splice(slots.findIndex(x => x.f === 1), 1)[0];   // Heizung immer oben im Dachstock
   let si = 0;
-  devices = chosen.map(d => ({ ...d, slot: d.fest ? NUC_SLOT : d.id === "infrarot" ? dach : slots[si++] || dach, wob: Math.random() * 6 }));
+  devices = chosen.map(d => ({ ...d, slot: d.fest ? NUC_SLOT : PLATZ[d.id] || slots[si++ % slots.length], wob: Math.random() * 6 }));
   renderInventory();
 }
 
@@ -1468,11 +1472,10 @@ function hausZeichnen(ok, night) {
   hr(24, 129, 192, 3, mix("#3a3a46"));
   // Innenwände weiss mit Bilderleiste, Sockelleiste, weichem Schatten
   for (const [y0, y1] of [[52, 90], [94, 129]]) {
-    hr(28, y0, 184, y1 - y0, mix(y0 < 60 ? "#e9e4d8" : "#dde6e6"));
+    hr(28, y0, 184, y1 - y0, mix("#efe6d2"));
     hr(28, y0, 184, 1.5, mix("#c8c2b4")); hr(28, y0 + 3, 184, .5, mix("#c4bcaa"));
     hr(28, y1 - 2.5, 184, 1, mix("#c8c2b4")); hr(28, y1 - 1.5, 184, 1.5, mix("#5a5a66"));
   }
-  hr(28, 111, 184, .5, mix(PINK));                               // Neonstreifen EG
   // Fenster mit Rahmen, Glas, Sprosse; tags Himmel, nachts Licht oder dunkel
   const fenster = (x, y, w, h, storen) => {
     hr(x - 1, y - 1, w + 2, h + 2, mix("#ffffff")); hr(x - 1, y + h + 1, w + 2, 1, mix(PINK));
@@ -1482,7 +1485,7 @@ function hausZeichnen(ok, night) {
     hr(x + w / 2 - .25, y, .5, h, mix("#ffffff")); hr(x, y + h / 2 - .25, w, .5, mix("#ffffff"));
     if (storen) for (let k = y + .5; k < y + h * .35; k += 1) hr(x, k, w, .5, night ? (ok ? "#e8b848" : "#2a3858") : mix("#e8f0f6"));
   };
-  fenster(34, 58, 14, 12, false); fenster(194, 58, 12, 12, true); fenster(182, 99, 14, 11, true);
+  fenster(34, 58, 14, 12, false); fenster(194, 58, 12, 12, true); fenster(186, 98, 14, 9, false);
   // Poster: Synthwave-Sonnenuntergang und «Solar»
   hr(71.5, 57.5, 14, 10, "#111111");
   const sw = ["#2a0a4a", "#5a1070", "#a0207a", "#ff4f7a", "#ff9a4a"];
@@ -1493,27 +1496,52 @@ function hausZeichnen(ok, night) {
   scheibe(177, 61.5, 2, mix(GELB)); for (let a = 0; a < 8; a++) hr(177 + Math.cos(a * .785) * 3.2 - .25, 61.5 + Math.sin(a * .785) * 3.2 - .25, .5, .5, mix(GELB));
   for (let x = 172; x < 182; x += .5) { const y = 65 - Math.max(0, 1.6 - Math.abs(x - 175) * .5) - Math.max(0, 1.2 - Math.abs(x - 179.5) * .5); hr(x, y, .5, 67 - y, mix(TUERKIS)); }
   hr(172, 67, 10, 1, mix(PINK));
-  // Einrichtung OG: Bücherregal, Pflanze; EG: Sofa, Teppich, Pflanze, Stehlampe-Schatten
-  hr(148, 66, 14, 24, mix("#2a2a34")); hr(148, 66, 14, .5, mix("#4a4a58"));
-  for (let k = 0; k < 4; k++) {
-    const y = 67 + k * 5.5; hr(149, y + 4.5, 12, .5, mix("#4a4a58"));
-    for (let b = 0; b < 10; b++) { const bh = 3 + zufall(k, b) * 1.4; hr(149.5 + b * 1.1, y + 4.5 - bh, 1, bh, mix([PINK, TUERKIS, GELB, "#7a7aff", "#ffffff", "#ff8a3a"][(b + k) % 6])); }
-  }
+  // --- Zimmer: OG links Büro, rechts Schlafzimmer; EG links Wohnzimmer, rechts Küche ---
   const pflanze = (x, y, s) => {
     hr(x - 2.5 * s, y - 4 * s, 5 * s, 4 * s, mix("#e8e8e8")); hr(x - 2.5 * s, y - 4 * s, 5 * s, .5, mix("#ffffff")); hr(x - 2.5 * s, y - 1.5 * s, 5 * s, .5, mix(PINK));
     for (let i = 0; i < 9; i++) { const a = -Math.PI / 2 + (i - 4) * .33, l = (6 + (i % 3) * 2) * s;
       for (let k = 0; k < l; k += .5) hr(x + Math.cos(a) * k * .8, y - 4 * s + Math.sin(a) * k, .5, .5, mix(k > l - 2 ? "#5ccd55" : "#2e8a30")); }
   };
-  pflanze(64, 90, 1); pflanze(205, 90, 1.1); pflanze(68, 129, 1.2);
-  // Sofa im EG (pink, 80er)
-  hr(100, 118, 34, 8, mix("#d83a8a")); hr(100, 118, 34, .5, mix("#ff6ab0")); hr(98, 116, 4, 11, mix("#b82a72")); hr(132, 116, 4, 11, mix("#b82a72"));
-  hr(101, 122, 32, 4, mix("#ff4fa8")); hr(116.75, 122, .5, 4, mix("#b82a72")); hr(100, 126, 1, 3, "#222"); hr(133, 126, 1, 3, "#222");
-  hr(103, 119, 5, 3, mix(TUERKIS)); hr(103, 119, 5, .5, mix("#a8fff8"));   // Kissen
+  const zwischenwand = (x, y0, y1) => { hr(x - 1.5, y0, 3, y1 - y0, mix("#d8ccb4")); hr(x - 1.5, y0, .5, y1 - y0, mix("#f4ead8")); hr(x + 1, y0, .5, y1 - y0, mix("#a89c84"));
+    hr(x - 1.5, y0, 3, 4, mix("#efe6d2")); };            // Türsturz oben, Durchgang darunter
+  zwischenwand(131, 52, 90); zwischenwand(121, 94, 129);
+  // Böden: OG blauer Teppich, EG Parkett (als schmale Bodenfläche hinter den Füssen)
+  hr(62, 86.5, 150, 3.5, mix("#2c4aa8")); for (let x = 62; x < 212; x += .5) if (zufall(x, 1) > .8) hr(x, 86.5 + zufall(x, 2) * 3, .5, .5, mix("#3a5ac0"));
+  hr(62, 86.5, 150, .5, mix("#4a6ad0"));
+  hr(28, 125.5, 184, 3.5, mix("#b27a44")); for (let x = 28; x < 212; x += 5) hr(x + (x % 10 ? 2.5 : 0), 125.5, .5, 3.5, mix("#8a5a30"));
+  hr(28, 127.25, 184, .5, mix("#9a6838")); hr(28, 125.5, 184, .5, mix("#d09a60"));
+  // Büro: Schreibtisch mit Lampe, Pinwand
+  hr(84, 80, 34, 1.5, mix("#f4f4f8")); hr(84, 80, 34, .5, mix("#ffffff")); hr(84.5, 81.5, 1, 5, mix("#3a3a44")); hr(116.5, 81.5, 1, 5, mix("#3a3a44"));
+  hr(112, 77, .5, 3, mix("#3a3a44")); hr(110.5, 76, 3, 1, mix(PINK));
+  // Schlafzimmer: Bett mit Decke und Kissen, Nachttisch
+  hr(150, 82, 34, 4.5, mix("#5a3a6a")); hr(150, 78, 3, 8.5, mix("#3a2a4a")); hr(150, 78, 3, .5, mix("#6a4a7a"));
+  hr(153, 80, 31, 2.5, mix("#f4f4f8")); hr(153, 80, 6, 2, mix("#ffffff")); hr(159, 80.5, 25, 2, mix(TUERKIS)); hr(159, 80.5, 25, .5, mix("#a8fff8"));
+  hr(185, 86, 1, 0, mix("#000")); hr(188, 81, 6, 5.5, mix("#d8ccb4")); hr(188, 81, 6, .5, mix("#f4ead8"));
+  pflanze(207, 90, .9);
+  // Wohnzimmer: Sofa, Kanban-Board, Tischchen fürs Sparschwein, Pflanze
+  hr(64, 118, 32, 8, mix("#d83a8a")); hr(64, 118, 32, .5, mix("#ff6ab0")); hr(62, 116, 4, 11, mix("#b82a72")); hr(94, 116, 4, 11, mix("#b82a72"));
+  hr(65, 122, 30, 4, mix("#ff4fa8")); hr(79.75, 122, .5, 4, mix("#b82a72")); hr(64, 126, 1, 3, "#222"); hr(95, 126, 1, 3, "#222");
+  hr(67, 119, 5, 3, mix(TUERKIS)); hr(67, 119, 5, .5, mix("#a8fff8"));
+  hr(64.5, 98.5, 29, 14, mix("#9a9aa4")); hr(65, 99, 28, 13, mix("#ffffff"));           // Kanban-Board
+  for (let k = 0; k < 3; k++) {
+    const kx = 65.5 + k * 9.3; hr(kx, 99.5, 8.5, 1.5, mix(["#ff5577", "#ffaa33", "#55cc66"][k]));
+    for (let n = 0; n < 3 - (k === 2 ? 0 : k); n++) { hr(kx + .5 + (n % 2) * 4, 101.5 + Math.floor(n / 2) * 3.5 + (n % 2) * .5, 3.5, 3, mix([GELB, "#ff9ad0", "#9ad8ff"][(n + k) % 3])); hr(kx + 1, 102.5 + Math.floor(n / 2) * 3.5 + (n % 2) * .5, 2.5, .5, mix("#7a7a84")); }
+    if (k < 2) hr(kx + 8.75, 99.5, .5, 12, mix("#d0d0d8"));
+  }
+  hr(64.5, 112, 29, .5, mix("#7a7a84")); hr(70, 112.5, 3, .5, mix("#3a6ad0")); hr(74, 112.5, 3, .5, mix("#ff5555"));
+  hr(107, 123, 10, 1, mix("#f4f4f8")); hr(107, 123, 10, .5, mix("#ffffff")); hr(111.5, 124, 1, 5, mix("#3a3a44")); hr(109, 128.5, 6, .5, mix("#3a3a44"));   // Tischchen
+  pflanze(56, 129, 1.1);
+  // Küche: Fliesenspiegel, Oberschränke, Abzugshaube
+  hr(122.5, 106, 89.5, 13, mix("#f8f8f4"));
+  for (let x = 122.5; x < 212; x += 3) hr(x, 106, .5, 13, mix("#d8d8e0")); for (let y = 106; y < 119; y += 3) hr(122.5, y, 89.5, .5, mix("#d8d8e0"));
+  hr(122.5, 112, 89.5, 1, mix(TUERKIS));
+  for (const [x0, w] of [[124, 26], [158, 26]]) { hr(x0, 96, w, 9, mix("#f4f4f8")); hr(x0, 96, w, .5, mix("#ffffff")); hr(x0, 104.5, w, .5, mix("#b8b8c0")); hr(x0 + w / 2 - .25, 96, .5, 9, mix("#c8c8d0")); hr(x0 + w / 2 - 2, 102, 1.5, .5, mix("#9a9aa4")); hr(x0 + w / 2 + .5, 102, 1.5, .5, mix("#9a9aa4")); }
+  hr(152, 102, 5, 3, mix("#c8ccd6")); hr(151, 104.5, 7, 1, mix("#9a9aa4"));
   // Decke/Boden OG: weisse Platte mit Neon darunter, Treppenloch links
   hr(62, 90, 150, 4, mix("#8a8a96")); hr(62, 90, 150, .5, mix("#b4b4c0")); hr(62, 93.5, 150, .5, mix("#4a4a56"));
   hr(64, 94, 146, .5, night ? TUERKIS : mix("#7ad8d0"));
   // Boden EG: Schachbrett schwarz-weiss, Teppich
-  for (let x = 28; x < 212; x += 2) for (let y = 129; y < 132; y += 1.5) hr(x, y, 2, 1.5, ((x / 2 + y / 1.5) | 0) % 2 ? mix("#202028") : mix("#f0f0f0"));
+  hr(28, 129, 184, 3, mix("#8a5a30")); for (let x = 28; x < 212; x += 4) hr(x, 129, .5, 3, mix("#6a4220")); hr(28, 129, 184, .5, mix("#c08a50"));
   // Treppe: schwarze Stufen, Chromgeländer
   for (let i = 0; i < 9; i++) {
     const x = 30 + i * 3.4, y = 126 - i * 4.1;
@@ -1551,12 +1579,13 @@ function hausZeichnen(ok, night) {
   ptext(g, "KWH", 219, 104, "#ffffff");
   hr(217.5, 118, 13, .5, "#9a9a9a");
 }
-function wanduhr(x, y) {   // echte Uhrzeit an der Wand im EG
-  scheibe(x, y, 3.5, "#ff4fa8"); scheibe(x, y, 3, "#ffffff");
-  for (let i = 0; i < 12; i += 3) { const a = i / 12 * Math.PI * 2; hr(x + Math.sin(a) * 2.4 - .25, y - Math.cos(a) * 2.4 - .25, .5, .5, "#333"); }
+function wanduhr(x, y) {   // echte Uhrzeit an der Wand im Wohnzimmer
+  scheibe(x, y, 5.5, "#ff4fa8"); scheibe(x, y, 4.8, "#ffffff"); hr(x - 2, y - 4, 2.5, .5, "#ffffff");
+  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, r = i % 3 ? 4 : 3.6; hr(x + Math.sin(a) * r - .25, y - Math.cos(a) * r - .25, i % 3 ? .5 : 1, .5, "#333"); }
   const d = new Date(), am = d.getMinutes() / 60 * Math.PI * 2, ah = (d.getHours() % 12 + d.getMinutes() / 60) / 12 * Math.PI * 2;
-  for (let k = 0; k < 2.5; k += .5) hr(x + Math.sin(am) * k - .25, y - Math.cos(am) * k - .25, .5, .5, "#222");
-  for (let k = 0; k < 1.7; k += .5) hr(x + Math.sin(ah) * k - .25, y - Math.cos(ah) * k - .25, .5, .5, "#aa2222");
+  for (let k = 0; k < 3.8; k += .5) hr(x + Math.sin(am) * k - .25, y - Math.cos(am) * k - .25, .5, .5, "#222");
+  hr(x - .5, y - .5, 1, 1, "#aa2222");
+  for (let k = 0; k < 2.6; k += .5) hr(x + Math.sin(ah) * k - .25, y - Math.cos(ah) * k - .25, .5, .5, "#aa2222");
 }
 
 // Deckenlampen: immer sichtbar (Pendel mit Schirm); Hue-Lampen in echter Farbe, sonst nachts an, tags aus
@@ -1591,7 +1620,7 @@ function house(t, ok, night) {
   if (hue && hue.aktiv && hue.lampen.length) hueLampen(night);
   else for (const [lx, ly] of [[100, 52], [176, 52], [80, 94], [160, 94]]) pendel(lx, ly, night && ok, "#ffe08a", .8, night);
   accessPoint(138, 52, t); accessPoint(118, 94, t);
-  wanduhr(150, 102);
+  wanduhr(106, 103);
   // Panels leuchten je nach Solarleistung
   const pvK = S && S.fronius_ok ? clamp(S.pv_w / 8000, 0, 1) : 0;
   for (const p of PANEL_ROWS) {
@@ -1604,7 +1633,7 @@ function house(t, ok, night) {
   hr(221, 114, 6, 1.5, "#40ff60");
   // Sparschwein
   const pb = piggyBounce > 0 ? -Math.round(Math.sin(piggyBounce * 20) * 4) / 2 : 0;
-  skaliert(PIGGY.x, FLOOR[0], .5, () => schwein(PIGGY.x, FLOOR[0] + pb, t));
+  skaliert(PIGGY.x, FLOOR[0] + PIGGY.dy, .5, () => schwein(PIGGY.x, FLOOR[0] + PIGGY.dy + pb, t));
 }
 
 // Sparschwein, niedlich: runder Körper, grosser Kopf, Kulleraugen, Bäckchen, Ringelschwanz, Münzschlitz
@@ -1791,7 +1820,8 @@ const SPR = {
 };
 
 // Geräte in doppelter Auflösung (seit 22.11.2026); x = Mitte, y = Boden. Ersetzt die groben Sprites gleichen Namens.
-const tisch = (x, y, b = 12) => { hr(x - b / 2 - .5, y - 9.5, b + 1, 2, "#4a4a56"); hr(x - b / 2, y - 9, b, 1, "#d8d8de"); hr(x - b / 2, y - 9, b, .5, "#f4f4f8"); hr(x - b / 2 + .5, y - 8, .5, 8, "#3a3a44"); hr(x + b / 2 - 1, y - 8, .5, 8, "#3a3a44"); };
+let OHNE_TISCH = false;
+const tisch = (x, y, b = 12) => { if (OHNE_TISCH) return; hr(x - b / 2 - .5, y - 9.5, b + 1, 2, "#4a4a56"); hr(x - b / 2, y - 9, b, 1, "#d8d8de"); hr(x - b / 2, y - 9, b, .5, "#f4f4f8"); hr(x - b / 2 + .5, y - 8, .5, 8, "#3a3a44"); hr(x + b / 2 - 1, y - 8, .5, 8, "#3a3a44"); };
 Object.assign(SPR, {
   router(x, y, t) {
     hr(x - 5, y - 3, 10, 3, "#1e1e26"); hr(x - 5, y - 3, 10, .5, "#44444f"); hr(x - 4.5, y - .5, 1, .5, "#000"); hr(x + 3.5, y - .5, 1, .5, "#000");
@@ -1944,9 +1974,11 @@ function skaliert(x, y, k, zeichne) {
 }
 function drawDevices(t) {
   for (const d of devices) {
-    const y = FLOOR[d.slot.f];
+    const y = FLOOR[d.slot.f] + (d.slot.dy || 0);
+    OHNE_TISCH = !!d.slot.ohneTisch;
     const wob = d.wob < 1 ? Math.round(Math.sin(d.wob * 30) * 2 * (1 - d.wob)) : 0;
     skaliert(d.slot.x, y, GROESSE[d.spr] || 1, () => SPR[d.spr](d.slot.x, y + wob, t, d.w));
+    OHNE_TISCH = false;
   }
 }
 
@@ -1962,8 +1994,8 @@ function spawn(dt) {
     while (coinAcc >= 1) {
       coinAcc--;
       const toHouse = S.einspeisung_w > 0;
-      const a = toHouse ? { x: 287, y: 116 } : { x: PIGGY.x, y: FLOOR[0] - 6 };
-      const b = toHouse ? { x: PIGGY.x, y: FLOOR[0] - 6 } : { x: 287, y: 116 };
+      const a = toHouse ? { x: 287, y: 116 } : { x: PIGGY.x, y: FLOOR[0] - 11 };
+      const b = toHouse ? { x: PIGGY.x, y: FLOOR[0] - 11 } : { x: 287, y: 116 };
       coins.push({ a, b, s: 0, v: .45 + Math.random() * .2, toHouse, h: 30 + Math.random() * 25 });
     }
   }
@@ -1989,7 +2021,7 @@ function stepParticles(dt, t) {
     c.s += c.v * dt;
     if (c.s >= 1) {
       coins.splice(i, 1);
-      if (c.toHouse) { piggyBounce = .3; floaters.push({ x: PIGGY.x - 6, y: FLOOR[0] - 11, txt: "OINK", c: "#ff99cc", life: 1 }); }
+      if (c.toHouse) { piggyBounce = .3; floaters.push({ x: PIGGY.x - 6, y: FLOOR[0] - 17, txt: "OINK", c: "#ff99cc", life: 1 }); }
       else { gwsBounce = .3; floaters.push({ x: 280, y: 106, txt: "+CHF", c: "#ff5555", life: 1 }); }
       continue;
     }
@@ -2023,12 +2055,12 @@ cv.addEventListener("click", e => {
   const r = cv.getBoundingClientRect();
   const x = (e.clientX - r.left) * W / r.width, y = (e.clientY - r.top) * H / r.height;
   for (const d of devices) {
-    const fy = FLOOR[d.slot.f];
+    const fy = FLOOR[d.slot.f] + (d.slot.dy || 0);
     if (Math.abs(x - d.slot.x) < 9 && y > fy - 24 && y < fy + 2) return interact(d);
   }
   if (x > 270 && x < 306 && y > 104 && y < 133) { sentence(`${verb} GWS`); return say(S && S.tarif ? `Die Gemeindewerke Stäfa. Verkaufen mir Strom für ${(S.tarif.bezug_chf_kwh * 100).toFixed(2)} Rp/kWh und zahlen ${(S.tarif.rueckliefer_chf_kwh * 100).toFixed(0)} Rp/kWh zurück.` : "Die Gemeindewerke Stäfa.", "#ffffff"); }
   if (x >= 216 && x <= 232 && y >= 100 && y <= 120) { sentence(`${verb} Stromzähler`); return say(!S || !S.fronius_ok ? "Keine Daten vom Zähler." : S.netz_w < 0 ? `Der Zähler dreht rückwärts! ${fmtW(-S.netz_w)} gehen ans Netz.` : `Der Zähler dreht vorwärts. ${fmtW(S.netz_w)} kommen aus dem Netz.`); }
-  if (Math.abs(x - PIGGY.x) < 8 && y > FLOOR[0] - 12 && y < FLOOR[0] + 2) { sentence(`${verb} Sparschwein`); return walkTo(PIGGY.x - 10, 0, () => say(`Mein Sparschwein. Seit du zuschaust: ${(session >= 0 ? "+" : "") + session.toFixed(4)} CHF. Oink.`, "#ff99cc")); }
+  if (Math.abs(x - PIGGY.x) < 6 && y > FLOOR[0] - 14 && y < FLOOR[0] - 4) { sentence(`${verb} Sparschwein`); return walkTo(PIGGY.x - 10, 0, () => say(`Mein Sparschwein. Seit du zuschaust: ${(session >= 0 ? "+" : "") + session.toFixed(4)} CHF. Oink.`, "#ff99cc")); }
   if (y < 44 && x > 30 && x < 200) { sentence(`${verb} Solaranlage`); return say(S && S.fronius_ok ? (isNight() ? `Die Panels schlafen. Heute haben sie ${S.pv_heute_kwh.toFixed(2)} kWh geliefert.` : `Die Panels liefern ${fmtW(S.pv_w)}. Heute schon ${S.pv_heute_kwh.toFixed(2)} kWh.`) : "Keine Daten von den Panels."); }
   if (y < 118 && x > 40 && x < 190) {
     const f = y < 81 ? 1 : 0;
