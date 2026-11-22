@@ -57,7 +57,7 @@ dauert ein paar Minuten. Danach steht auf dem Bildschirm eine Anmeldezeile («ho
 **Weg A (einfach):** Sagen Sie Claude «Monitor-Pi läuft». Claude sucht den Pi im Netz, gibt ihm die feste
 Adresse **192.168.1.30** und richtet alles per SSH vom NUC aus ein. Danach startet der Pi neu und zeigt homi.
 
-**Weg B (selbst):** Am Pi eine Tastatur anschliessen und mit `homi` und Ihrem Passwort anmelden. Dann eingeben:
+**Weg B (selbst, nur wenn der Pi schon .30 hat):** Am Pi eine Tastatur anschliessen und mit `homi` und Ihrem Passwort anmelden. Dann eingeben:
 
 ```
 curl -fsSL http://192.168.1.23:8099/pi/monitor-einrichten.sh | sudo bash
@@ -85,5 +85,7 @@ Andere Zeiten lassen sich beim Aufruf mitgeben, z. B. `… | sudo HOMI_AUS=22 HO
 - **Feste Adresse:** 192.168.1.30, eingetragen als Reservierung in `pihole/compose.yml` (`FTLCONF_dhcp_hosts`).
 - **Bleibt der Bildschirm schwarz**, obwohl es Tag ist: Liefert der NUC keine Daten, zeigt die Seite «homi ist nicht erreichbar».
   Ist er ganz schwarz, den Strom des Pi kurz trennen.
-- **Datenschutz:** Die Seite ist nur im Heimnetz erreichbar, ohne Anmeldung, wie der bisherige Port 8099.
-  Es werden keine neuen Daten gesammelt.
+- **Datenschutz:** Die Firewall des NUC (`system/firewall.nft`) gibt Port 8099 nur für den Pi (192.168.1.30) frei,
+  andere Geräte im Heimnetz kommen nicht direkt an homi. Es werden keine neuen Daten gesammelt.
+- **Eingerichtet am 22.11.2026:** Raspberry Pi 4 (4 GB), Raspberry Pi OS Lite Trixie 64-bit, MAC dc:a6:32:18:71:cf.
+  SSH nur mit Schlüssel (Passwort-Anmeldung aus, `/etc/ssh/sshd_config.d/10-homi.conf`).
