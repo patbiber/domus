@@ -1186,6 +1186,7 @@ function chatter() {
     [`Oh nein, wir kaufen Strom ein. ${fmtCHF(S.kosten_chf_h || 0, 2)} pro Stunde!`],
     [`Wer hat ${big ? "den " + big.name : "das"} angelassen?!`], [`GWS: Wir nehmen auch Münzen. Danke!`, "#ffffff"]);
   if (S.pv_w > 3000) lines.push([`Die Panels glühen! ${fmtW(S.pv_w)} Sonne!`]);
+  if (!schlafenszeit()) lines.push(["Kinder! Wer hat schon wieder das Licht angelassen?"], ["Drei Kinder, eine Solaranlage. Die Anlage ist pflegeleichter."], ["Wer hackt da Holz? Ach so, unser Holzhacker."]);
   if (isNight()) {
     lines.length = 0;
     lines.push([`Nachtstrom: ${fmtW(S.bezug_w)} aus dem Netz, ${fmtCHF(S.kosten_chf_h || 0, 2)} pro Stunde.`, "#aaddff"],
@@ -1965,7 +1966,8 @@ const HELD_POSEN = [
 // und laufen in einem echten Gehzyklus (Oberschenkel, Knie, Unterschenkel, Fuss hebt ab).
 const HELD_H = 28, HELD_IMG = new Image(), HELD_HUEFTE = .62;
 HELD_IMG.src = "held.png";
-function heldBein(hx, hy, ph, laeuft, hinten) {
+const HELD_BEIN = { hose: ["#25252e", "#17171d"], licht: ["#41414f", "#25252e"], schuh: ["#f6f6f6", "#d8d8dc"], ferse: "#d83030", schnuer: "#9a9aa4" };
+function heldBein(hx, hy, ph, laeuft, hinten, stil = HELD_BEIN) {
   const st = laeuft ? Math.sin(ph) : 0, hebt = laeuft ? Math.max(0, Math.cos(ph)) : 0;
   const fx = hx + st * 3, fy = -1.2 - hebt * 1.3;                         // Knöchel (0 = Boden)
   const kx = (hx + fx) / 2 + .7 + hebt * .8, ky = (hy + fy) / 2 - hebt * .4; // Knie leicht nach vorn
@@ -1977,7 +1979,7 @@ function heldBein(hx, hy, ph, laeuft, hinten) {
       if ((x + .125 - x0 - u * dx) ** 2 + (y + .125 - y0 - u * dy) ** 2 <= r * r) g.fillRect(x, y, .25, .25);
     }
   };
-  const hose = hinten ? "#17171d" : "#25252e", licht = hinten ? "#25252e" : "#41414f";
+  const hose = stil.hose[hinten ? 1 : 0], licht = stil.licht[hinten ? 1 : 0];
   seg(hx, hy, kx, ky, 1.35, "#0c0c10"); seg(kx, ky, fx, fy, 1.2, "#0c0c10");          // Kontur
   seg(hx, hy, kx, ky, 1.1, hose); seg(kx, ky, fx, fy, .95, hose);
   seg(hx - .4, hy + .5, kx - .3, ky, .3, licht); seg(kx - .3, ky, fx - .35, fy, .25, licht);
@@ -1985,9 +1987,9 @@ function heldBein(hx, hy, ph, laeuft, hinten) {
   const neig = laeuft ? (hebt > .2 ? -.25 * hebt : st * .12) : 0;
   g.save(); g.translate(fx, fy + .2); g.rotate(neig);
   g.fillStyle = "#0c0c10"; g.fillRect(-1.6, -1.15, 4.4, 2.1);
-  g.fillStyle = hinten ? "#d8d8dc" : "#f6f6f6"; g.fillRect(-1.35, -.9, 3.9, 1.35); g.fillRect(1.5, -.6, 1.3, 1.05);
-  g.fillStyle = "#d83030"; g.fillRect(-1.35, -.9, .9, 1.35); g.fillRect(-1.35, .45, 4.15, .3);
-  g.fillStyle = "#9a9aa4"; g.fillRect(.2, -.9, 1.1, .25);
+  g.fillStyle = stil.schuh[hinten ? 1 : 0]; g.fillRect(-1.35, -.9, 3.9, 1.35); g.fillRect(1.5, -.6, 1.3, 1.05);
+  g.fillStyle = stil.ferse; g.fillRect(-1.35, -.9, .9, 1.35); g.fillRect(-1.35, .45, 4.15, .3);
+  g.fillStyle = stil.schnuer; g.fillRect(.2, -.9, 1.1, .25);
   g.restore();
 }
 // Staubsauger beim Helden (lokale Koordinaten: Fusspunkt 0/0, Blick nach rechts): Kessel hinten, Schlauch zur Hand, Rohr mit Düse vorn
@@ -2022,6 +2024,170 @@ function hero_draw(t) {
     const z = (t * 6) % 12;
     ptext(g, "Z", x + 4, y - 32 - z, "#aaaaff"); ptext(g, "Z", x + 8, y - 38 - ((z + 6) % 12), "#8888dd");
   }
+}
+
+// ---------- Familie: der Held ist der Papa, dazu drei Kinder im gleichen Stil ----------
+// Bilder: familie-*.png (erzeugt mit energie/figuren/familie-gen.html), Oberkörper und Posen; Beine wie beim Helden.
+// Die Kinder laufen durchs Haus, gehen tagsüber in den Garten (Fussball, Seifenblasen, Holz hacken) und schlafen 21–7 Uhr.
+const KIND = {
+  junge: { name: "coolen Jungen", x0: -7, x1: 8, oben: 23, hoehe: 22, huefte: -9.2, k: .83, bx: [-.4, 1.1], tempo: 32, farbe: "#ffb870",
+    bein: { hose: ["#3d5f9e", "#2c4a80"], licht: ["#6688c8", "#3d5f9e"], schuh: ["#f6f6f6", "#d8d8dc"], ferse: "#2a2a34", schnuer: "#e23a3a" },
+    spruch: ["Ich bin nicht faul. Ich bin im Energiesparmodus.", "Wenn die Sonne scheint, gamen wir gratis. Logisch.", "Kopfhörer drauf. Die Welt hat Pause.",
+      "Papa, das WLAN ist langsam. Liegt das an den Wolken?", "Draussen ist kein WLAN. Aber ein Ball.", "Kickflip? Morgen. Heute Fussball."] },
+  girly: { name: "Girly", x0: -7, x1: 7, oben: 19, hoehe: 18.5, huefte: -7.0, k: .63, bx: [-.1, .9], tempo: 28, farbe: "#ff9ad0",
+    bein: { hose: ["#c08ae8", "#a070d0"], licht: ["#e0c0ff", "#c08ae8"], schuh: ["#ff6ab8", "#e04a98"], ferse: "#ffffff", schnuer: "#ffffff" },
+    spruch: ["Alles soll rosa sein. Auch die Panels!", "Ich tanze, bis die Sonne untergeht.", "Seifenblasen sind wie Solarzellen. Nur runder.",
+      "Papa, das Sparschwein braucht eine Masche!", "Glitzer braucht null Watt. Hab ich nachgeschaut.", "Einhörner fahren bestimmt mit Sonnenstrom."] },
+  holzhacker: { name: "Holzhacker", x0: -7, x1: 11, oben: 25, hoehe: 21, huefte: -8.2, k: .74, bx: [-.3, 1.0], tempo: 30, farbe: "#f06a54",
+    bein: { hose: ["#7a6040", "#5a442a"], licht: ["#9e8460", "#7a6040"], schuh: ["#6a3e1e", "#4e2c14"], ferse: "#3a2210", schnuer: "#c8a060" },
+    spruch: ["Holz ist auch Sonnenenergie. Nur langsamer.", "Noch drei Scheite, dann ist der Winter gesichert!", "Papa sagt, Muskelkraft ist die sauberste Energie.",
+      "Das Feuer im Ofen braucht kein WLAN.", "TOCK! Das war ein Guter.", "Der Stapel wird höher als ich."] },
+};
+for (const [id, d] of Object.entries(KIND)) { d.img = new Image(); d.img.src = `familie-${id}.png`; }
+const kinder = [
+  { id: "junge", x: 150, y: FLOOR[1], dir: -1 }, { id: "girly", x: 185, y: FLOOR[0], dir: 1 }, { id: "holzhacker", x: 92, y: FLOOR[0], dir: 1 },
+].map(p => ({ ...p, path: [], onArrive: null, akt: null, bis: 0, t0: 0, phase: Math.random() * 6, schlaeft: false, hit: false, hits: 0, blase: 0 }));
+const GARTEN_Y = 144.5, KLOTZ = { x: 40, y: 145 };
+let holzStapel = 8 + Math.floor(Math.random() * 4);
+const spaene = [], blasen = [];
+function schlafenszeit() { const h = new Date().getHours(); return h >= 21 || h < 7; }
+function ortVon(y) { return y > 131 ? 2 : Math.abs(y - FLOOR[1]) < 2 ? 1 : 0; }
+// Weg für ein Kind: Stockwerke über die Treppe, in den Garten über die Trittsteine
+function wegFuer(p, x, ziel, onArrive, gy = GARTEN_Y) {
+  let cur = ortVon(p.y); const pts = [];
+  if (cur === 2 && ziel !== 2) { pts.push({ x: 119, y: 137 }, { x: 121, y: FLOOR[0] }); cur = 0; }
+  if (cur === 1 && ziel !== 1) { pts.push({ x: 64, y: FLOOR[1] }, { x: 34, y: FLOOR[0] }); cur = 0; }
+  if (cur === 0 && ziel === 1) pts.push({ x: 34, y: FLOOR[0] }, { x: 64, y: FLOOR[1] });
+  if (cur === 0 && ziel === 2) pts.push({ x: 121, y: FLOOR[0] }, { x: 119, y: 137 });
+  pts.push(ziel === 2 ? { x: clamp(x, 6, 255), y: gy } : { x: clamp(x, ziel === 1 ? 68 : 36, 206), y: FLOOR[ziel] });
+  p.path = pts; p.onArrive = onArrive || null;
+}
+function tun(p, akt, sek) { return () => { p.akt = akt; p.t0 = performance.now() / 1000; p.bis = performance.now() + sek * 1000; p.hits = 0; }; }
+function familieDenken() {
+  const nacht = isNight(), schlaf = schlafenszeit(), now = performance.now();
+  for (const p of kinder) {
+    if (schlaf) { p.schlaeft = true; p.path = []; p.akt = null; continue; }
+    if (p.schlaeft) { p.schlaeft = false; p.x = rnd(160, 205); p.y = FLOOR[1]; p.dir = -1; }   // aufstehen im Schlafzimmer
+    if (p.path.length || (p.akt && now < p.bis)) continue;
+    p.akt = null;
+    if (Math.random() < .3) continue;                                     // kurz herumstehen
+    const raus = !nacht && Math.random() < (p.id === "holzhacker" ? .65 : .45);
+    const innen = () => { const f = Math.random() < .5 ? 1 : 0; return [f ? rnd(70, 205) : rnd(40, 205), f]; };
+    if (p.id === "holzhacker") {
+      if (raus) wegFuer(p, KLOTZ.x - 6.3, 2, () => { p.dir = 1; tun(p, "holzen", rnd(10, 18))(); }, KLOTZ.y);
+      else { const [x, f] = innen(); wegFuer(p, x, f); }
+    } else if (p.id === "junge") {
+      if (raus) wegFuer(p, rnd(135, 215), 2, tun(p, "fussball", rnd(8, 14)), rnd(141, 146));
+      else { const [x, f] = innen(); wegFuer(p, x, f, Math.random() < .6 ? tun(p, "musik", rnd(6, 10)) : null); }
+    } else {
+      if (raus) wegFuer(p, rnd(60, 210), 2, tun(p, "blasen", rnd(8, 12)), rnd(141, 146));
+      else { const [x, f] = innen(); wegFuer(p, x, f, Math.random() < .6 ? tun(p, "tanzen", rnd(5, 8)) : null); }
+    }
+  }
+}
+function familieSchritt(dt, t) {
+  for (const p of kinder) {
+    if (p.schlaeft) continue;
+    if (p.path.length) {
+      const z = p.path[0], dx = z.x - p.x, dy = z.y - p.y, dist = Math.hypot(dx, dy), sp = KIND[p.id].tempo * dt;
+      if (Math.abs(dx) > .3) p.dir = dx > 0 ? 1 : -1;
+      if (dist <= sp) { p.x = z.x; p.y = z.y; p.path.shift(); if (!p.path.length && p.onArrive) { const f = p.onArrive; p.onArrive = null; f(); } }
+      else { p.x += dx / dist * sp; p.y += dy / dist * sp; }
+      continue;
+    }
+    if (p.akt === "tanzen") p.dir = Math.floor((t - p.t0) * 1.4) % 2 ? -1 : 1;   // Pirouetten
+    if (p.akt === "holzen") {
+      const hit = ((t - p.t0) % 1.3) / 1.3 >= .6;
+      if (hit && !p.hit) {
+        p.hits++;
+        for (let i = 0; i < 7; i++) spaene.push({ x: KLOTZ.x, y: KLOTZ.y - 4, vx: rnd(-9, 9), vy: rnd(-16, -6), life: rnd(.5, .9), c: pick(["#e8c080", "#c89a60", "#f4dcae"]) });
+        if (p.hits % 3 === 0 && holzStapel < 14) holzStapel++;
+        if (Math.random() < .3) floaters.push({ x: KLOTZ.x + 3, y: KLOTZ.y - 9, txt: "TOCK", c: "#ffd27a", life: .8 });
+      }
+      p.hit = hit;
+    }
+    if (p.akt === "blasen" && (p.blase -= dt) <= 0) {
+      p.blase = rnd(.25, .5);
+      blasen.push({ x: p.x + p.dir * 4.3, y: p.y - 12.2, vx: p.dir * rnd(3, 8), vy: rnd(-6, -2), r: rnd(.6, 1.5), life: rnd(2.5, 4.5), ph: Math.random() * 6 });
+    }
+  }
+  for (let i = spaene.length - 1; i >= 0; i--) { const s = spaene[i]; s.life -= dt; s.vy += 45 * dt; s.x += s.vx * dt; s.y = Math.min(KLOTZ.y, s.y + s.vy * dt); if (s.life <= 0) spaene.splice(i, 1); }
+  for (let i = blasen.length - 1; i >= 0; i--) { const b = blasen[i]; b.life -= dt; b.x += b.vx * dt + Math.sin(t * 3 + b.ph) * dt * 2; b.y += b.vy * dt; b.vx *= 1 - dt * .4; if (b.life <= 0) blasen.splice(i, 1); }
+}
+// Hackklotz mit Scheit und Holzstapel im Garten
+function holzplatz(t, night) {
+  const m = (a, b) => night ? b : a, { x, y } = KLOTZ;
+  const kind = kinder.find(p => p.id === "holzhacker"), hackt = kind && kind.akt === "holzen" && !kind.schlaeft;
+  hr(x - 2.5, y - 2.5, 5, 2.5, m("#7a4e2a", "#3e2814")); hr(x - 2.5, y - 2.5, 1, 2.5, m("#5a3618", "#2e1c0e")); hr(x + 1.5, y - 2.5, .5, 2.5, m("#9a6a3a", "#4e3420"));
+  hr(x - 2.5, y - 3, 5, .5, m("#e0b880", "#6e5638")); hr(x - 1.5, y - 3, 3, .5, m("#c8985e", "#5e482e"));
+  hr(x - 3, y - .5, 6, .5, m("#5a3618", "#2e1c0e"));
+  if (hackt) {
+    const auf = ((t - kind.t0) % 1.3) / 1.3;
+    const sp = auf >= .6 ? Math.min(1, (auf - .6) * 6) * 1.6 : 0;                // Scheit springt beim Treffer auseinander
+    hr(x - 1 - sp, y - 5, 1, 2, m("#c89a60", "#5e482e")); hr(x - 1 - sp, y - 5, .5, 2, m("#8a5a2a", "#3e2814"));
+    hr(x + sp, y - 5, 1, 2, m("#c89a60", "#5e482e")); hr(x + .5 + sp, y - 5, .5, 2, m("#8a5a2a", "#3e2814"));
+  }
+  // Stapel: Stirnseiten der Scheite, unten 5, darüber 4, 3, 2
+  let n = 0;
+  for (const [reihe, anz] of [[0, 5], [1, 4], [2, 3], [3, 2]]) for (let i = 0; i < anz; i++) {
+    if (n++ >= holzStapel) break;
+    const cx = x + 7 + i * 2.5 + reihe * 1.25, cy = y - 1.3 - reihe * 2.2;
+    scheibe(cx, cy, 1.4, m("#6a4224", "#36220e")); scheibe(cx, cy, 1, m("#ecc68e", "#6e5638")); hr(cx - .5, cy - .5, 1, 1, m("#d0a468", "#5a4228")); hr(cx - .5, cy - 1, .5, .5, m("#fff0c8", "#7a6444"));
+  }
+  for (const s of spaene) hr(s.x, s.y, .5, .5, s.c);
+}
+function kindZeichnen(p, t) {
+  const d = KIND[p.id]; if (!d.img.complete || !d.img.naturalWidth) return;
+  const geht = p.path.length > 0, ph = t * 9 + p.phase, seit = t - p.t0;
+  let pose = 0, hop = 0;
+  if (p.id === "junge" && p.akt === "musik") { pose = 1; hop = -Math.abs(Math.sin(seit * 6)) * .6; }
+  if (p.id === "girly" && p.akt === "tanzen") { pose = Math.floor(seit * 2.8) % 2; hop = -Math.abs(Math.sin(seit * 5.6)) * 1.3; }
+  if (p.id === "junge" && p.akt === "fussball") hop = -Math.max(0, Math.sin(seit * 3.2 * Math.PI)) * .3;
+  if (p.id === "holzhacker" && p.akt === "holzen") pose = ((seit % 1.3) / 1.3) >= .6 ? 2 : 1;
+  const wipp = geht ? -Math.abs(Math.cos(ph)) * .4 : 0;
+  g.save(); g.translate(Math.round(p.x * 4) / 4, Math.round((p.y + hop) * 4) / 4); if (p.dir < 0) g.scale(-1, 1);
+  g.save(); g.scale(d.k, d.k);
+  heldBein(d.bx[0] / d.k, (d.huefte + wipp) / d.k, ph + Math.PI, geht, true, d.bein);
+  heldBein(d.bx[1] / d.k, (d.huefte + wipp) / d.k, ph, geht, false, d.bein);
+  g.restore();
+  const fw = (d.x1 - d.x0) * 7, fh = d.oben * 7;
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
+  g.drawImage(d.img, pose * fw, 0, fw, fh, d.x0, -d.oben + wipp, d.x1 - d.x0, d.oben);
+  if (p.id === "girly" && p.akt === "blasen") {                          // Seifenblasen-Stab in der Hand
+    g.strokeStyle = "#ff4fa8"; g.lineWidth = .35; g.beginPath(); g.moveTo(2.7, -7.9); g.lineTo(4.1, -11.6); g.stroke();
+    g.strokeStyle = "#ffffff"; g.lineWidth = .3; g.beginPath(); g.arc(4.3, -12.2, .65, 0, 7); g.stroke();
+  }
+  g.restore();
+}
+// Ball, Noten, Herzen und Blasen über den Figuren
+function kinderExtras(t) {
+  for (const p of kinder) {
+    if (p.schlaeft || p.path.length) continue;
+    const seit = t - p.t0;
+    if (p.akt === "fussball") {
+      const b = Math.abs(Math.sin(seit * 3.2 * Math.PI / 2)), bx = p.x + p.dir * 2.6, by = p.y - 1.4 - b * 10;
+      scheibe(bx, by, 1.5, "#1a1a1a"); scheibe(bx, by, 1.1, "#ffffff"); hr(bx - .5, by - .5, 1, 1, "#1a1a1a"); hr(bx + .5, by + .5, .5, .5, "#555");
+    }
+    if (p.akt === "musik" || p.akt === "tanzen") for (let i = 0; i < 3; i++) {
+      const n = (seit * .7 + i / 3) % 1, x = p.x + p.dir * (3 + n * 7 + i * 1.5) + Math.sin(seit * 4 + i) * 1.2, y = p.y - KIND[p.id].hoehe - 1 - n * 9;
+      g.globalAlpha = 1 - n;
+      if (p.akt === "musik") { const c = ["#55ffff", "#ff7ac0", "#ffe14a"][i]; hr(x, y, 1, .75, c); hr(x + .75, y - 2.5, .5, 3, c); hr(x + 1, y - 2.5, 1, .5, c); }
+      else { const c = ["#ff4fa8", "#ffffff", "#c08ae8"][i]; hr(x, y, .5, .5, c); hr(x + 1, y, .5, .5, c); hr(x - .5, y - .5, 2.5, .5, c); hr(x, y + .5, 1.5, .5, c); hr(x + .5, y + 1, .5, .5, c); }
+      g.globalAlpha = 1;
+    }
+  }
+  for (const b of blasen) {
+    g.globalAlpha = Math.min(1, b.life);
+    g.strokeStyle = "rgba(210,240,255,.9)"; g.lineWidth = .25; g.beginPath(); g.arc(b.x, b.y, b.r, 0, 7); g.stroke();
+    hr(b.x + b.r * .3, b.y - b.r * .6, .5, .5, "#ffffff"); g.fillStyle = "rgba(255,160,230,.18)"; g.beginPath(); g.arc(b.x, b.y, b.r, 0, 7); g.fill();
+    g.globalAlpha = 1;
+  }
+}
+// Alle Personen nach Tiefe (y) zeichnen: wer weiter vorn steht, kommt später
+function leuteZeichnen(t) {
+  const alle = [{ y: hero.y - .01, z: () => hero_draw(t) }, ...kinder.filter(p => !p.schlaeft).map(p => ({ y: p.y, z: () => kindZeichnen(p, t) }))];
+  alle.sort((a, b) => a.y - b.y).forEach(a => a.z());
+  kinderExtras(t);
 }
 
 // Geräte-Sprites: x = Mitte, y = Boden
@@ -2312,6 +2478,10 @@ function stepHero(dt) {
 cv.addEventListener("click", e => {
   const r = cv.getBoundingClientRect();
   const x = (e.clientX - r.left) * W / r.width, y = (e.clientY - r.top) * H / r.height - OY;
+  for (const p of kinder) {
+    const d = KIND[p.id];
+    if (!p.schlaeft && Math.abs(x - p.x) < 4 && y > p.y - d.hoehe && y < p.y + 1) { sentence(`${verb} ${d.name}`); return say(pick(d.spruch), d.farbe); }
+  }
   for (const d of devices) {
     const fy = FLOOR[d.slot.f] + (d.slot.dy || 0);
     if (Math.abs(x - d.slot.x) < 9 && y > fy - 24 && y < fy + 2) return interact(d);
@@ -2603,8 +2773,9 @@ function frame(now) {
   for (const d of devices) d.wob = Math.min(1, d.wob + dt);
   spawn(dt);
   stepParticles(dt, t);
-  stepHero(dt);
-  hero_draw(t);
+  stepHero(dt); familieSchritt(dt, t);
+  holzplatz(t, night);
+  leuteZeichnen(t);
   ereignisse(t, night, false);
   tweenStats(dt);
   requestAnimationFrame(frame);
@@ -2734,7 +2905,7 @@ $("s-rat2").addEventListener("click", e => {
   if (li && rat && rat.tipps[li.dataset.i]) say(`Warum? ${rat.tipps[li.dataset.i].warum}`, "#ffff55", 12000);
 }); setInterval(drawBoerse, 60000);
 setInterval(chatter, 7000);
-setInterval(wander, 2200);
+setInterval(wander, 2200); setInterval(familieDenken, 1000);
 requestAnimationFrame(frame);
 </script>
 <script>

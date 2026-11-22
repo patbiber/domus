@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8"><title>homi-Familie</title>
+<body style="margin:0;background:#efe6d2;font:14px sans-serif">
+<div id="v"></div>
+<script src="familie-gen.js"></script>
+<script>
+// Vorschau: jede Pose 4× vergrössert, daneben Patricks Held in gleicher Grösse
+const v = document.getElementById("v");
+window.STREIFEN = {};
+const held = new Image(); held.src = "../www/held.png";   // Vergleich mit Patricks Held
+held.onload = () => {
+  const z = 4, zeile = document.createElement("canvas"); zeile.width = 2400; zeile.height = 25 * 7 * z * .6 + 40;
+  const q = zeile.getContext("2d"); q.imageSmoothingEnabled = false;
+  let x = 10; const boden = zeile.height - 20, f = .6;
+  q.drawImage(held, x, boden - held.height * z * f, held.width * z * f, held.height * z * f); x += held.width * z * f + 10;
+  for (const [def, fn] of FIGUREN) {
+    const s = streifen(def, fn); STREIFEN[def.name] = s.toDataURL("image/png");
+    q.drawImage(s, x, boden - s.height * z * f, s.width * z * f, s.height * z * f); x += s.width * z * f + 20;
+  }
+  v.appendChild(zeile); window.FERTIG = true;
+};
+</script>
