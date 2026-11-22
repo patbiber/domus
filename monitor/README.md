@@ -81,10 +81,12 @@ Andere Zeiten lassen sich beim Aufruf mitgeben, z. B. `… | sudo HOMI_AUS=22 HO
 - **Neue Anzeige:** Änderungen an `monitor.html` kommen spätestens nachts um 4 Uhr auf den Bildschirm.
   Sofort geht es mit `ssh homi-monitor sudo reboot`.
 - **Zugang vom NUC:** `ssh homi-monitor`. Eintrag in `~/.ssh/config`, Schlüssel `~/.ssh/domus_monitor`.
-- **Feste Adresse:** 192.168.1.30, eingetragen als Reservierung in `pihole/compose.yml` (`FTLCONF_dhcp_hosts`).
+- **Feste Adressen:** Kabel 192.168.1.30, WLAN «homi» 192.168.1.31 (Reservierungen in `pihole/compose.yml`,
+  `FTLCONF_dhcp_hosts`). Das WLAN ist immer mit dabei (Verbindung `homi` im NetworkManager); steckt das Kabel, geht der
+  Verkehr übers Kabel. Ohne Kabel: `ssh homi@192.168.1.31`.
 - **Bleibt der Bildschirm schwarz**, obwohl es Tag ist: Liefert der NUC keine Daten, zeigt die Seite «homi ist nicht erreichbar».
   Ist er ganz schwarz, den Strom des Pi kurz trennen.
-- **Datenschutz:** Die Firewall des NUC (`system/firewall.nft`) gibt Port 8099 nur für den Pi (192.168.1.30) frei,
+- **Datenschutz:** Die Firewall des NUC (`system/firewall.nft`) gibt Port 8099 nur für den Pi (192.168.1.30 und .31) frei,
   andere Geräte im Heimnetz kommen nicht direkt an homi. Es werden keine neuen Daten gesammelt.
 - **Eingerichtet am 22.11.2026:** Raspberry Pi 4 (4 GB), Raspberry Pi OS Lite Trixie 64-bit, MAC dc:a6:32:18:71:cf.
   SSH nur mit Schlüssel (Passwort-Anmeldung aus, `/etc/ssh/sshd_config.d/10-homi.conf`).
