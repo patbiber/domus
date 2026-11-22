@@ -1265,6 +1265,8 @@ function bild(x, y, zeilen, pal, spiegeln) {
     for (let i = 0; i < z.length; i++) { const c = pal[z[i]]; if (!c) continue; g.fillStyle = c; g.fillRect(x + (spiegeln ? b - 1 - i : i) * .5, y + j * .5, .5, .5); }
   }
 }
+// hq(): wie hr(), aber im Viertelpixel-Raster (für feine Details; scharf ab SK 4)
+const hq = (x, y, w, hh, c) => { g.fillStyle = c; g.fillRect(Math.round(x * 4) / 4, Math.round(y * 4) / 4, Math.round(w * 4) / 4, Math.round(hh * 4) / 4); };
 function scheibe(cx, cy, r, c) { for (let k = -r; k <= r; k += .5) { const w = Math.sqrt(Math.max(0, r * r - k * k)); hr(cx - w, cy + k, w * 2, .5, c); } }
 // Unveränderliche Teile einmal in ein eigenes Canvas zeichnen und danach nur noch kopieren (schont den Pi)
 const EBENE = {};
@@ -1471,6 +1473,10 @@ function hausZeichnen(ok, night) {
     hr(28, y0, 184, y1 - y0, mix("#efe6d2"));
     hr(28, y0, 184, 1.5, mix("#c8c2b4")); hr(28, y0 + 3, 184, .5, mix("#c4bcaa"));
     hr(28, y1 - 2.5, 184, 1, mix("#c8c2b4")); hr(28, y1 - 1.5, 184, 1.5, mix("#5a5a66"));
+    for (let x = 29; x < 212; x += 2.5) hq(x, y0 + 3.75, .25, y1 - y0 - 6.5, mix("#e4d9c0"));       // feine Tapetenstreifen
+    for (let x = 28; x < 212; x += .25) for (let y = y0 + 4; y < y1 - 3; y += 1.75) if (zufall(x * 4, y) > .97) hq(x, y, .25, .25, mix("#dccfb2"));
+    for (let k = 0; k < 4; k++) { g.fillStyle = `rgba(40,25,10,${.1 - k * .022})`; g.fillRect(28, y0 + 1.5 + k * .5, 184, .5); g.fillRect(28 + k * .75, y0, .75, y1 - y0); g.fillRect(211.25 - k * .75, y0, .75, y1 - y0); }   // Schatten Decke, Ecken
+    hq(28, y1 - 2.75, 184, .25, mix("#a89c84")); hq(28, y1 - 1.5, 184, .25, mix("#8a8a96"));      // Sockelleiste mit Kante
   }
   // Fenster mit Rahmen, Glas, Sprosse; tags Himmel, nachts Licht oder dunkel
   const fenster = (x, y, w, h, storen) => {
@@ -1577,6 +1583,61 @@ function hausZeichnen(ok, night) {
   hr(220, 110, 8, 2, "#999999"); hr(220, 113.5, 8, 2.5, "#2e2e2e");
   ptext(g, "KWH", 219, 104, "#ffffff");
   hr(217.5, 118, 13, .5, "#9a9a9a");
+  // ---------- Details und Kontrast (Viertelpixel) ----------
+  const K = mix("#2a2018"), kontur = (x, y, w, h, c = K) => { hq(x - .25, y - .25, w + .5, .25, c); hq(x - .25, y + h, w + .5, .25, c); hq(x - .25, y, .25, h, c); hq(x + w, y, .25, h, c); };
+  const schatten = (x, y, w, a = .22) => { g.fillStyle = `rgba(30,18,8,${a})`; g.beginPath(); g.ellipse(x + w / 2, y, w / 2 + 1, 1, 0, 0, 6.3); g.fill(); };
+  // Fenster: Kontur, Fensterbank, Spiegelungen im Glas
+  for (const [x, y, w, h] of [[34, 58, 14, 12], [194, 58, 12, 12]]) {
+    kontur(x - 1, y - 1, w + 2, h + 2);
+    hq(x - 2, y + h + 2, w + 4, 1, mix("#ffffff")); hq(x - 2, y + h + 2, w + 4, .25, mix("#f8f8f8")); hq(x - 2, y + h + 3, w + 4, .5, mix("#b8ae98")); kontur(x - 2, y + h + 2, w + 4, 1);
+    if (!night) for (let k = 0; k < 3; k++) { g.fillStyle = "rgba(255,255,255,.35)"; g.fillRect(x + 2 + k * 1.5, y + h - 1.5 - k * 1.5, 2.5, .25); }
+    hq(x, y, w, .25, mix("#c8c8d0")); hq(x, y, .25, h, mix("#c8c8d0"));
+  }
+  // Poster mit Rahmen und Glanz
+  kontur(71.5, 57.5, 14, 10); kontur(171.5, 57.5, 11, 11);
+  g.fillStyle = "rgba(255,255,255,.18)"; g.fillRect(72.5, 58.25, 4, .25); g.fillRect(172.5, 58.25, 3, .25);
+  // Kanban-Board: Rahmen, Schrift auf den Zetteln, Magnete
+  kontur(64.5, 98.5, 29, 14);
+  for (let k = 0; k < 3; k++) { const kx = 65.5 + k * 9.3; for (let n = 0; n < 3 - (k === 2 ? 0 : k); n++) { const zx = kx + .5 + (n % 2) * 4, zy = 101.5 + Math.floor(n / 2) * 3.5 + (n % 2) * .5;
+    kontur(zx, zy, 3.5, 3, mix("#8a8070")); for (let l = 0; l < 3; l++) hq(zx + .5, zy + .75 + l * .75, 2.5 - (l === 2 ? 1 : 0), .25, mix("#6a6a74")); hq(zx + 1.5, zy - .25, .5, .5, mix("#e03030")); } }
+  // Sofa: Schatten, Kontur, Polsternaht, Glanz
+  schatten(62, 129, 36); kontur(62, 116, 36, 10);
+  hq(66, 121.75, 28, .25, mix("#b82a72")); hq(66, 118.25, 28, .25, mix("#ff9ac8")); hq(62.5, 116.25, 3, .25, mix("#e04a92")); hq(94.5, 116.25, 3, .25, mix("#e04a92"));
+  for (let x = 70; x < 94; x += 6) hq(x, 118.5, .25, 3, mix("#c02a7a"));
+  // Bett: Kontur, Kopfteil mit Maserung, Deckenfalten, Kissenglanz, Schatten
+  schatten(150, 90, 36); kontur(150, 78, 34, 8.5);
+  for (let y = 78.5; y < 86; y += .75) hq(150.25, y, 2.5, .25, mix("#4a3260"));
+  for (let k = 0; k < 6; k++) { hq(161 + k * 3.8, 80.75, 1.5, .25, mix("#22a8a0")); hq(162 + k * 3.8, 81.5, 1.5, .25, mix("#22a8a0")); }
+  hq(153.5, 80.25, 3, .25, mix("#ffffff")); kontur(188, 81, 6, 5.5); hq(189, 83.5, 4, .25, mix("#a89c84")); hq(190.5, 84.25, 1, .25, mix("#8a7a60"));
+  // Schreibtisch: Kontur, Holzkante, Schatten
+  schatten(84, 90, 34, .18); kontur(84, 80, 34, 1.5); hq(84, 81.25, 34, .25, mix("#c8c8d0"));
+  // Küche: Oberschränke mit Fasen, Fliesenglanz, Haube
+  for (const [x0, w] of [[124, 26], [158, 26], [186, 24]]) { kontur(x0 - .5, 95.5, w + 1, 10); hq(x0 + 1, 96.5, w / 2 - 2, .25, mix("#4a4a5a")); hq(x0 + w / 2 + 1, 96.5, w / 2 - 2, .25, mix("#4a4a5a")); }
+  for (let x = 123; x < 212; x += 3) for (let y = 106.5; y < 119; y += 3) hq(x, y, .75, .25, mix("#ffffff"));
+  kontur(122.5, 106, 89.5, 13, mix("#8a7a60"));
+  // Treppe: Stufenkanten mit Licht, Schatten darunter
+  for (let i = 0; i < 9; i++) { const x = 30 + i * 3.4, y = 126 - i * 4.1; hq(x, y, 6.5, .25, mix("#7a7a8a")); hq(x, y + 1.5, 6.5, .25, mix("#0a0a10")); kontur(x, y, 6.5, 1.5, mix("#0a0a10")); }
+  // Parkett: einzelne Bretter mit Farbspiel, Fugen; Teppich mit Flor
+  for (let r = 0; r < 4; r++) for (let x = 28 + (r % 2) * 2.5; x < 212; x += 5) {
+    const y = 125.5 + r * .875, v = zufall(x, r);
+    hq(x, y, 5, .875, mix(v > .66 ? "#bc8650" : v > .33 ? "#a87240" : "#b27a44")); hq(x, y, .25, .875, mix("#7a4a24"));
+  }
+  for (let r = 0; r < 4; r++) hq(28, 125.5 + r * .875, 184, .25, mix("#8a5a30"));
+  for (let x = 62; x < 212; x += .25) if (zufall(x * 4, 7) > .7) hq(x, 86.5 + zufall(x * 4, 9) * 3.25, .25, .25, mix(zufall(x, 3) > .5 ? "#3a5ac8" : "#20388a"));
+  kontur(62, 86.5, 150, 3.5, mix("#18286a"));
+  // Decke zwischen den Stockwerken: Kante oben hell, unten dunkel
+  hq(62, 90, 150, .25, mix("#d8d8e0")); hq(62, 93.75, 150, .25, mix("#2a2a34"));
+  // Sockel aussen als Steine
+  for (let x = 24; x < 216; x += 4) { hq(x, 129, .25, 3, mix("#24242e")); hq(x + 2, 130.5, .25, 1.5, mix("#24242e")); }
+  hq(24, 130.5, 192, .25, mix("#24242e")); hq(24, 129, 192, .25, mix("#5a5a6a"));
+  // Dachziegel: Lichtkante je Ziegel; Dachrinne und Fallrohr
+  for (let y = 10.5; y < 50; y += 2) { const hw = dachHW(y), reihe = Math.floor((y - 10) / 2); for (let x = 120 - hw + 1 + (reihe % 2) * 1.5; x < 120 + hw - 1; x += 3) hq(x, y, 1.75, .25, mix("#6e6e80")); }
+  hq(13.5, 51.5, 213, 1.25, mix("#9a9aa8")); hq(13.5, 51.5, 213, .25, mix("#d0d0dc")); hq(13.5, 52.5, 213, .25, mix("#5a5a68"));
+  hq(217, 52.75, 1.25, 78.5, mix("#9a9aa8")); hq(217, 52.75, .25, 78.5, mix("#d0d0dc")); for (let y = 62; y < 130; y += 16) hq(216.5, y, 2.25, .5, mix("#6a6a78"));
+  // Kamin: Kontur und Fugen
+  kontur(188, 16, 7, 14); for (let y = 18; y < 30; y += 2) hq(188, y, 7, .25, mix("#d8d0c0"));
+  // Zählerkasten: Kontur
+  kontur(218, 102, 12, 16);
 }
 function wanduhr(x, y) {   // echte Uhrzeit an der Wand im Wohnzimmer
   scheibe(x, y, 5.5, "#ff4fa8"); scheibe(x, y, 4.8, "#ffffff"); hr(x - 2, y - 4, 2.5, .5, "#ffffff");
@@ -2363,7 +2424,7 @@ function monStart() {
   const passen = () => {
     // gezeichnet wird mit geradem SK (halbe Pixel bleiben scharf), angezeigt so gross wie Platz ist
     const f = Math.min(innerWidth / W, innerHeight / H);
-    SK = Math.min(6, Math.max(2, 2 * Math.ceil(f / 2)));
+    SK = Math.min(8, Math.max(4, 4 * Math.ceil(f / 4)));            // Vielfaches von 4: Viertelpixel bleiben scharf
     cv.width = W * SK; cv.height = H * SK;
     cv.style.width = Math.floor(W * f) + "px"; cv.style.height = Math.floor(H * f) + "px";
     r.style.setProperty("--mon-schrift", Math.max(10, Math.round(f * 4.5)) + "px");
