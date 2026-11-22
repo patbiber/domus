@@ -1706,41 +1706,39 @@ function gws(t, night) {
 // T-Shirt, schwarze Hose, weisse Sneakers. Kopf und Rumpf als Pixelbild (16 × 30 halbe Pixel), Arme und Beine
 // werden gezeichnet (Gehzyklus mit Wippen); blinzelt, redet mit offenem Mund, schläft nachts.
 const HELD = [
-  ".....ooooo......",
-  "....ohyyhho.....",
-  "...ohhyhhhhho...",
-  "..oHhhhhhhhhho..",
-  "..oHhhhhhhsssso.",
-  "..oHhhhsssseso..",
-  "..oHhhSssssssso.",
-  "...oHSssssssssso",
-  "...oHSsssssmmso.",
-  "....oSssssssso..",
-  ".....oSssssso...",
-  "......oSSso.....",
-  ".....ojjwwjjo...",
-  "....ojjjwwjjjo..",
-  "...ojjjjwwjjjjo.",
-  "...ojJjjwwjjjjo.",
-  "...ojJjjwwjjjjo.",
-  "...ojJjjwWjjjjo.",
-  "...ojJjjwwjjjjo.",
-  "...ojJjjwwjjjjo.",
-  "...ojJjjwwjjjjo.",
-  "...ojJjjwWjjjjo.",
-  "...ojJjjwwjjjjo.",
-  "...ojJjjwwjjjjo.",
-  "...ojJjjwwjjjjo.",
-  "...ojJJJwwJJJjo.",
-  "....oppppppppo..",
-  "....oppppppppo..",
-  "....oppppppppo..",
-  "....oPppppppPo..",
+  ".....oooooo......",
+  "...oohyyhhhoo....",
+  "..ohhyyhhhhhho...",
+  "..ohHhhhhhhhhho..",
+  "..oHhhhhhhhhhho..",
+  "..oHhhhhhsssssso.",
+  "..oHhhhssssesso..",
+  "..oHhhSsssssssso.",
+  "..oHhSssssssssso.",
+  "...oHSsssssssssso",
+  "...oSSsssssmmsso.",
+  "....oSsssssmso...",
+  ".....oSssssso....",
+  "......oSSSo......",
+  ".....ojjwwjjo....",
+  "....ojjjwwjjjo...",
+  "...ojjjjwwjjjjo..",
+  "...ojJjjwwjjjjo..",
+  "...ojJjjwWjjjjo..",
+  "...ojJjjwwjjjjo..",
+  "...ojJjjwwjjjjo..",
+  "...ojJjjwWjjjjo..",
+  "...ojJjjwwjjjjo..",
+  "...ojJjjwwjjjjo..",
+  "...ojJjjwwjjjjo..",
+  "...ojJJJwwJJJjo..",
+  "....oppppppppo...",
+  "....oPppppppPo...",
 ];
 const HELD_PAL = { o: "#2a1c14", h: "#c8a040", H: "#8a6a20", y: "#f0d070", s: "#f0b88a", S: "#c8845a", e: "#1a1010", m: "#8a3a2a",
   w: "#f4f4f4", W: "#c8c8d0", j: "#3a6ab8", J: "#28488a", p: "#2a2a34", P: "#1a1a22" };
-const HELD_ZU = { 5: "..oHhhhssssSso.." };                 // Auge zu
-const HELD_MUND = { 8: "...oHSsssssoeso." };                // Mund offen beim Reden
+const HELD_ZU = { 6: "..oHhhhssssSsso.." };                 // Auge zu
+const HELD_MUND = { 10: "...oSSsssssoeso.." };                // Mund offen beim Reden
 const HELD_H = 28;
 function hero_draw(t) {
   const x = Math.round(hero.x), y = Math.round(hero.y), sp = hero.dir < 0;
@@ -1748,7 +1746,7 @@ function hero_draw(t) {
   const ph = walking ? t * 7 : 0, sw = Math.sin(ph);
   const sleeping = !(S && S.fronius_ok) && !walking;
   const bob = walking && Math.abs(sw) > .7 ? -.5 : 0;
-  const ox = x - 4, oy = y - HELD_H + bob, cx = ox + 4;
+  const ox = x - 4.25, oy = y - HELD_H + bob, cx = ox + 4.25;
   const Q = (qx, qy, w, h, c) => hr(sp ? 2 * cx - qx - w : qx, qy, w, h, c);   // gespiegelt zeichnen
   const glied = (x0, y0, x1, y1, b, farbe, schatten) => {                         // Arm/Bein als Streifen mit Kontur
     const n = Math.max(1, Math.round((y1 - y0) * 2));
@@ -1757,13 +1755,13 @@ function hero_draw(t) {
   };
   // hinterer Arm und hinteres Bein (dunkler), dann vorderes Bein
   const armB = walking ? -sw * 2 : 0, beinV = walking ? sw * 3 : 0;
-  glied(ox + 3, oy + 12.5, ox + 3 + armB, oy + 20, 1.5, "#28488a");
-  Q(ox + 2.75 + armB, oy + 20, 1.5, 1.5, "#c8845a");
+  glied(ox + 2.5, oy + 7.5, ox + 2.5 + armB, oy + 13.5, 1.75, "#28488a");
+  Q(ox + 2.5 + armB, oy + 13.5, 1.5, 1.5, "#c8845a");
   for (const [v, farbe, sch] of [[-1, "#1f1f28", "#15151c"], [1, "#2a2a34", "#3a3a48"]]) {
     const off = v * beinV, hx = ox + (v < 0 ? 2.5 : 4.5);
     const knie = walking && v * sw < 0 ? .8 : 0;                                  // hinteres Bein leicht gebeugt
-    glied(hx, oy + 15, hx + off * .5 + knie, oy + 21, 2, farbe, sch);
-    glied(hx + off * .5 + knie, oy + 21, hx + off, oy + 27, 2, farbe, sch);
+    glied(hx, oy + 14, hx + off * .5 + knie, oy + 20.5, 2.25, farbe, sch);
+    glied(hx + off * .5 + knie, oy + 20.5, hx + off, oy + 27, 2.25, farbe, sch);
     const lift = walking && v * sw > .5 ? .5 : 0, fx = hx + off;
     Q(fx - .5, oy + 27 - lift, 4.5, 1.5, "#2a1c14"); Q(fx, oy + 27 - lift, 3.5, 1, "#f4f4f4"); Q(fx, oy + 27.5 - lift, 3.5, .5, "#b0b0b8"); Q(fx + 1, oy + 27 - lift, 1.5, .5, "#e03a3a");
   }
@@ -1773,8 +1771,8 @@ function hero_draw(t) {
   bild(ox, oy, zeilen, HELD_PAL, sp);
   // vorderer Arm: schwingt gegengleich zu den Beinen
   const armV = walking ? sw * 2.2 : 0;
-  glied(ox + 5.5, oy + 12.5, ox + 5.5 + armV, oy + 20, 1.5, "#3a6ab8", "#6a98e0");
-  Q(ox + 5.25 + armV, oy + 20, 1.75, 1.75, "#2a1c14"); Q(ox + 5.5 + armV, oy + 20, 1.25, 1.25, "#f0b88a");
+  glied(ox + 5.5, oy + 7.5, ox + 5.5 + armV, oy + 13.5, 1.75, "#3a6ab8", "#6a98e0");
+  Q(ox + 5.25 + armV, oy + 13.5, 2, 2, "#2a1c14"); Q(ox + 5.5 + armV, oy + 13.5, 1.5, 1.5, "#f0b88a");
   if (sleeping) {
     const z = (t * 6) % 12;
     ptext(g, "Z", x + 4, y - 32 - z, "#aaaaff"); ptext(g, "Z", x + 8, y - 38 - ((z + 6) % 12), "#8888dd");
