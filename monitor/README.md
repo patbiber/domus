@@ -4,10 +4,9 @@ Ein Raspberry Pi zeigt am 17-Zoll-Bildschirm im Gang die homi-Seite im C64-Look,
 Die Anzeige ist **http://192.168.1.23:8099/monitor.html** (`energie/www/monitor.html`). Die Adresse
 192.168.1.23 ist die feste Adresse von homi und wechselt bei einem Ausfall mit auf den Reserve-PC.
 
-- **Oben links:** das Retro-Haus von homi mit allen Verbrauchern, jedes Gerät mit Namen und Watt (`index.html?monitor`,
-  auf Full HD 4-fach aufgelöst). Die Figur läuft herum und erzählt. **Oben rechts:** Sonne, Haus, Netz, alle 10 s neu.
-- **Unten:** Alle 15 s wechselt die Tafel: Börsenpreis heute · letzte 24 Stunden · Sonnenprognose ·
-  Dachstock-Heizung · Wochenbericht · Tipp vom Energieberater.
+- **Oben links:** das Retro-Haus von homi mit allen Verbrauchern (`index.html?monitor`, auf Full HD 4-fach aufgelöst,
+  ohne Schilder). Die Figur läuft herum und erzählt. **Oben rechts:** Sonne, Haus, Netz (klein), alle 10 s neu.
+- **Unten:** «Wer frisst den Strom?» – die Geräte aus dem Haus-Bild mit Watt und einem Spruch, keine Tipps.
 - **Fusszeile:** homi sagt, was gerade los ist. Ohne Daten seit 2 Minuten blinkt sie rot.
 - **Minuspreis:** Bei negativem Börsenpreis blinkt oben ein Hinweis.
 - **Dauerbetrieb:**
@@ -15,7 +14,6 @@ Die Anzeige ist **http://192.168.1.23:8099/monitor.html** (`energie/www/monitor.
   - Die Seite lädt sich jede Nacht um 4 Uhr neu.
   - Der Bildschirm ist von 23 bis 6 Uhr aus.
   - Der Pi startet sonntags um 04:30 neu.
-- **Test im Browser:** `monitor.html?tafel=preis|tag|prognose|heizung|woche|tipp` hält eine Tafel fest.
 
 ## Was es braucht
 

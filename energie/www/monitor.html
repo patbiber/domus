@@ -9,7 +9,7 @@
      Vollbild ohne Bedienung, wechselt alle 15 s die untere Tafel, holt die Daten selbst.
      Oben links das Retro-Haus mit allen Verbrauchern (index.html?monitor im iframe, 4-fach aufgelöst, beschriftet;
      Patricks Wunsch 22.11.2026), rechts Sonne/Haus/Netz. Braucht einen Pi 3 oder neuer (im Gang: Pi 4).
-     Parameter: ?tafel=preis|tag|prognose|heizung|woche|tipp hält eine Tafel fest (zum Testen). -->
+     Unten die Geräteliste aus dem Haus-Bild, mit einem Spruch je Gerät (keine Tipps, Patrick 22.11.2026). -->
 <style>
   @font-face { font-family: "Press Start 2P"; src: url("fonts/PressStart2P-Regular.ttf") format("truetype"); }
   @font-face { font-family: "VT323"; src: url("fonts/VT323-Regular.ttf") format("truetype"); }
@@ -53,11 +53,12 @@
   .mitte { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1.2vw; height: 56vh; }
   #haus-bild { height: 100%; aspect-ratio: 320 / 150; border: 0; background: #000; display: block; }
   .spalte { display: flex; flex-direction: column; gap: 1vh; min-height: 0; }
-  .spalte .fluss { flex: 1; grid-template-columns: 1fr; grid-template-rows: 1fr 1fr 1fr; gap: 1vh; min-height: 0; }
+  .spalte .fluss { flex: 1; grid-template-columns: 1fr; grid-template-rows: repeat(3, auto); align-content: center; gap: 1vh; min-height: 0; }
   .spalte .pfeil { display: none; }
   .spalte .kachel { display: flex; flex-direction: column; justify-content: center; padding: 1vh 1vw; }
-  .spalte .kachel .v { font-size: calc(var(--u) * 4.4); margin: 1vh 0 .6vh; }
-  .spalte .kachel .s { font-size: calc(var(--u) * 2.6); }
+  .spalte .kachel .v { font-size: calc(var(--u) * 2.8); margin: .8vh 0 .4vh; }
+  .spalte .kachel .s { font-size: calc(var(--u) * 2.1); }
+  .spalte .kachel .k { font-size: calc(var(--u) * 1.2); }
   .spalte #minus { font-size: calc(var(--u) * 1.3); }
   .pfeil { font: calc(var(--u) * 4)/1 var(--pix); color: var(--gruen); }
   .pfeil.still { color: #333; }
@@ -66,7 +67,7 @@
   .tafel { border: 3px solid var(--blau); overflow: hidden; display: flex; flex-direction: column; min-height: 0; padding: 1.4vh 1.2vw; }
   .tafel h2 { margin: 0 0 1.2vh; font: calc(var(--u) * 1.9)/1.2 var(--pix); color: var(--gelb); display: flex; justify-content: space-between; gap: 1em; }
   .tafel h2 .punkte { color: var(--hellblau); letter-spacing: .3em; white-space: nowrap; }
-  .tafel h2 .punkte b { color: var(--gelb); font-weight: normal; }
+  #summe { letter-spacing: .05em; color: var(--rot); }
   #inhalt { flex: 1; min-height: 0; display: flex; flex-direction: column; font-size: calc(var(--u) * 3.4); line-height: 1.15; }
   .zeilen { display: grid; grid-template-columns: repeat(auto-fit, minmax(26%, 1fr)); gap: 1.4vh 2vw; }
   .zahl .k { color: var(--eisblau); font-size: .85em; }
@@ -88,6 +89,14 @@
   .doppel i { flex: 1; } .doppel i.h { background: var(--rot); opacity: .75; }
   .tipp { font: calc(var(--u) * 2.4)/1.5 var(--pix); color: var(--gelb); margin-bottom: 1.4vh; }
 
+  #liste { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-rows: min-content; gap: .5vh 2vw; font-size: calc(var(--u) * 2.2); line-height: 1.1; overflow: hidden; }
+  #liste li { position: relative; display: grid; grid-template-columns: 1fr auto; column-gap: 1em; padding-bottom: .35vh; }
+  #liste .n { color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #liste .w { text-align: right; }
+  #liste .witz { grid-column: 1 / -1; color: var(--eisblau); font-size: .8em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #liste i { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--hellblau); }
+  #liste .orange { color: #ffaa33; } #liste .leer { color: var(--grau); }
   .fuss { font: calc(var(--u) * 1.35)/1.6 var(--pix); color: var(--gelb); text-align: center; min-height: 1.6em; text-shadow: 2px 2px 0 #000; }
   .fuss.alt { color: var(--rot); animation: blink 1s steps(2) infinite; }
   @keyframes blink { 50% { opacity: .35; } }
@@ -113,13 +122,12 @@
       </div>
     </div>
   </div>
-  <div class="tafel"><h2><span id="titel"></span><span class="punkte" id="punkte"></span></h2><div id="inhalt"></div></div>
+  <div class="tafel"><h2><span>WER FRISST DEN STROM?</span><span class="punkte" id="summe"></span></h2><ul id="liste"></ul></div>
   <div class="fuss" id="fuss">homi startet …</div>
 </div>
 <script>
 "use strict";
 const $ = (id) => document.getElementById(id);
-const fest = new URLSearchParams(location.search).get("tafel");
 const D = {};                      // letzte Antworten je API
 let zuletzt = 0;                   // Zeit der letzten Statusantwort
 
@@ -166,95 +174,28 @@ function fluss() {
   else m.classList.remove("an");
 }
 
-/* ---------- Tafeln ---------- */
-function tafelPreis() {
-  const b = D.boerse; if (!b || !b.preise) return null;
-  const jetzt = Date.now() / 1000;
-  // ganzer Tag lokal: Einträge mit heutigem Datum (Zeiten sind lokal)
-  const tag = b.preise.filter((p) => p.zeit.startsWith(lokalDatum()));
-  if (!tag.length) return null;
-  const max = Math.max(...tag.map((p) => p.rp_kwh)), min = Math.min(0, ...tag.map((p) => p.rp_kwh));
-  const a = b.aktuell || {};
-  const balken = tag.map((p) => {
-    const h = ((p.rp_kwh - min) / (max - min || 1)) * 100;
-    const k = jetzt >= p.ts && jetzt < p.ts + (b.intervall_s || 900) ? "jetzt" : p.rp_kwh < 0 ? "neg" : p.rp_kwh >= max * .9 ? "teuer" : "";
-    return `<i class="${k}" style="height:${Math.max(h, 1).toFixed(1)}%"></i>`;
+/* ---------- unten: Wer frisst den Strom? (Geräte aus dem Haus-Bild, mit einem Spruch) ---------- */
+const WITZ = {
+  router: "blinkt wichtig vor sich hin", netzwerk: "verteilt Bits, keine Kekse", foodcenter: "brummt Tag und Nacht",
+  ventilator: "pustet den Duschdampf weg", infrarot: "wärmt den Dachstock", induktion: "es brutzelt!",
+  backofen: "riecht nach Pizza", wasserkocher: "Tee-Alarm!", spuelmaschine: "plätschert fröhlich",
+  waschmaschine: "Schleudergang – festhalten!", tumbler: "dreht Runde um Runde", desktop: "RGB an, Hirn an",
+  notebooks: "jemand tippt wie wild", beamer: "Kino im Wohnzimmer", aktivboxen: "bumm-tschak",
+  hue: "macht Stimmung", licht_wohnen: "macht's gemütlich", licht_gang_oben: "Halogen – au weh",
+  licht_gang: "wer zuletzt geht, löscht", laden: "tankt nur Sonne", nuc: "das bin ich, homi. Hallo!",
+  ghost: "Standby-Gespenster: buuuh!", unbekannt: "wer bist denn du?" };
+function liste() {
+  let g = [];
+  try { g = $("haus-bild").contentWindow.homiGeraete() || []; } catch {}
+  const s = D.status;
+  $("summe").textContent = s ? "Smart Meter " + watt(s.verbrauch_w) : "";
+  if (!g.length) { $("liste").innerHTML = '<li class="leer">homi zählt noch die Geräte …</li>'; return; }
+  const max = Math.max(...g.map((d) => d.w), 1);
+  $("liste").innerHTML = g.sort((a, b) => b.w - a.w).map((d) => {
+    const k = d.w >= 1000 ? "rot" : d.w >= 100 ? "orange" : "gruen";
+    return `<li><span class="n">${esc(d.name)}</span><span class="w ${k}">${watt(d.w)}</span>`
+      + `<span class="witz">${esc(WITZ[d.id] || "")}</span><i style="width:${(d.w / max * 100).toFixed(0)}%"></i></li>`;
   }).join("");
-  return { titel: "BÖRSENPREIS HEUTE", html:
-    `<div class="zeilen"><div class="zahl"><div class="k">jetzt</div><div class="v gelb">${zahl(a.rp_kwh, 1)} Rp.</div></div>
-     <div class="zahl"><div class="k">tiefster</div><div class="v gruen">${zahl(Math.min(...tag.map((p) => p.rp_kwh)), 1)} Rp.</div></div>
-     <div class="zahl"><div class="k">höchster</div><div class="v rot">${zahl(max, 1)} Rp.</div></div></div>
-     <div class="balken">${balken}</div><div class="achse"><span>0 Uhr</span><span>6</span><span>12</span><span>18</span><span>24</span></div>` };
-}
-function lokalDatum(d = new Date()) {
-  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-}
-function tafelTag() {
-  const h = D.history; if (!Array.isArray(h) || !h.length) return null;
-  // letzte 24 h in 48 Halbstunden: Sonne (gelb) und Haus (rot) nebeneinander
-  const ende = Date.now(), fach = new Array(48).fill(0).map(() => ({ pv: 0, haus: 0, n: 0 }));
-  for (const r of h) {
-    const t = new Date(r.zeit).getTime(), i = 47 - Math.floor((ende - t) / 1800000);
-    if (i < 0 || i > 47) continue;
-    fach[i].pv += r.pv_w || 0; fach[i].haus += r.verbrauch_w || 0; fach[i].n++;
-  }
-  const werte = fach.map((f) => f.n ? { pv: f.pv / f.n, haus: f.haus / f.n } : { pv: 0, haus: 0 });
-  const max = Math.max(100, ...werte.map((w) => Math.max(w.pv, w.haus)));
-  const balken = werte.map((w) => `<span class="doppel"><i class="pv" style="background:var(--gelb);height:${(w.pv / max * 100).toFixed(1)}%"></i><i class="h" style="height:${(w.haus / max * 100).toFixed(1)}%"></i></span>`).join("");
-  const vor = new Date(ende - 86400000);
-  const s = D.status || {};
-  return { titel: "DIE LETZTEN 24 STUNDEN", html:
-    `<div class="balken" style="gap:3px">${balken}</div>
-     <div class="achse"><span>${hhmm(vor)}</span><span>${hhmm(new Date(ende - 43200000))}</span><span>jetzt</span></div>
-     <div class="legende"><span class="l-pv">Sonne</span><span class="l-haus">Haus</span>Sonne heute: ${zahl(s.pv_heute_kwh, 1)} kWh</div>` };
-}
-function tafelPrognose() {
-  const p = (D.status || {}).prognose; if (!p || !p.heute) return null;
-  const teil = (n, x) => !x ? "" : `<div class="zahl"><div class="k">${n}</div><div class="v gelb">${zahl(x.kwh, 1)} kWh</div>
-      <div>Wolken ${zahl(x.wolken_pct)} %${x.bestes_fenster ? ` · beste Zeit ${esc(x.bestes_fenster.von)}–${esc(x.bestes_fenster.bis)}` : ""}</div></div>`;
-  const morgen = p.morgen || {};
-  const rat = (morgen.kwh || 0) >= 8 ? "Morgen gibt es viel Sonne: Wäsche und Spülmaschine auf die beste Zeit stellen!"
-    : (morgen.kwh || 0) >= 3 ? "Morgen etwas Sonne – Waschen am besten zur besten Zeit." : "Morgen wenig Sonne – heute ist kein Tag zum Sparen verpasst.";
-  return { titel: "SONNENPROGNOSE", html: `<div class="zeilen">${teil("HEUTE", p.heute)}${teil("MORGEN", p.morgen)}</div><div class="satz">${rat}</div>` };
-}
-function tafelHeizung() {
-  const h = D.heizung; if (!h || !h.aktiv) return null;
-  const l = h.live || {};
-  return { titel: "DACHSTOCK-HEIZUNG", html:
-    `<div class="zeilen"><div class="zahl"><div class="k">Temperatur</div><div class="v cyan">${zahl(l.ist_c, 1)} °C</div><div>Soll ${zahl(l.soll_c, 1)} °C</div></div>
-     <div class="zahl"><div class="k">jetzt</div><div class="v ${l.heizt ? "rot" : "gruen"}">${l.erreichbar === false ? "OFFLINE" : l.heizt ? "HEIZT" : "RUHT"}</div><div>${l.heizt ? zahl(l.leistung_w) + " W" : ""}</div></div>
-     <div class="zahl"><div class="k">heute</div><div class="v">${zahl((h.heute || {}).kwh, 1)} kWh</div><div>${h.heute && h.heute.kwh ? zahl(h.heute.solar_kwh / h.heute.kwh * 100) + " % aus Sonne" : ""}</div></div></div>` };
-}
-function tafelWoche() {
-  const w = D.wochenbericht; if (!w || !w.aktiv) return null;
-  return { titel: "WOCHENBERICHT " + esc(w.titel).toUpperCase(), html:
-    `<div class="zeilen"><div class="zahl"><div class="k">erzeugt</div><div class="v gelb">${zahl(w.pv_kwh)} kWh</div></div>
-     <div class="zahl"><div class="k">gebraucht</div><div class="v rot">${zahl(w.verbrauch_kwh)} kWh</div></div>
-     <div class="zahl"><div class="k">Bilanz</div><div class="v ${w.saldo_chf >= 0 ? "gruen" : "rot"}">CHF ${zahl(w.saldo_chf, 2)}</div></div></div>
-     <div class="satz">${esc(w.satz)}</div>` };
-}
-let tippNr = 0;
-function tafelTipp() {
-  const r = D.berater; if (!r || !r.aktiv || !r.tipps || !r.tipps.length) return null;
-  const t = r.tipps[tippNr++ % r.tipps.length];
-  return { titel: "TIPP VOM ENERGIEBERATER", html:
-    `<div class="tipp">${esc(t.titel)} · CHF ${zahl(t.chf_jahr)} pro Jahr</div><div class="satz" style="margin:0">${esc(t.text)}</div>${t.aktion ? `<div class="satz gruen">→ ${esc(t.aktion.split(";")[0])}</div>` : ""}` };
-}
-const TAFELN = { preis: tafelPreis, tag: tafelTag, prognose: tafelPrognose, heizung: tafelHeizung, woche: tafelWoche, tipp: tafelTipp };
-const REIHE = Object.keys(TAFELN);
-let nr = -1;
-function naechsteTafel() {
-  for (let v = 0; v < REIHE.length; v++) {
-    nr = fest && TAFELN[fest] ? REIHE.indexOf(fest) : (nr + 1) % REIHE.length;
-    const t = TAFELN[REIHE[nr]]();
-    if (t) {
-      $("titel").textContent = t.titel;
-      $("inhalt").innerHTML = t.html;
-      $("punkte").innerHTML = REIHE.map((_, i) => i === nr ? "<b>●</b>" : "·").join("");
-      return;
-    }
-    if (fest) return;
-  }
 }
 
 /* ---------- Fusszeile: homi sagt etwas ---------- */
@@ -275,8 +216,6 @@ function fuss() {
 
 /* ---------- Takt ---------- */
 async function schnell() { await holen("status"); fluss(); fuss(); }
-async function mittel() { await Promise.all(["boerse", "heizung", "history"].map(holen)); }
-async function langsam() { await Promise.all(["berater", "wochenbericht"].map(holen)); }
 // Einbrennschutz: alles alle 3 Minuten um ein paar Pixel verschieben
 function schieben() {
   const x = Math.round(Math.random() * 12 - 6), y = Math.round(Math.random() * 8 - 4);
@@ -285,12 +224,10 @@ function schieben() {
 
 uhr(); setInterval(uhr, 5000);
 (async () => {
-  await Promise.all([schnell(), mittel(), langsam()]);
-  naechsteTafel();
+  await schnell();
+  liste();
   setInterval(schnell, 10000);
-  setInterval(mittel, 120000);
-  setInterval(langsam, 1800000);
-  setInterval(naechsteTafel, 15000);
+  setInterval(liste, 3000);
   setInterval(schieben, 180000);
 })();
 // Seite einmal pro Nacht neu laden (holt Änderungen und räumt Speicher auf, wichtig bei kleinen Pis)
