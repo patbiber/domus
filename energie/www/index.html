@@ -1646,13 +1646,45 @@ function hausZeichnen(ok, night) {
   for (let x = 24; x < 216; x += 4) { hq(x, 129, .25, 3, mix("#24242e")); hq(x + 2, 130.5, .25, 1.5, mix("#24242e")); }
   hq(24, 130.5, 192, .25, mix("#24242e")); hq(24, 129, 192, .25, mix("#5a5a6a"));
   // Dachziegel: Lichtkante je Ziegel; Dachrinne und Fallrohr
-  for (let y = 10.5; y < 50; y += 2) { const hw = dachHW(y), reihe = Math.floor((y - 10) / 2); for (let x = 120 - hw + 1 + (reihe % 2) * 1.5; x < 120 + hw - 1; x += 3) hq(x, y, 1.75, .25, mix("#6e6e80")); }
+  for (let y = 10.5; y < 50; y += 2) { const hw = dachHW(y), reihe = Math.floor((y - 10) / 2); for (let x = 120 - hw + 1 + (reihe % 2) * 1.5; x < 120 + hw - 1; x += 3) { if (PANEL_ROWS.some(p => x + 1.75 > p.x - .75 && x < p.x + PW + .75 && y > p.y - .75 && y < p.y + PH + .75)) continue; hq(x, y, 1.75, .25, mix("#6e6e80")); } }
   hq(13.5, 51.5, 213, 1.25, mix("#9a9aa8")); hq(13.5, 51.5, 213, .25, mix("#d0d0dc")); hq(13.5, 52.5, 213, .25, mix("#5a5a68"));
   hq(217, 52.75, 1.25, 78.5, mix("#9a9aa8")); hq(217, 52.75, .25, 78.5, mix("#d0d0dc")); for (let y = 62; y < 130; y += 16) hq(216.5, y, 2.25, .5, mix("#6a6a78"));
   // Kamin: Kontur und Fugen
   kontur(188, 16, 7, 14); for (let y = 18; y < 30; y += 2) hq(188, y, 7, .25, mix("#d8d0c0"));
   // Zählerkasten: Kontur
   kontur(218, 102, 12, 16);
+  // ---------- Redesign: Wohnlichkeit ----------
+  // Stuckleiste an der Decke
+  for (const y0 of [52, 94]) { hq(28, y0 + 1.5, 184, .75, mix("#fbf6ea")); hq(28, y0 + 2.25, 184, .25, mix("#c8bca0")); }
+  // Vorhänge an den OG-Fenstern, Lichtfleck auf dem Boden (tags)
+  const vorhang = (x, y, h, links) => { for (let k = 0; k < 3; k += .25) { const f = Math.sin(k * 4) > 0; hq(x + (links ? k : -k - .25), y, .25, h - (links ? k * .6 : k * .6), mix(f ? "#c84a4a" : "#a83434")); } hq(x - (links ? 0 : 3), y - .75, 3, .75, mix("#7a2a2a")); };
+  for (const [x, w] of [[34, 14], [194, 12]]) { vorhang(x - 1.5, 57, 15, true); vorhang(x + w + 1.5, 57, 15, false); hq(x - 3, 56.25, w + 6, .5, mix("#5a3a20")); }
+  if (!night) { g.fillStyle = "rgba(255,240,190,.18)"; for (const [x, w] of [[34, 14], [194, 12]]) { g.beginPath(); g.moveTo(x, 70); g.lineTo(x + w, 70); g.lineTo(x + w + 8, 90); g.lineTo(x + 6, 90); g.fill(); } }
+  // Büro: Wandregal mit Büchern, Pflanze, Tasse
+  hq(88, 70.5, 22, .75, mix("#8a5a30")); hq(88, 71.25, 22, .25, mix("#5a3a1a")); kontur0(88, 70.5, 22, .75);
+  for (let b = 0; b < 9; b++) { const bh = 3 + zufall(b, 4) * 1.5; hq(89 + b * 1.1, 70.5 - bh, 1, bh, mix(["#c84a3a", "#3a6ab8", "#e8b040", "#4a9a5a", "#8a4ab0", "#e8e4dc"][b % 6])); hq(89 + b * 1.1, 70.5 - bh, .25, bh, mix("#2a2018")); }
+  hq(101, 68.25, 2.5, 2.25, mix("#e8e4dc")); for (let k = 0; k < 4; k++) hq(101.25 + k * .5, 66.5 + (k % 2) * .5, .5, 1.75, mix("#4a9a3a"));
+  hq(106, 69, 1.5, 1.5, mix("#ffffff")); hq(107.5, 69.5, .5, .75, mix("#ffffff")); hq(106, 69, 1.5, .25, mix("#5a3a1a"));
+  // Wohnzimmer: Bildergalerie und Plattenregal
+  for (const [fx, fy, fw, fh, c] of [[98, 99, 5, 4, "#4a8ac8"], [104.5, 98, 4, 5.5, "#e8a040"], [98.5, 104.5, 4, 3.5, "#5aa860"]]) {
+    hq(fx - .5, fy - .5, fw + 1, fh + 1, mix("#2a2018")); hq(fx, fy, fw, fh, mix("#f4efe4")); hq(fx + .5, fy + .5, fw - 1, fh - 1, mix(c)); hq(fx + .5, fy + fh - 1.5, fw - 1, 1, mix("#3a5a3a"));
+  }
+  // Schlafzimmer: Leselampen am Bett
+  for (const lx of [155, 181]) { hq(lx, 72, .5, 3, mix("#3a3a44")); hq(lx - 1.25, 74.75, 3, 1.5, mix("#f0e0b0")); hq(lx - 1.25, 76, 3, .25, mix("#8a7a50")); if (night && ok) { g.fillStyle = "rgba(255,220,140,.25)"; g.beginPath(); g.moveTo(lx - 1, 76.25); g.lineTo(lx + 1.5, 76.25); g.lineTo(lx + 5, 82); g.lineTo(lx - 4, 82); g.fill(); } }
+  // Türrahmen zwischen den Zimmern mit offenem Türblatt
+  for (const [x, y0, y1] of [[131, 56, 90], [121, 98, 129]]) {
+    hq(x - 2, y0, 4, y1 - y0, mix("#efe6d2")); hq(x - 2.25, y0 - .75, 4.5, .75, mix("#f8f4ea")); hq(x - 2.25, y0 - .75, .5, y1 - y0 + .75, mix("#f8f4ea")); hq(x + 1.75, y0 - .75, .5, y1 - y0 + .75, mix("#f8f4ea"));
+    kontur0(x - 2.25, y0 - .75, 4.5, y1 - y0 + .75, mix("#a89c84"));
+    hq(x - 2, y0, 4, y1 - y0, mix("#e2d8c0")); g.fillStyle = "rgba(40,25,10,.12)"; g.fillRect(x - 2, y0, 4, y1 - y0);
+    hq(x + 2.25, y0 + .5, 1.25, y1 - y0 - .5, mix("#d8c8a8")); hq(x + 3.25, y0 + .5, .25, y1 - y0 - .5, mix("#a89068")); hq(x + 2.5, (y0 + y1) / 2, .5, 1, mix("#c8ccd6"));   // offenes Türblatt
+  }
+  // Treppe: Holzwange und Glasgeländer
+  g.strokeStyle = mix("#6a4a2a"); g.lineWidth = 1.2; g.beginPath(); g.moveTo(30, 128.5); g.lineTo(61, 91.5); g.stroke();
+  g.fillStyle = "rgba(180,220,240,.18)"; g.beginPath(); g.moveTo(35, 121); g.lineTo(62, 87); g.lineTo(62, 80); g.lineTo(35, 114); g.fill();
+  g.strokeStyle = mix("#c8ccd6"); g.lineWidth = .35; g.beginPath(); g.moveTo(35, 114); g.lineTo(62.5, 80); g.stroke();
+  // Traufe ruhiger: weisses Traufbrett statt Neon
+  hq(14, 50.5, 212, 1.25, mix("#f2f0ea")); hq(14, 50.5, 212, .25, mix("#ffffff")); hq(14, 51.5, 212, .25, mix("#9a9aa8"));
+
 }
 function wanduhr(x, y) {   // echte Uhrzeit an der Wand im Wohnzimmer
   scheibe(x, y, 5.5, "#ff4fa8"); scheibe(x, y, 4.8, "#ffffff"); hr(x - 2, y - 4, 2.5, .5, "#ffffff");
@@ -1667,19 +1699,24 @@ function wanduhr(x, y) {   // echte Uhrzeit an der Wand im Wohnzimmer
 const DECKE = [{ y: 52, x0: 64, x1: 210 }, { y: 94, x0: 30, x1: 210 }];
 function pendel(lx, ly, an, farbe, hell, night) {
   const rgba = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${a})`;
-  if (an && night) {
-    g.fillStyle = rgba(farbe, .12 + .16 * hell); g.beginPath(); g.moveTo(lx - 2, ly + 6); g.lineTo(lx + 2, ly + 6); g.lineTo(lx + 13, ly + 34); g.lineTo(lx - 13, ly + 34); g.fill();
+  if (an) {                                                               // eingeschaltet: Lichtkegel (nachts kräftig, tags sichtbar) und Schein
+    g.fillStyle = rgba(farbe, (night ? .12 : .07) + (night ? .16 : .08) * hell); g.beginPath(); g.moveTo(lx - 2, ly + 6); g.lineTo(lx + 2, ly + 6); g.lineTo(lx + 13, ly + 34); g.lineTo(lx - 13, ly + 34); g.fill();
+    scheibe(lx, ly + 6, 3.2, rgba(farbe, .35)); scheibe(lx, ly + 6, 2, rgba(farbe, .55));
   }
   hr(lx - .25, ly, .5, 3.5, "#3a3a44");                                  // Kabel
   hr(lx - 3, ly + 3.5, 6, 2, "#2a2a34"); hr(lx - 2.5, ly + 3.5, 5, .5, "#4a4a58"); hr(lx - 3.5, ly + 5, 7, .5, "#2a2a34");   // Schirm
   hr(lx - 1.5, ly + 5.5, 3, 1, an ? farbe : "#8a8a90"); if (an) hr(lx - 1, ly + 5.5, 2, .5, "#ffffff");
 }
 function hueLampen(night) {
-  const stock = hue.stockwerk || {};
-  for (const [oben, D] of [[true, DECKE[0]], [false, DECKE[1]]]) {
-    const ls = hue.lampen.filter(l => (stock[l.raum] === 1) === oben);
-    const step = (D.x1 - D.x0) / Math.max(1, ls.length);
-    ls.forEach((l, i) => pendel(Math.round(D.x0 + step * (i + .5)), D.y, l.an && l.erreichbar, l.erreichbar ? l.farbe : "#4a2a2a", l.helligkeit / 100, night));
+  // höchstens drei Pendel je Stockwerk; jedes steht für eine Gruppe echter Hue-Lampen (an, wenn eine davon an ist)
+  const stock = hue.stockwerk || {}, PLAETZE = { 1: [100, 160, 196], 0: [72, 150, 186] };
+  for (const f of [1, 0]) {
+    const ls = hue.lampen.filter(l => (stock[l.raum] === 1) === (f === 1)), P = PLAETZE[f];
+    P.forEach((lx, i) => {
+      const grp = ls.filter((_, k) => k % P.length === i); if (!grp.length) return;
+      const an = grp.filter(l => l.an && l.erreichbar);
+      pendel(lx, DECKE[f === 1 ? 0 : 1].y, an.length > 0, an.length ? an[0].farbe : "#8a8a90", an.length ? Math.max(...an.map(l => l.helligkeit)) / 100 : 0, night);
+    });
   }
 }
 // UniFi-Access-Points an der Decke: weisse Scheibe, blauer LED-Ring (blinkt sanft)
@@ -1695,7 +1732,7 @@ function house(t, ok, night) {
   if (hue && hue.aktiv && hue.lampen.length) hueLampen(night);
   else for (const [lx, ly] of [[100, 52], [176, 52], [80, 94], [160, 94]]) pendel(lx, ly, night && ok, "#ffe08a", .8, night);
   accessPoint(138, 52, t); accessPoint(118, 94, t);
-  wanduhr(106, 103);
+  wanduhr(113, 102);
   // Panels leuchten je nach Solarleistung
   const pvK = S && S.fronius_ok ? clamp(S.pv_w / 8000, 0, 1) : 0;
   for (const p of PANEL_ROWS) {
@@ -1864,33 +1901,48 @@ const HELD_POSEN = [
 ];
 
 // Held: Patricks eigene Zeichnung (held.png, freigestellt, 177 × 196), 28 Szenenpixel hoch.
-// Gehanimation aus der einen Pose: Schritt (Original) – Beine zusammen – Schritt gespiegelt (Beine getauscht) – Beine zusammen.
-const HELD_H = 28, HELD_IMG = new Image(), HELD_FR = [];
+// Oberkörper aus der Zeichnung; Beine werden im gleichen Stil gezeichnet (schwarze Hose, weisse Sneakers mit roter Ferse)
+// und laufen in einem echten Gehzyklus (Oberschenkel, Knie, Unterschenkel, Fuss hebt ab).
+const HELD_H = 28, HELD_IMG = new Image(), HELD_HUEFTE = .62;
 HELD_IMG.src = "held.png";
-HELD_IMG.onload = () => {
-  const w = HELD_IMG.naturalWidth, h = HELD_IMG.naturalHeight, hy = Math.round(h * .66);   // unterhalb der Hände
-  const tmp = document.createElement("canvas"); tmp.width = w; tmp.height = h; const tg = tmp.getContext("2d"); tg.drawImage(HELD_IMG, 0, 0);
-  const a = tg.getImageData(0, hy, w, h - hy).data; let x0 = w, x1 = 0;
-  for (let i = 0; i < a.length; i += 4) if (a[i + 3] > 20) { const x = (i / 4) % w; x0 = Math.min(x0, x); x1 = Math.max(x1, x); }
-  const mitte = (x0 + x1) / 2;
-  const frame = (beine) => { const c = document.createElement("canvas"); c.width = w; c.height = h; const cg = c.getContext("2d");
-    cg.drawImage(HELD_IMG, 0, 0, w, hy, 0, 0, w, hy); beine(cg, w, h, hy, mitte); return c; };
-  HELD_FR.push(frame((cg, w, h, hy) => cg.drawImage(HELD_IMG, 0, hy, w, h - hy, 0, hy, w, h - hy)));                       // Schritt
-  HELD_FR.push(frame((cg, w, h, hy, m) => { cg.save(); cg.translate(m, 0); cg.scale(.45, 1); cg.translate(-m, 0); cg.drawImage(HELD_IMG, 0, hy, w, h - hy, 0, hy, w, h - hy); cg.restore(); }));   // Beine zusammen
-  HELD_FR.push(frame((cg, w, h, hy, m) => { cg.save(); cg.translate(m, 0); cg.scale(-1, 1); cg.translate(-m, 0); cg.drawImage(HELD_IMG, 0, hy, w, h - hy, 0, hy, w, h - hy); cg.restore(); }));    // Schritt gespiegelt
-};
+function heldBein(hx, hy, ph, laeuft, hinten) {
+  const st = laeuft ? Math.sin(ph) : 0, hebt = laeuft ? Math.max(0, Math.cos(ph)) : 0;
+  const fx = hx + st * 3, fy = -1.2 - hebt * 1.3;                         // Knöchel (0 = Boden)
+  const kx = (hx + fx) / 2 + .7 + hebt * .8, ky = (hy + fy) / 2 - hebt * .4; // Knie leicht nach vorn
+  const seg = (x0, y0, x1, y1, r, c) => {
+    const minx = Math.min(x0, x1) - r, maxx = Math.max(x0, x1) + r, miny = Math.min(y0, y1) - r, maxy = Math.max(y0, y1) + r, dx = x1 - x0, dy = y1 - y0, l2 = dx * dx + dy * dy || 1;
+    g.fillStyle = c;
+    for (let y = Math.floor(miny * 4) / 4; y <= maxy; y += .25) for (let x = Math.floor(minx * 4) / 4; x <= maxx; x += .25) {
+      const u = Math.max(0, Math.min(1, ((x + .125 - x0) * dx + (y + .125 - y0) * dy) / l2));
+      if ((x + .125 - x0 - u * dx) ** 2 + (y + .125 - y0 - u * dy) ** 2 <= r * r) g.fillRect(x, y, .25, .25);
+    }
+  };
+  const hose = hinten ? "#17171d" : "#25252e", licht = hinten ? "#25252e" : "#41414f";
+  seg(hx, hy, kx, ky, 1.35, "#0c0c10"); seg(kx, ky, fx, fy, 1.2, "#0c0c10");          // Kontur
+  seg(hx, hy, kx, ky, 1.1, hose); seg(kx, ky, fx, fy, .95, hose);
+  seg(hx - .4, hy + .5, kx - .3, ky, .3, licht); seg(kx - .3, ky, fx - .35, fy, .25, licht);
+  // Sneaker: weiss, rote Ferse und Sohle, zeigt nach vorn (rechts)
+  const neig = laeuft ? (hebt > .2 ? -.25 * hebt : st * .12) : 0;
+  g.save(); g.translate(fx, fy + .2); g.rotate(neig);
+  g.fillStyle = "#0c0c10"; g.fillRect(-1.6, -1.15, 4.4, 2.1);
+  g.fillStyle = hinten ? "#d8d8dc" : "#f6f6f6"; g.fillRect(-1.35, -.9, 3.9, 1.35); g.fillRect(1.5, -.6, 1.3, 1.05);
+  g.fillStyle = "#d83030"; g.fillRect(-1.35, -.9, .9, 1.35); g.fillRect(-1.35, .45, 4.15, .3);
+  g.fillStyle = "#9a9aa4"; g.fillRect(.2, -.9, 1.1, .25);
+  g.restore();
+}
 function hero_draw(t) {
   const x = Math.round(hero.x), y = Math.round(hero.y), sp = hero.dir < 0;
   const walking = hero.path.length > 0;
   const sleeping = !(S && S.fronius_ok) && !walking;
-  if (HELD_FR.length) {
-    const schritt = walking ? [0, 1, 2, 1][Math.floor(t * 8) % 4] : 1;
-    const bild = HELD_FR[schritt];
-    const h = HELD_H, w = h * bild.width / bild.height;
-    const wipp = walking && schritt !== 1 ? 0 : walking ? -.6 : Math.sin(t * 2) * .15;   // beim Durchschwung höher, im Stand atmen
-    g.save(); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
-    g.translate(x, y + wipp); if (sp) g.scale(-1, 1);
-    g.drawImage(bild, -w / 2, -h, w, h);
+  if (HELD_IMG.complete && HELD_IMG.naturalWidth) {
+    const iw = HELD_IMG.naturalWidth, ih = HELD_IMG.naturalHeight, h = HELD_H, w = h * iw / ih, cut = Math.round(ih * HELD_HUEFTE);
+    const ph = t * 8, wipp = walking ? -Math.abs(Math.cos(ph)) * .5 : Math.sin(t * 2) * .12;
+    const hueftY = -h * (1 - HELD_HUEFTE) - .4;
+    g.save(); g.translate(x, y); if (sp) g.scale(-1, 1);
+    heldBein(-.9, hueftY + wipp, ph + Math.PI, walking, true);                      // hinteres Bein
+    heldBein(.6, hueftY + wipp, ph, walking, false);                                // vorderes Bein
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
+    g.drawImage(HELD_IMG, 0, 0, iw, cut, -w / 2, -h + wipp, w, h * HELD_HUEFTE);    // Oberkörper aus Patricks Zeichnung
     g.restore();
   }
   if (sleeping) {
@@ -2078,7 +2130,6 @@ Object.assign(SPR, {
     for (let i = 0; i < 4; i++) hr(x - 5 + i * 1.2, y - 3.5, .5, 2.5, "#16161c");
     hr(x + 4, y - 3.5, .5, .5, "#3399ff"); if (Math.sin(t * (3 + cpu * .1)) > .3) hr(x + 2.5, y - 3.5, .5, .5, "#ffaa33");
     hr(x + 6, y - 2, 4, .5, "#444444");
-    ptext(g, "HOMI", x - 7, y - 12, "#35e0d8");
     if ((sv.temp_c || 0) > 60) for (let i = 0; i < 3; i++) hr(x - 4 + i * 4 + Math.sin(t * 3 + i), y - 7 - ((t * 6 + i * 2) % 4), .5, .5, "#ff9966");
   },
   unbekannt(x, y, t) {
