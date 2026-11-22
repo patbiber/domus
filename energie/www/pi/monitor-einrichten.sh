@@ -27,6 +27,13 @@ apt-get install -y -q --no-install-recommends cage wlr-randr curl unattended-upg
 apt-get install -y -q --no-install-recommends chromium || apt-get install -y -q --no-install-recommends chromium-browser
 BROWSER=$(command -v chromium || command -v chromium-browser)
 
+echo "== Browser-Richtlinie: keine Übersetzungs-Leiste, keine Hinweise"
+mkdir -p /etc/chromium/policies/managed
+cat >/etc/chromium/policies/managed/homi-monitor.json <<'JSON'
+{"TranslateEnabled": false, "DefaultBrowserSettingEnabled": false, "PasswordManagerEnabled": false,
+ "AutofillAddressEnabled": false, "PromotionsEnabled": false, "MetricsReportingEnabled": false}
+JSON
+
 echo "== Startskript"
 cat >/usr/local/bin/homi-monitor <<EOF
 #!/bin/bash
