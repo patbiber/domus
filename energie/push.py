@@ -10,6 +10,7 @@ Aufruf:
   push.py prognose                    19:00 (homi-prognose.service): Solarprognose für morgen, Minuspreise morgen
   push.py ausfall                     alle 5 min (Timer homi-push-ausfall): homi, Fronius oder Dienste ausgefallen?
                                       Server: RAM/Disk ab 85 %, CPU 10 min über 95 %
+                                      Claude Code: abgemeldet, Anmeldung läuft in 3 Tagen ab, tmux-Sitzung fehlt
   push.py kuehlschrank                jede Minute (Timer homi-push-kuehlschrank): Kühlschranktür seit 2 min offen?
   push.py wochenbericht               Montag 08:00 (homi-wochenbericht.service): die letzte Woche in einem Satz
   push.py test                        Testnachricht an die Geräte, die auf der Seite «Test» gedrückt haben
@@ -208,6 +209,42 @@ def wochenbericht():
     an_alle("wochenbericht", f"📊 Deine Woche: Bilanz {vz}CHF {abs(w['saldo_chf']):.2f}", text, url="/#verlauf", ttl=24 * 3600)
 
 
+def claude_pruefen():
+    """Claude Code auf dem NUC (für Remote Control vom Handy): angemeldet, tmux-Sitzung «claude» läuft,
+    Anmeldung läuft nicht in den nächsten 3 Tagen ab (sie hat ein festes Ablaufdatum, dann braucht es claude auth login)."""
+    probleme = {}
+    try:                                                        # nur auf dem NUC prüfen (Rolle «haupt»), nicht auf der Reserve
+        with open("/var/lib/domus/rolle", encoding="utf-8") as f:
+            if f.read().strip() not in ("", "haupt"):
+                return probleme
+    except OSError:
+        pass
+    claude = os.path.expanduser("~/.local/bin/claude")
+    if not os.path.exists(claude):
+        return probleme
+    neu_anmelden = "Auf dem NUC «claude auth login» eingeben und im Browser bestätigen."
+    try:
+        r = subprocess.run([claude, "auth", "status"], capture_output=True, text=True, timeout=30)
+        st = json.loads(r.stdout)
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        st = None
+    if not st or not st.get("loggedIn"):
+        probleme["claude_anmeldung"] = ("Die Claude-Anmeldung", "Claude Code auf dem NUC ist abgemeldet – Remote Control vom Handy geht nicht. " + neu_anmelden)
+    elif st.get("loginExpiresAt"):
+        try:
+            ablauf = datetime.fromisoformat(st["loginExpiresAt"].replace("Z", "+00:00"))
+            tage = (ablauf.timestamp() - time.time()) / 86400
+            if tage < 3:
+                wann = ablauf.astimezone().strftime("%d.%m. um %H:%M")
+                probleme["claude_ablauf"] = ("Die Claude-Anmeldung", f"Die Anmeldung von Claude Code auf dem NUC läuft am {wann} ab. " + neu_anmelden)
+        except ValueError:
+            pass
+    if subprocess.run(["tmux", "has-session", "-t", "claude"], capture_output=True).returncode:
+        probleme["claude_sitzung"] = ("Die Claude-Sitzung", "Die Claude-Sitzung auf dem NUC (tmux «claude») läuft nicht. "
+                                      "Neu starten: systemctl --user restart claude-sitzung")
+    return probleme
+
+
 def ausfall():
     """Meldet einen Ausfall erst, wenn er 15 min (Fronius tagsüber: 30 min) anhält, und dann die Erholung."""
     datei = os.path.join(PUSH, "ausfall.json")
@@ -244,6 +281,7 @@ def ausfall():
     # Anmeldedienst der Kunden-Instanzen (läuft auf dem Host, nicht im Status von homi enthalten)
     if subprocess.run(["systemctl", "is-active", "--quiet", "homi-login.service"]).returncode:   # System-Dienst
         probleme["dienst_homi-login"] = ("Die Anmeldung (homi-login)", "Die Anmeldung für <name>.homi.solar läuft nicht – niemand kann sich anmelden.")
+    probleme.update(claude_pruefen())
     neu = {}
     for k, (wer, text) in probleme.items():
         seit = zustand.get(k, {}).get("seit", jetzt)
