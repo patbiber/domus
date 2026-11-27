@@ -171,7 +171,7 @@ function junge(g, pose) {
 const GIRLY = { name: "girly", x0: -7, x1: 7, oben: 19, posen: ["normal", "jubel"] };
 function girly(g, pose) {
   const k = { cx: .7, cy: -14.85, rx: 2.55, ry: 2.8 };
-  const HAAR = ["#f2c446", "#c8922a", "#fff0a0"], ROSA = ["#ff7ac0", "#d8509a", "#ffb4dc"], MASCHE = ["#ff4fa0", "#c82a78", "#ff9ad0"];
+  const HAAR = ["#8a5630", "#5c361a", "#b8834e"], ROSA = ["#ff7ac0", "#d8509a", "#ffb4dc"], MASCHE = ["#ff4fa0", "#c82a78", "#ff9ad0"];
   const jubel = pose === "jubel";
   if (jubel) arm(g, [[-1.2, -11.0], [-2.6, -12.6], [-2.6, -14.4]], HAUT_H, HAUT_H, { r: .48, hr: .45 });
   else arm(g, [[-1.25, -10.8], [-1.75, -9.4], [-1.5, -8.2]], HAUT_H, HAUT_H, { r: .48, hr: .45 });

@@ -1181,6 +1181,17 @@ function chatter() {
   const rp = S.tarif && S.tarif.rueckliefer_chf_kwh != null ? (S.tarif.rueckliefer_chf_kwh * 100).toFixed(0) : "?";
   const big = devices.filter(d => !REST_IDS.includes(d.id)).sort((a, b) => b.w - a.w)[0];
   const lines = [];
+  if (wetter && wetter.temp_c != null) {
+    const art = wetterArt(), tc = Math.round(wetter.temp_c);
+    if (art === "regen") lines.push(["Es regnet. Die Panels bekommen eine Gratis-Wäsche.", "#aaddff"], [`Regen bei ${tc} °C. Heute ist Indoor-Tag.`, "#aaddff"]);
+    if (art === "schnee") lines.push(["Es schneit! Schnee auf den Panels heisst: Pause für die Sonne.", "#ffffff"], ["Schnee! Wer baut den ersten Schneemann?", "#ffffff"]);
+    if (art === "nebel") lines.push(["Nebel über dem See. Die Panels sehen heute nicht weit.", "#dddddd"]);
+    if (art === "gewitter") lines.push(["Gewitter! Alle bleiben schön drinnen.", "#ffffaa"]);
+    if (art === "bedeckt") lines.push(["Grauer Himmel. Die Panels geben trotzdem ihr Bestes.", "#cccccc"]);
+    if (tc <= 0) lines.push([`Draussen ${tc} °C. Mütze auf, Holzhacker!`, "#bfe4ff"]);
+    if (tc >= 28) lines.push([`${tc} °C! Die Panels schwitzen, die Glace schmilzt.`, "#ffb070"]);
+    if (wetter.wind_kmh >= 40) lines.push([`Sturm mit ${Math.round(wetter.wind_kmh)} km/h! Hoffentlich halten die Panels.`, "#aaddff"]);
+  }
   if (S.einspeisung_w > 200) lines.push(
     [`Wir exportieren Sonne! Die GWS zahlt ${rp} Rappen pro kWh.`], [`Ha! Der Zähler dreht rückwärts.`],
     [`GWS: Danke für die ${fmtW(S.einspeisung_w)}!`, "#ffffff"], [`Das Sparschwein wird fett. Oink!`, "#ff99cc"]);
@@ -1386,8 +1397,9 @@ function seeGlitzer(t, sx) {
   for (let i = 0; i < 18; i++) { const x = sx + Math.sin(i * 7.3) * (8 + i * .8), y = 106 + (i * 1.37 % 22); if (Math.sin(t * 3 + i * 2.1) > .55) hr(x, y, i % 3 ? .5 : 1, .5, "#ffffff"); }
 }
 
-function wolke(x, y, s, night) {
-  const c1 = night ? "#353552" : "#ffffff", c2 = night ? "#262640" : "#d7e3f3";
+function wolke(x, y, s, night, grau = 0) {
+  let c1 = night ? "#353552" : "#ffffff", c2 = night ? "#262640" : "#d7e3f3";
+  if (grau) { c1 = farbeMisch(c1, night ? "#2a2a3a" : "#9aa2ae", grau); c2 = farbeMisch(c2, night ? "#1e1e2c" : "#7a828e", grau); }
   scheibe(x + 1 * s, y + 1.5 * s, 2.5 * s, c2); scheibe(x + 9 * s, y + 1.5 * s, 3 * s, c2);
   scheibe(x + 4 * s, y - .5 * s, 3.5 * s, c1); scheibe(x + 8 * s, y + .5 * s, 3 * s, c1); scheibe(x + 1.5 * s, y + 1 * s, 2.2 * s, c1);
   hr(x - 1 * s, y + 2 * s, 13 * s, 1.5 * s, c2);
@@ -1409,7 +1421,7 @@ function sky(t, ok) {
       for (let k = 0; k < 12; k++) hr(shooting.x + shooting.s * 60 - k, shooting.y + shooting.s * 20 - k * .35, .5, .5, k ? "#aaaacc" : "#ffffff");
       if (shooting.s >= 1) shooting = null;
     }
-    wolke((t * 2) % (W + 60) - 40, -4, 1.2, true);
+    wetterHimmel(t, true);
     return;
   }
   const frac = clamp((std - 6) / 14.5, 0, 1);
@@ -1427,9 +1439,97 @@ function sky(t, ok) {
   hr(sx - 2, sy + 1.5, 4, .5, "#8a5a00"); hr(sx - 2.5, sy + 1, .5, .5, "#8a5a00"); hr(sx + 2, sy + 1, .5, .5, "#8a5a00"); // Lächeln
   hr(sx - 3.5, sy, 1, .5, "#ff9a5a"); hr(sx + 2.5, sy, 1, .5, "#ff9a5a");                           // Bäckchen
   if (Math.random() < pv / 5000) particles.push({ k: "beam", x: sx, y: sy, tx: 120 + rnd(-50, 50), ty: 31, s: 0 });
-  wolke((t * 4) % (W + 60) - 40, -8, 1.3, false);
-  wolke((t * 2.5 + 170) % (W + 80) - 50, 18, .9, false);
-  wolke((t * 1.6 + 60) % (W + 90) - 60, -16, .7, false);
+  wetterHimmel(t, false);
+}
+
+// --- Wetter (seit 26.11.2026): aktuelles Wetter von Open-Meteo über /api/prognose (WMO-Code, Temperatur, Wind)
+let wetter = null;
+async function pollWetter() {
+  try { const r = await fetch("api/prognose", { cache: "no-store" }); if (!r.ok) return; const p = await r.json(); wetter = (p && p.wetter) || null; } catch {}
+}
+function wetterArt() {
+  const c = wetter && wetter.code;
+  if (c == null) return "klar";
+  if (c >= 95) return "gewitter";
+  if ((c >= 71 && c <= 77) || c === 85 || c === 86) return "schnee";
+  if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82)) return "regen";
+  if (c === 45 || c === 48) return "nebel";
+  return c === 3 ? "bedeckt" : c === 2 ? "wolkig" : "klar";
+}
+function wetterStaerke() {                         // 0.35 leicht … 1 stark
+  const c = wetter && wetter.code;
+  if ([51, 56, 61, 66, 71, 77, 80, 85].includes(c)) return .35;
+  if ([53, 63, 73, 81].includes(c)) return .65;
+  return 1;
+}
+const wetterNass = () => ["regen", "gewitter"].includes(wetterArt());
+const windF = () => clamp(((wetter && wetter.wind_kmh) || 5) / 15, .4, 4);
+function wetterHimmel(t, night) {
+  const art = wetterArt(), wf = windF();
+  const trueb = { klar: 0, wolkig: 0, bedeckt: .35, nebel: .3, regen: .5, schnee: .4, gewitter: .65 }[art];
+  if (trueb) { g.fillStyle = night ? `rgba(10,10,22,${trueb * .6})` : `rgba(120,128,142,${trueb})`; g.fillRect(-10, -OY - 5, W + 20, H + 10); }
+  const grau = { klar: 0, wolkig: .1, bedeckt: .55, nebel: .4, regen: .75, schnee: .45, gewitter: 1 }[art];
+  const viele = { klar: 3, wolkig: 6, bedeckt: 10, nebel: 4, regen: 11, schnee: 10, gewitter: 12 }[art];
+  const W0 = [[4, -8, 1.3], [2.5, 18, .9], [1.6, -16, .7], [3.2, 4, 1.1], [2.1, -22, 1.4], [3.7, 10, .8], [2.8, -12, 1.6], [1.9, 24, 1], [3.4, -2, 1.5], [2.3, -19, 1.2], [3, 14, 1.3], [2.6, -6, 1.7]];
+  for (let i = 0; i < viele; i++) {
+    const [v, y, sk] = W0[i], sp = (night ? v * .5 : v) * wf;
+    wolke((t * sp + i * 97) % (W + 90) - 60, y, sk, night, grau);
+  }
+  if (art === "nebel") for (let k = 0; k < 5; k++) {
+    g.fillStyle = `rgba(${night ? "70,74,90" : "232,236,240"},${.4 + .08 * Math.sin(t * .3 + k)})`;
+    g.fillRect(-10 + Math.sin(t * .1 + k) * 8, 62 + k * 10, W + 20, 9);
+  }
+}
+// Niederschlag vor allem anderen, aber nicht im Haus (Dach und Fassade halten trocken)
+const imHaus = (x, y) => (x >= 14 && x <= 226 && y > dach(x) && y < 50) || (x >= 24 && x <= 216 && y >= 50 && y < 132);
+let blitz = 0, blitzX = 0;
+function wetterVorne(t, dt) {
+  const art = wetterArt(), st = wetterStaerke(), wf = windF();
+  if (art === "regen" || art === "gewitter") {
+    const n = Math.round(160 * st), schraeg = .12 * wf;
+    for (let i = 0; i < n; i++) {
+      const v = 95 + (i % 7) * 9, boden = 134 + (i * 7 % 13), hoehe = boden + OY + 10;
+      const y = (t * v + i * 37.7) % hoehe - OY - 10, x = ((i * 73.13) % (W + 40)) - 20 + (y + OY) * schraeg;
+      if (imHaus(x, y) || imHaus(x - 2 * schraeg, y - 2)) continue;
+      if (y > boden - 1.5) { hr(x - .5, boden, .5, .5, "#c8dcf0"); hr(x + .5, boden, .5, .5, "#c8dcf0"); continue; }   // Spritzer
+      g.fillStyle = "rgba(190,215,245,0.75)"; g.fillRect(x, y, .5, 2.5); g.fillRect(x - schraeg, y - 1, .5, 1);
+    }
+  }
+  if (art === "schnee") {
+    const n = Math.round(130 * st);
+    for (let i = 0; i < n; i++) {
+      const v = 9 + (i % 5) * 3, boden = 134 + (i * 7 % 13), hoehe = boden + OY + 10;
+      const y = (t * v + i * 41.3) % hoehe - OY - 10, x = ((i * 61.7) % (W + 40)) - 20 + Math.sin(t * .8 + i) * 2.5 + (y + OY) * .06 * wf;
+      if (imHaus(x, y)) continue;
+      hr(x, y, i % 4 ? .5 : 1, i % 4 ? .5 : 1, "#ffffff");
+    }
+    for (let x = 14; x < 226; x += .5) {                                                   // Schneekappe auf dem Dach, etwas wellig
+      const d = 1.5 + .6 * Math.sin(x * 1.7) * Math.sin(x * .45);
+      hr(x, dach(x) - d, .5, d + 1, "#ffffff"); if ((x * 2) % 5 === 0) hr(x, dach(x) + 1, .5, .5, "#dfe8f4");
+    }
+    for (let i = 0; i < 140; i++) { const x = (i * 47.3) % W, y = 133 + (i * 3.7) % 17; hr(x, y, i % 3 ? 1 : 1.5, .5, "#f4f8ff"); }   // Schnee auf der Wiese
+  }
+  if (art === "nebel") for (let k = 0; k < 3; k++) {                                  // Bodennebel vor dem Haus
+    g.fillStyle = `rgba(${isNight() ? "70,74,90" : "236,240,244"},${.16 + .05 * Math.sin(t * .4 + k * 2)})`;
+    g.fillRect(-10 + Math.sin(t * .15 + k) * 10, 136 + k * 4, W + 20, 5);
+  }
+  if (art === "gewitter") {
+    if (blitz <= 0 && Math.random() < .004) { blitz = .35; blitzX = rnd(30, 290); say(pick(["Blitz! Eins, zwei, drei… DONNER!", "Gewitter! Gut, dass homi alles im Blick hat.", "Boom! Das war kein Kurzschluss. Das war der Himmel."]), "#ffffaa", 3500); }
+    if (blitz > 0) {
+      blitz -= dt;
+      g.fillStyle = `rgba(255,255,240,${blitz * .9})`; g.fillRect(-10, -OY - 5, W + 20, H + 10);
+      if (blitz > .18) { let x = blitzX, y = -20; while (y < 40) { const nx = x + rnd(-4, 4), ny = y + rnd(4, 8); for (let k = 0; k < 1; k += .1) hr(x + (nx - x) * k, y + (ny - y) * k, .5, .5, "#ffffcc"); x = nx; y = ny; } }
+    }
+  }
+}
+// Temperatur oben rechts, klein im Pixel-Look
+function wetterAnzeige() {
+  if (!wetter || wetter.temp_c == null) return;
+  const art = wetterArt(), sym = { klar: "", wolkig: "", bedeckt: "", nebel: "Nebel ", regen: "Regen ", schnee: "Schnee ", gewitter: "Gewitter " }[art];
+  const txt = `${sym}${Math.round(wetter.temp_c)}°C`;
+  g.font = "bold 6px monospace"; g.textAlign = "right"; g.textBaseline = "top";
+  g.fillStyle = "rgba(0,0,0,0.55)"; g.fillText(txt, W - 3.5, -OY + 3.5);
+  g.fillStyle = wetter.temp_c < 0 ? "#bfe4ff" : wetter.temp_c >= 28 ? "#ffb070" : "#ffffff"; g.fillText(txt, W - 4, -OY + 3);
 }
 
 // --- Garten statt Strasse (seit 22.11.2026): Rasen mit Mähstreifen, Trittsteine, Beet, Gartenzwerg, Hecke, Baum je Jahreszeit ---
@@ -2138,7 +2238,7 @@ function familieDenken() {
     if (p.path.length || (p.akt && now < p.bis)) continue;
     p.akt = null;
     if (Math.random() < .3) continue;                                     // kurz herumstehen
-    const raus = !nacht && Math.random() < (p.id === "holzhacker" ? .65 : .45);
+    const raus = !nacht && Math.random() < (p.id === "holzhacker" ? .65 : .45) * (wetterNass() ? .3 : 1);   // bei Regen meist drinnen
     const innen = () => { const f = Math.random() < .5 ? 1 : 0; return [f ? rnd(70, 205) : rnd(40, 205), f]; };
     if (p.id === "holzhacker") {
       if (raus) wegFuer(p, KLOTZ.x - 6.3, 2, () => { p.dir = 1; tun(p, "holzen", rnd(10, 18))(); }, KLOTZ.y);
@@ -2863,12 +2963,14 @@ function frame(now) {
   holzplatz(t, night);
   leuteZeichnen(t);
   ereignisse(t, night, false);
+  wetterVorne(t, dt); wetterAnzeige();
   tweenStats(dt);
   requestAnimationFrame(frame);
 }
 
 say("Willkommen im Haus! Klick auf Verben und Dinge. Oder schau einfach zu.", "#ffff55", 6000);
 poll(); pollHist();
+pollWetter(); setInterval(pollWetter, 10 * 60 * 1000);
 // ---- App (PWA) und Push-Nachrichten
 const app = {
   reg: null, installEvent: null,
