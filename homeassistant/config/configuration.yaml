@@ -52,6 +52,33 @@ automation homi:                         # fest im YAML (nicht über die Oberfl�
             Achtung, der Strompreis ist jetzt negativ: minus
             {{ ((states('sensor.borsenpreis_day_ahead') | float(0)) | abs) | round(1) | string | replace('.', ' Komma ') }}
             Rappen pro Kilowattstunde. Jetzt Strom verbrauchen lohnt sich.
+  - id: holodeck_sensi_ruf
+    alias: Sensi ruft ins Holodeck
+    description: Meldet der Hue-Bewegungssensor «Sensi» im Büro Bewegung, sagt der Lautsprecher im Dachstock (Holodeck), dass jemand von den Bewohnern dich sehen möchte (Patrick 28.11.2026). Höchstens alle 10 Minuten, nur 07–22 Uhr. Stimme Google Translate (nur der Satz geht ans Internet).
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.buro_sensi_bewegung
+        from: "off"
+        to: "on"
+    conditions:
+      - condition: time
+        after: "07:00:00"
+        before: "22:00:00"
+      - condition: template                # höchstens alle 10 Minuten
+        value_template: >-
+          {{ this.attributes.last_triggered is none
+             or (now() - this.attributes.last_triggered).total_seconds() > 600 }}
+    actions:
+      - action: tts.speak
+        target:
+          entity_id: tts.google_ubersetzer_en_com_google_translate_en_com
+        data:
+          media_player_entity_id: media_player.dachstock_holodeck
+          language: de
+          message: >-
+            Achtung, Holodeck: Jemand von den Bewohnern hat das Bedürfnis, dich zu sehen.
+            Bitte ins Büro kommen.
 script: !include scripts.yaml
 scene: !include scenes.yaml
 
