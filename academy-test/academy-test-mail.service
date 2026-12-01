@@ -1,0 +1,6 @@
+[Unit]
+Description=EnergyHub Academy Test-Site: Mails verschicken (nur an Admins)
+
+[Service]
+Type=oneshot
+ExecStart=%h/domus/academy/academy-mail.py test

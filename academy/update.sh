@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
-# Academy neu bauen und starten (nach Änderungen in ./repo). Prüft danach /healthz.
+# Live-Academy (academy.biber.solar) auf den freigegebenen Stand bringen, neu bauen und starten. Prüft danach /healthz.
+# Ablauf: entwickeln in ./repo (Branch main) → Test-Site test.academy.biber.solar (../academy-test/update.sh)
+#         → nach Patricks «ok»: git -C repo branch -f freigegeben main && ./update.sh
 set -euo pipefail
 cd "$(dirname "$0")"
+git -C live checkout -q --detach freigegeben
+echo "Live-Stand: $(git -C live log --oneline -1)"
 docker compose build --pull -q
 docker compose up -d
 for i in $(seq 1 20); do

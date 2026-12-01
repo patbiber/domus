@@ -7,7 +7,7 @@
 services:
   academy:
     container_name: academy
-    build: ./repo
+    build: ./live                      # freigegebener Stand (Git-Worktree auf Branch «freigegeben»); Entwicklung in ./repo → Test-Site
     image: academy:local
     restart: unless-stopped
     user: "1000:1000"                  # wie claude auf dem Host, damit academy-mail.py den Ausgang leeren kann

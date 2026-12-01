@@ -1,0 +1,10 @@
+# Startet academy-test-mail.service, sobald die Test-Site eine Mail in den Ausgang legt (verschickt nur an Admins)
+[Unit]
+Description=EnergyHub Academy Test-Site: Mail-Ausgang beobachten
+
+[Path]
+PathExistsGlob=%h/domus/academy-test/data/outbox/*.json
+Unit=academy-test-mail.service
+
+[Install]
+WantedBy=default.target

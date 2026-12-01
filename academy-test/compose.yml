@@ -1,0 +1,41 @@
+# Test-Site der EnergyHub Academy: https://test.academy.biber.solar (seit 01.12.2026)
+# Baut aus der Arbeitskopie ../academy/repo (Branch main, auch nicht committete Änderungen) – die echte Academy baut nur
+# aus dem freigegebenen Stand (../academy/live). Eigene Daten in ./data (frische Datenbank, keine echten Mitglieder).
+# Mails: nur an die Admins (ACADEMY_ADMINS), Betreff mit [TEST]; alles andere bleibt in data/outbox/blocked
+# (academy-test-mail.path → ../academy/academy-mail.py test). Keine Besucherstatistik (Umami zählt nur academy.biber.solar).
+# Neu bauen und starten: ./update.sh
+services:
+  academy-test:
+    container_name: academy-test
+    build: ../academy/repo
+    image: academy:test
+    restart: unless-stopped
+    user: "1000:1000"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      ACADEMY_URL: https://test.academy.biber.solar
+      ACADEMY_DATA: /data
+      ACADEMY_ADMINS: ${ACADEMY_ADMINS}
+      ACADEMY_WHATSAPP_CHANNEL: ${ACADEMY_WHATSAPP_CHANNEL:-}
+    volumes:
+      - ./data:/data
+    networks:
+      - proxy_default
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+    logging:                           # Docker-Log begrenzen: höchstens 3 × 10 MB
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  proxy_default:
+    external: true
