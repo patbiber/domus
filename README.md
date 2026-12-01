@@ -563,7 +563,7 @@ kunden/kunde.py entfernen sonnenhof --ja         # Konfiguration, Passwort, Zert
   (`academy-test/update.sh`), hat eigene Daten (`academy-test/data`, frische Datenbank, keine echten Mitglieder), ist nie
   indexiert, Umami zählt dort nicht, und Mails gehen nur an die Admins mit «[TEST]» im Betreff (`academy-test-mail.path` →
   `academy-mail.py test`, sonst nach `outbox/blocked`). Die echte Academy baut nur aus dem Branch `freigegeben`
-  (Git-Worktree `academy/live`): nach Patricks «ok» `git -C academy/repo branch -f freigegeben main && academy/update.sh`. Login per Mail-Code, Beitritt mit Profil und Fähigkeiten, Freigabe durch Admin
+  (Git-Worktree `academy/live`): nach Patricks «ok» `git -C academy/repo branch -f freigegeben main && academy/update.sh`. Login per Mail-Code oder freiwilligem Passwort (seit 01.12.2026, scrypt, Sperre nach 5 Fehlversuchen), Beitritt mit Profil und Fähigkeiten, Freigabe durch Admin
   (`ACADEMY_ADMINS` in `.env`), Lektionen EN/FR als Markdown (`repo/content`), Quiz, Bestätigung der Präsenzteile,
   Admin-Übersicht mit Filtern und CSV, News mit «Share on WhatsApp» (Kanal-Link `ACADEMY_WHATSAPP_CHANNEL`),
   Fragen pro Lektion (Trainer antwortet), Themen-Voting (`/topics`), Push-Meldungen ans Handy (Web Push, Schlüssel
