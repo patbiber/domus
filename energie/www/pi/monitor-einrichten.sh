@@ -1,12 +1,14 @@
 #!/bin/bash
 # homi-Monitor: richtet einen Raspberry Pi (Raspberry Pi OS Lite, Bookworm oder Trixie) als Anzeige ohne Bedienung ein.
 # Zeigt http://192.168.1.23:8099/monitor.html im Vollbild (cage + Chromium); nachts Ruhe: Browser beendet, Bildschirm aus.
+# Umschaltbar in der Retro-Webseite (Kachel «Gang-Monitor»): homi-Haus oder Logstalgia mit den Live-Zugriffen aller Seiten.
 # Aufruf auf dem Pi (als normaler Benutzer mit sudo):
 #   curl -fsSL http://192.168.1.23:8099/pi/monitor-einrichten.sh | sudo bash
 # Mehrfach ausführen schadet nicht. Anleitung: monitor/README.md im domus-Repo.
 set -euo pipefail
 
 URL="${HOMI_URL:-http://192.168.1.23:8099/monitor.html}"
+BASIS="${URL%/*}"              # http://192.168.1.23:8099 – /api/monitor (Anzeige), /api/logstrom (Logstalgia)
 AUS="${HOMI_AUS:-22}"          # Nachtruhe ab … Uhr
 AN="${HOMI_AN:-6}"             # … und wieder an
 NUTZER="${HOMI_NUTZER:-${SUDO_USER:-homi}}"
@@ -23,7 +25,7 @@ echo "== Zeitzone und Pakete"
 timedatectl set-timezone Europe/Zurich
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
-apt-get install -y -q --no-install-recommends cage wlr-randr curl unattended-upgrades fonts-dejavu-core
+apt-get install -y -q --no-install-recommends cage wlr-randr curl unattended-upgrades fonts-dejavu-core logstalgia xwayland
 apt-get install -y -q --no-install-recommends chromium || apt-get install -y -q --no-install-recommends chromium-browser
 BROWSER=$(command -v chromium || command -v chromium-browser)
 
@@ -52,13 +54,34 @@ while /usr/local/bin/homi-nachtruhe; do sleep 30; done
 EOF
 chmod 755 /usr/local/bin/homi-nachtruhe /usr/local/bin/homi-nacht
 
+echo "== Logstalgia: Live-Zugriffe aller Seiten auf dem NUC (ein Schläger je Seite)"
+cat >/usr/local/bin/homi-logstalgia <<EOF
+#!/bin/bash
+# läuft in cage über Xwayland (Logstalgia braucht OpenGL über X); endet, wenn der Strom von homi abreisst
+export SDL_VIDEODRIVER=x11
+# rechts je Seite ein Feld (Pfade beginnen mit der Seite, energie/homi/logstrom.py), ein Schläger je Seite
+{ curl -sN --no-buffer "$BASIS/api/logstrom"; pkill -x logstalgia; } | logstalgia -f -x --sync \\
+  --paddle-mode vhost --disable-progress -u 10 --title "homi 64 - Zugriffe live" \\
+  -g 'Academy,URI=^/(test\\.)?academy/,30,f3ab3c' -g 'biber.solar + homi.solar,URI=^/(test\\.)?(biber|homi)\\.solar/,25,66ff66' \\
+  -g 'homi,URI=^/(home|energy|[a-z0-9-]+\\.homi)/,15,7abfff' -g 'Fremde (Scanner),URI=^/fremd/,10,ff5555' -
+EOF
+chmod 755 /usr/local/bin/homi-logstalgia
+
 echo "== Startskript"
 cat >/usr/local/bin/homi-monitor <<EOF
 #!/bin/bash
-# startet den Browser im Vollbild; läuft auf tty1 nach der automatischen Anmeldung
+# startet die Anzeige im Vollbild – homi-Haus im Browser oder Logstalgia (umschaltbar in der Retro-Webseite);
+# läuft auf tty1 nach der automatischen Anmeldung
 URL="$URL"
-/usr/local/bin/homi-nachtruhe && exec cage -s -- /usr/local/bin/homi-nacht   # nachts nur ein leerer, ausgeschalteter Bildschirm
+IST=/run/user/$UID_N/homi-anzeige                               # was gerade läuft (liest homi-anzeige-wache)
+if /usr/local/bin/homi-nachtruhe; then                          # nachts nur ein leerer, ausgeschalteter Bildschirm
+  echo nacht >\$IST; exec cage -s -- /usr/local/bin/homi-nacht
+fi
 until curl -fs -o /dev/null -m 5 "\$URL"; do sleep 5; done      # warten, bis Netz und homi da sind
+if curl -fs -m 5 "$BASIS/api/monitor" | grep -q '"anzeige": "logstalgia"'; then
+  echo logstalgia >\$IST; exec cage -s -- /usr/local/bin/homi-logstalgia
+fi
+echo haus >\$IST
 exec cage -s -- $BROWSER --kiosk --noerrdialogs --disable-infobars --no-first-run --incognito \\
   --disable-translate --disable-features=Translate,TranslateUI --check-for-update-interval=31536000 \\
   --disk-cache-size=1 --password-store=basic --ozone-platform=wayland --renderer-process-limit=2 --autoplay-policy=no-user-gesture-required "\$URL"
@@ -74,6 +97,32 @@ if [ "\$1" = an ] && /usr/local/bin/homi-nachtruhe; then touch \$XDG_RUNTIME_DIR
 for o in \$(wlr-randr 2>/dev/null | grep -E '^[^ ]' | cut -d' ' -f1); do wlr-randr --output "\$o" \$S; done
 EOF
 chmod 755 /usr/local/bin/homi-bildschirm
+
+echo "== Umschalten: alle 5 s fragen, was die Retro-Webseite will; bei einem Wechsel die Anzeige neu starten"
+cat >/usr/local/bin/homi-anzeige-wache <<EOF
+#!/bin/bash
+IST=/run/user/$UID_N/homi-anzeige
+while sleep 5; do
+  ist=\$(cat \$IST 2>/dev/null)
+  soll=\$(curl -fs -m 4 "$BASIS/api/monitor?ist=\${ist:-aus}" | grep -o '"anzeige": "[a-z]*"' | cut -d'"' -f4) || continue
+  [ -n "\$soll" ] && [ -n "\$ist" ] && [ "\$ist" != nacht ] && [ "\$soll" != "\$ist" ] && pkill -x cage
+done
+EOF
+chmod 755 /usr/local/bin/homi-anzeige-wache
+cat >/etc/systemd/system/homi-anzeige-wache.service <<EOF
+[Unit]
+Description=homi-Monitor: Anzeige umschalten (homi-Haus / Logstalgia)
+After=network-online.target
+[Service]
+User=$NUTZER
+ExecStart=/usr/local/bin/homi-anzeige-wache
+Restart=always
+RestartSec=10
+[Install]
+WantedBy=multi-user.target
+EOF
+systemctl daemon-reload
+systemctl enable homi-anzeige-wache.service
 
 echo "== Automatische Anmeldung auf tty1, Browser startet von selbst"
 mkdir -p /etc/systemd/system/getty@tty1.service.d
@@ -124,5 +173,6 @@ fi
 echo
 echo "Fertig. Der Pi startet jetzt neu und zeigt danach: $URL"
 echo "Bildschirm von Hand: homi-bildschirm aus | homi-bildschirm an"
+echo "Anzeige umschalten: Retro-Webseite, Kachel «Gang-Monitor» (homi-Haus / Logstalgia)"
 sleep 3
 systemctl reboot

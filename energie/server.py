@@ -19,6 +19,9 @@ Endpunkte:
   /api/lautsprecher  Cast-Lautsprecher (Status); nur home.biber.solar und direkt im Heimnetz (Monitor im Gang)
   /api/sicherheit  Sicherungen: letzter Abgleich, Backups, GitHub-Upload; nur home.biber.solar
   /api/reserve  Reserve-PC: Knopf «Reserve Server On» (dauerhaft an statt nur über Mittag); nur home.biber.solar; POST {"dauerhaft": true|false}
+  /api/monitor  Gang-Monitor: Anzeige homi-Haus oder Logstalgia; POST {"anzeige": "haus"|"logstalgia"} nur Retro;
+                der Pi fragt mit ?ist=… und meldet, was er zeigt
+  /api/logstrom  Live-Zugriffe aller Seiten (nginx) im Format von Logstalgia, nur für den Monitor-Pi (homi/logstrom.py)
   /api/heizung  Infrarotheizung (Tuya): Ist/Soll, Zeitplan, Solarwärme, nächster Wechsel; POST {"kuscheln": true|false}
   /api/verguetung  Abnahmevergütung ab 2027: Vergütungsmodelle je Quartal, Referenz-Marktpreis, Ausgleich der
                 Minimalvergütung, Abregelschwelle
@@ -46,7 +49,7 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-from homi import hue, lautsprecher, reserve, zustand
+from homi import hue, lautsprecher, logstrom, reserve, zustand
 from homi.amortisation import amort_cache, amortisation
 from homi.archiv import Archiv, archiv_aggregat
 from homi.berater import berater, berater_cache
@@ -66,6 +69,9 @@ from homi.verguetung import poll_verguetung, verguetung
 from homi.zuordnung import zuordnung
 from homi.wochenbericht import wochenbericht
 from homi.zustand import history, lock, state
+
+
+MONITOR_PI = ("192.168.1.30", "192.168.1.31")      # Monitor-Pi im Gang (Kabel, WLAN)
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -170,6 +176,25 @@ class Handler(SimpleHTTPRequestHandler):
             if self.host_name() not in ("home.biber.solar", "192.168.1.23"):   # Retro-Webseite und Monitor im Gang
                 return self.send_error(404)
             return self.send_json(lautsprecher.bericht())
+        if path == "/api/monitor":
+            if self.host_name() not in ("home.biber.solar", "192.168.1.23"):   # Retro-Webseite und Monitor im Gang
+                return self.send_error(404)
+            ist = parse_qs(urlsplit(self.path).query).get("ist", [None])[0] if self.client_address[0] in MONITOR_PI else None
+            return self.send_json(logstrom.bericht(ist))
+        if path == "/api/logstrom":
+            if self.client_address[0] not in MONITOR_PI + ("127.0.0.1",):
+                return self.send_error(404)
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.flush()
+            self.close_connection = True
+
+            def schreiben(b):
+                self.wfile.write(b)
+                self.wfile.flush()
+            return logstrom.strom(schreiben)
         if path == "/api/sicherheit":
             if self.host_name() != "home.biber.solar":      # nur in der Retro-Webseite
                 return self.send_error(404)
@@ -227,7 +252,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         """App-Push: {"aktion": "anmelden"|"abmelden"|"lesen"|"test", "abo": PushSubscription, "themen": [...]}"""
-        if self.path in ("/api/steuerung", "/api/geraete", "/api/heizung", "/api/kuehlschrank", "/api/reserve", "/api/push") and not self.eigene_herkunft():
+        if self.path in ("/api/steuerung", "/api/geraete", "/api/heizung", "/api/kuehlschrank", "/api/reserve", "/api/monitor", "/api/push") and not self.eigene_herkunft():
             print(f"Abgewiesen (fremde Herkunft): {self.path} Origin={self.headers.get('Origin')} "
                   f"Sec-Fetch-Site={self.headers.get('Sec-Fetch-Site')} Content-Type={self.headers.get('Content-Type')}", flush=True)
             return self.send_error(403)
@@ -241,6 +266,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self.post_kuehlschrank()
         if self.path == "/api/reserve":
             return self.post_reserve()
+        if self.path == "/api/monitor":
+            return self.post_monitor()
         if self.path != "/api/push":
             return self.send_error(405)
         try:
@@ -369,6 +396,20 @@ class Handler(SimpleHTTPRequestHandler):
         print(f"Reserve: {d}", flush=True)
         return self.send_json(antwort)
 
+    def post_monitor(self):
+        """Gang-Monitor umschalten: {"anzeige": "haus"|"logstalgia"} – nur Retro (home.biber.solar, mit Passwort)."""
+        if self.schalt_von() != "Retro":
+            return self.send_error(403)
+        try:
+            antwort = logstrom.setzen(self.json_body().get("anzeige"), "Retro")
+        except (ValueError, AttributeError):
+            return self.send_error(400)
+        except OSError as e:
+            print("Monitor:", e, flush=True)
+            return self.send_error(503)
+        print(f"Monitor: {antwort['anzeige']}", flush=True)
+        return self.send_json(antwort)
+
     def post_kuehlschrank(self):
         """Tür des Kühlschranks: {"tuer": "offen"|"zu"} – nur von Home Assistant (LG ThinQ), nicht über die Webseiten.
         Die Push-Warnung (Tür länger als 2 min offen) schickt push.py kuehlschrank (Timer, jede Minute)."""
@@ -421,4 +462,5 @@ if __name__ == "__main__":
     threading.Thread(target=poll_boerse, daemon=True).start()
     threading.Thread(target=poll_prognose, daemon=True).start()
     threading.Thread(target=poll, daemon=True).start()
+    logstrom.starten()
     ThreadingHTTPServer(("0.0.0.0", PORT), partial(Handler, directory=WWW)).serve_forever()

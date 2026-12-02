@@ -47,6 +47,7 @@ HEIZUNG_FILE = os.environ.get("HEIZUNG_FILE", "/data/heizung.json")
 
 STEUERUNG_FILE = os.environ.get("STEUERUNG_FILE", "/data/steuerung.json")
 RESERVE_FILE = os.environ.get("RESERVE_FILE", "/data/reserve.json")
+MONITOR_FILE = os.environ.get("MONITOR_FILE", "/data/monitor.json")      # Gang-Monitor: homi-Haus oder Logstalgia
 RESERVE_STATUS_FILE = os.environ.get("RESERVE_STATUS_FILE", "/data/reserve-status.json")
 SICHERHEIT_FILE = os.environ.get("SICHERHEIT_FILE", "/data/sicherheit-status.json")   # system/sicherheit-status.py (NUC)
 

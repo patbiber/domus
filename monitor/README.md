@@ -7,6 +7,15 @@ Die Anzeige ist **http://192.168.1.23:8099/monitor.html** (`energie/www/monitor.
 - **Oben links:** das Retro-Haus von homi mit allen Verbrauchern (`index.html?monitor`, auf Full HD 4-fach aufgelöst,
   ohne Schilder). Die Figur läuft herum und erzählt. **Oben rechts:** Sonne, Haus, Netz (klein), alle 10 s neu.
 - **Unten:** «Wer frisst den Strom?» – die Geräte aus dem Haus-Bild mit Watt und einem Spruch, keine Tipps.
+- **Umschalten auf Logstalgia:** In der Retro-Webseite (home.biber.solar, Reiter «System») hat die Kachel
+  «Gang-Monitor» die Knöpfe **HAUS** und **LOGSTALGIA**. Logstalgia zeigt alle Zugriffe auf die Webseiten des NUC live als
+  Ping-Pong: links die Besucher (IP-Adresse, letzter Teil auf 0 gekürzt), rechts je Seite ein Feld (Academy,
+  biber.solar + homi.solar, homi, Fremde/Scanner, Rest unter «Misc»), ein Schläger je Seite; 404 gelb, Fehler rot.
+  Der Pi fragt alle 5 s nach (`homi-anzeige-wache.service`) und wechselt innert etwa 10 s. Nachts ist trotzdem Ruhe.
+  - Datenweg: nginx schickt jede Anfrage zusätzlich per Syslog (UDP) an homi (`proxy/conf.d/01-logstrom.conf`,
+    172.18.0.1:5140, nur von den Containern erreichbar); homi kürzt die Adressen, lässt den Abfrageteil weg und gibt
+    die Zeilen nur an den Pi weiter (`/api/logstrom`, `energie/homi/logstrom.py`). Gespeichert wird nichts.
+  - Logstalgia läuft in cage über Xwayland (`/usr/local/bin/homi-logstalgia`); stats.biber.solar protokolliert nicht.
 - **Fusszeile:** homi sagt, was gerade los ist. Ohne Daten seit 2 Minuten blinkt sie rot.
 - **Minuspreis:** Bei negativem Börsenpreis blinkt oben ein Hinweis.
 - **Dauerbetrieb:**

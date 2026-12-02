@@ -388,6 +388,8 @@
       <div class="stat srv"><div class="k">homi-Server (unter der Treppe)</div><div class="v" id="s-srv">–</div><div class="s" id="s-srv2">&nbsp;</div></div>
       <div class="stat res" id="t-res" hidden title="Reserve-PC (domus2): läuft normal nur 30 Minuten über Mittag. Knopf an = läuft dauernd und übernimmt bei einem Ausfall des NUC."><div class="k">Reserve-Server</div><div class="v" id="s-res">–</div><div class="s" id="s-res2">&nbsp;</div><div class="s" id="s-res3">&nbsp;</div>
         <div class="g-knoepfe"><button type="button" id="b-reserve">RESERVE SERVER ON</button></div></div>
+      <div class="stat mon" id="t-mon" hidden title="Bildschirm im Gang (Raspberry Pi): das homi-Haus oder Logstalgia – alle Zugriffe auf die Webseiten des NUC live als Ping-Pong, ein Schläger je Seite. IP-Adressen gekürzt, nichts gespeichert."><div class="k">Gang-Monitor</div><div class="v" id="s-mon">–</div><div class="s" id="s-mon2">&nbsp;</div>
+        <div class="g-knoepfe"><button type="button" id="b-mon-haus" data-anzeige="haus">HAUS</button><button type="button" id="b-mon-log" data-anzeige="logstalgia">LOGSTALGIA</button></div></div>
     </div>
     <div class="charts">
       <div class="vg-kopf"><span class="vg-titel">VERBRAUCH GENAU</span>
@@ -878,6 +880,27 @@ $("b-reserve").addEventListener("click", async () => {
     if (!r.ok) throw new Error();
   } catch { b.textContent = "nur mit Passwort"; setTimeout(pollReserve, 2500); return; }
   pollReserve(); setTimeout(pollReserve, 5000); setTimeout(pollReserve, 70000);
+});
+
+// Gang-Monitor (Pi): homi-Haus oder Logstalgia (Live-Zugriffe aller Seiten); der Pi wechselt innert 5–10 s
+let monitor = null;
+async function pollMonitor() {
+  try { const r = await fetch("api/monitor", { cache: "no-store" }); if (!r.ok) return; monitor = await r.json(); } catch { return; }
+  $("t-mon").hidden = false;
+  const name = a => a === "logstalgia" ? "Zugriffe" : "Haus";
+  $("s-mon").textContent = name(monitor.anzeige);
+  $("s-mon2").textContent = !monitor.pi ? "⚠ Pi meldet sich nicht" : monitor.pi === "nacht" ? "Nachtruhe 22–6 Uhr, Bildschirm aus"
+    : monitor.pi !== monitor.anzeige ? "wechselt …" : monitor.anzeige === "logstalgia" ? "Logstalgia: alle Seiten live" : "homi-Haus im Gang";
+  for (const b of document.querySelectorAll("#t-mon button")) b.classList.toggle("an", b.dataset.anzeige === monitor.anzeige);
+}
+for (const b of document.querySelectorAll("#t-mon button")) b.addEventListener("click", async () => {
+  const alt = b.textContent; b.textContent = "…";
+  try {
+    const r = await fetch("api/monitor", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ anzeige: b.dataset.anzeige }) });
+    if (!r.ok) throw new Error();
+    b.textContent = alt;
+  } catch { b.textContent = "nur mit Passwort"; setTimeout(() => { b.textContent = alt; }, 2500); return; }
+  pollMonitor(); setTimeout(pollMonitor, 8000); setTimeout(pollMonitor, 15000);
 });
 
 // Verbraucher-Zuordnung (Schätzung aus dem Zähler): erkannte Heizleistung übernehmen, alle 30 Minuten
@@ -3081,6 +3104,7 @@ pollSteuerung(); setInterval(pollSteuerung, 15000);
 pollGeraete(); setInterval(pollGeraete, 15000);
 pollHeizung(); setInterval(pollHeizung, 30000);
 pollReserve(); setInterval(pollReserve, 30000);
+pollMonitor(); setInterval(pollMonitor, 30000);
 pollSicherheit(); setInterval(pollSicherheit, 60000);
 pollHue(); setInterval(pollHue, 15000);
 pollLsp(); setInterval(pollLsp, 20000);
