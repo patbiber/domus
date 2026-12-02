@@ -1,4 +1,4 @@
-# Ladenglocke am NUC: Home Assistant legt /config/klingel/jetzt an (shell_command.klingel_laden), dann klingelt es
+# Ladenglocke (spielt der Monitor-Pi): Home Assistant legt /config/klingel/jetzt an (shell_command.klingel_laden), dann klingelt es
 [Unit]
 Description=Ladenglocke: auf Klingel-Wunsch von Home Assistant warten
 

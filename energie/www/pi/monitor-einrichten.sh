@@ -146,6 +146,16 @@ usermod -aG video,render,input "$NUTZER" 2>/dev/null || true
 echo "== Ton: PipeWire mit Bluetooth (Lautsprecher koppeln: siehe monitor/README.md)"
 apt-get install -y -q --no-install-recommends pipewire pipewire-pulse wireplumber libspa-0.2-bluetooth pipewire-alsa alsa-utils
 loginctl enable-linger "$NUTZER"
+echo "== Ladenglocke (Sensor «Sensi» im Büro): der NUC ruft per SSH homi-klingel auf (domus: klingel/)"
+mkdir -p /usr/local/share/homi
+curl -fsSL "$BASIS/pi/ladenglocke.wav" -o /usr/local/share/homi/ladenglocke.wav
+cat >/usr/local/bin/homi-klingel <<EOF
+#!/bin/bash
+# spielt die Ladenglocke über den Standard-Ausgang (Bluetooth-Lautsprecher); höchstens 10 s
+export XDG_RUNTIME_DIR=/run/user/$UID_N
+exec timeout 10 pw-play /usr/local/share/homi/ladenglocke.wav 2>/dev/null
+EOF
+chmod 755 /usr/local/bin/homi-klingel
 if [ -n "${HOMI_LAUTSPRECHER:-}" ]; then   # MAC eines gekoppelten Bluetooth-Lautsprechers: alle 2 Minuten neu verbinden
   echo "*/2 * * * * root bluetoothctl info $HOMI_LAUTSPRECHER | grep -q \"Connected: yes\" || bluetoothctl connect $HOMI_LAUTSPRECHER >/dev/null 2>&1" >/etc/cron.d/homi-lautsprecher
 fi

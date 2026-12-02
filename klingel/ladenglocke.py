@@ -3,7 +3,7 @@
 
 Zwei leicht verstimmte Glöckchen werden beim Öffnen der Tür ein paar Mal unregelmässig angeschlagen, jedes mit den
 typischen unharmonischen Obertönen einer kleinen Glocke und langem Ausklingen. Nur Python-Standardbibliothek.
-Aufruf: python3 klingel/ladenglocke.py  →  klingel/ladenglocke.wav (Mono, 44,1 kHz, 16 bit, etwa 3 s)
+Aufruf: python3 klingel/ladenglocke.py  →  energie/www/pi/ladenglocke.wav (dort holt ihn der Monitor-Pi) (Mono, 44,1 kHz, 16 bit, etwa 3 s)
 """
 import math
 import os
@@ -59,4 +59,4 @@ def erzeugen(pfad):
 
 
 if __name__ == "__main__":
-    erzeugen(os.path.join(os.path.dirname(os.path.abspath(__file__)), "ladenglocke.wav"))
+    erzeugen(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "energie", "www", "pi", "ladenglocke.wav"))

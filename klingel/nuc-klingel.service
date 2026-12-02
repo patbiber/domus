@@ -1,10 +1,9 @@
-# Spielt die Ladenglocke über den Kopfhörer-/Lautsprecherausgang des NUC (ALSA, Karte PCH); siehe klingel/README.md
+# Ladenglocke: schickt den Klingel-Befehl per SSH an den Monitor-Pi im Gang; siehe klingel/README.md
 [Unit]
-Description=Ladenglocke über den Lautsprecher des NUC
+Description=Ladenglocke auf dem Monitor-Pi
 
 [Service]
 Type=oneshot
 User=claude
-SupplementaryGroups=audio
 ExecStartPre=/usr/bin/rm -f /home/claude/domus/homeassistant/config/klingel/jetzt
-ExecStart=/usr/bin/aplay -q -D plughw:PCH,0 /home/claude/domus/klingel/ladenglocke.wav
+ExecStart=/home/claude/domus/klingel/klingeln.sh

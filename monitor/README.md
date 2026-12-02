@@ -104,6 +104,8 @@ Andere Zeiten lassen sich beim Aufruf mitgeben, z. B. `… | sudo HOMI_AUS=22 HO
   2 Minuten neu. Test: `ssh homi-monitor 'XDG_RUNTIME_DIR=/run/user/1000 pw-play /usr/share/sounds/alsa/Front_Center.wav'`.
   Neuen koppeln: Lautsprecher in den Kopplungsmodus, dann am Pi `bluetoothctl` → `scan on`, `pair <MAC>`, `trust <MAC>`,
   `connect <MAC>`; beim Skript `HOMI_LAUTSPRECHER=<MAC>` mitgeben.
+- **Ladenglocke:** Bewegung beim Hue-Sensor «Sensi» im Büro → der NUC lässt den Pi über den Bluetooth-Lautsprecher
+  eine Ladenglocke spielen (`homi-klingel`, Ablauf in `klingel/README.md`).
 - **Datenschutz:** Die Firewall des NUC (`system/firewall.nft`) gibt Port 8099 nur für den Pi (192.168.1.30 und .31) frei,
   andere Geräte im Heimnetz kommen nicht direkt an homi. Es werden keine neuen Daten gesammelt.
 - **Eingerichtet am 22.11.2026:** Raspberry Pi 4 (4 GB), Raspberry Pi OS Lite Trixie 64-bit, MAC dc:a6:32:18:71:cf.
