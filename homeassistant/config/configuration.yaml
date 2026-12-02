@@ -53,8 +53,8 @@ automation homi:                         # fest im YAML (nicht über die Oberfl�
             {{ ((states('sensor.borsenpreis_day_ahead') | float(0)) | abs) | round(1) | string | replace('.', ' Komma ') }}
             Rappen pro Kilowattstunde. Jetzt Strom verbrauchen lohnt sich.
   - id: holodeck_sensi_ruf
-    alias: Sensi klingelt am NUC
-    description: Meldet der Hue-Bewegungssensor «Sensi» im Büro Bewegung, spielt der Lautsprecher am NUC eine alte Ladenglocke (Patrick 02.12.2026; vorher Sprachansage im Holodeck, seit 28.11.2026). Höchstens alle 10 Minuten, nur 07–22 Uhr. Ton und Dienst siehe klingel/README.md.
+    alias: Sensi klingelt im Gang
+    description: Meldet der Hue-Bewegungssensor «Sensi» im Büro Bewegung, spielt der Bluetooth-Lautsprecher am Monitor-Pi im Gang eine alte Ladenglocke (Patrick 02.12.2026; vorher Sprachansage im Holodeck, seit 28.11.2026). Höchstens alle 10 Minuten, nur 07–22 Uhr. Ton und Dienst siehe klingel/README.md.
     mode: single
     triggers:
       - trigger: state
@@ -547,7 +547,7 @@ sensor:
       minutes: 1
 
 # Wechselrichter-Steuerung (homi, Modbus): Schalter schreiben über /api/steuerung (nur von 127.0.0.1 erlaubt)
-# Ladenglocke am NUC: legt nur eine Datei an; nuc-klingel.path auf dem NUC spielt den Ton (klingel/README.md)
+# Ladenglocke: legt nur eine Datei an; nuc-klingel.path auf dem NUC lässt den Monitor-Pi klingeln (klingel/README.md)
 shell_command:
   klingel_laden: touch /config/klingel/jetzt
 
