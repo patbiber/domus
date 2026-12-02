@@ -1,0 +1,10 @@
+# Ladenglocke am NUC: Home Assistant legt /config/klingel/jetzt an (shell_command.klingel_laden), dann klingelt es
+[Unit]
+Description=Ladenglocke: auf Klingel-Wunsch von Home Assistant warten
+
+[Path]
+PathExists=/home/claude/domus/homeassistant/config/klingel/jetzt
+Unit=nuc-klingel.service
+
+[Install]
+WantedBy=multi-user.target
