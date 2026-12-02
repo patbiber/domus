@@ -21,6 +21,7 @@ Endpunkte:
   /api/reserve  Reserve-PC: Knopf «Reserve Server On» (dauerhaft an statt nur über Mittag); nur home.biber.solar; POST {"dauerhaft": true|false}
   /api/monitor  Gang-Monitor: Anzeige homi-Haus oder Logstalgia; POST {"anzeige": "haus"|"logstalgia"} nur Retro;
                 der Pi fragt mit ?ist=… und meldet, was er zeigt
+  /api/klingel  Ladenglocke im Gang (Sensor «Sensi» → Monitor-Pi): an/aus, zuletzt geklingelt; POST {"an": true|false} nur Retro
   /api/logstrom  Live-Zugriffe aller Seiten (nginx) im Format von Logstalgia, nur für den Monitor-Pi (homi/logstrom.py)
   /api/heizung  Infrarotheizung (Tuya): Ist/Soll, Zeitplan, Solarwärme, nächster Wechsel; POST {"kuscheln": true|false}
   /api/verguetung  Abnahmevergütung ab 2027: Vergütungsmodelle je Quartal, Referenz-Marktpreis, Ausgleich der
@@ -49,7 +50,7 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-from homi import hue, lautsprecher, logstrom, reserve, zustand
+from homi import hue, klingel, lautsprecher, logstrom, reserve, zustand
 from homi.amortisation import amort_cache, amortisation
 from homi.archiv import Archiv, archiv_aggregat
 from homi.berater import berater, berater_cache
@@ -181,6 +182,10 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_error(404)
             ist = parse_qs(urlsplit(self.path).query).get("ist", [None])[0] if self.client_address[0] in MONITOR_PI else None
             return self.send_json(logstrom.bericht(ist))
+        if path == "/api/klingel":
+            if self.host_name() != "home.biber.solar":      # nur in der Retro-Webseite
+                return self.send_error(404)
+            return self.send_json(klingel.bericht())
         if path == "/api/logstrom":
             if self.client_address[0] not in MONITOR_PI + ("127.0.0.1",):
                 return self.send_error(404)
@@ -252,7 +257,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         """App-Push: {"aktion": "anmelden"|"abmelden"|"lesen"|"test", "abo": PushSubscription, "themen": [...]}"""
-        if self.path in ("/api/steuerung", "/api/geraete", "/api/heizung", "/api/kuehlschrank", "/api/reserve", "/api/monitor", "/api/push") and not self.eigene_herkunft():
+        if self.path in ("/api/steuerung", "/api/geraete", "/api/heizung", "/api/kuehlschrank", "/api/reserve", "/api/monitor", "/api/klingel", "/api/push") and not self.eigene_herkunft():
             print(f"Abgewiesen (fremde Herkunft): {self.path} Origin={self.headers.get('Origin')} "
                   f"Sec-Fetch-Site={self.headers.get('Sec-Fetch-Site')} Content-Type={self.headers.get('Content-Type')}", flush=True)
             return self.send_error(403)
@@ -268,6 +273,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self.post_reserve()
         if self.path == "/api/monitor":
             return self.post_monitor()
+        if self.path == "/api/klingel":
+            return self.post_klingel()
         if self.path != "/api/push":
             return self.send_error(405)
         try:
@@ -408,6 +415,23 @@ class Handler(SimpleHTTPRequestHandler):
             print("Monitor:", e, flush=True)
             return self.send_error(503)
         print(f"Monitor: {antwort['anzeige']}", flush=True)
+        return self.send_json(antwort)
+
+    def post_klingel(self):
+        """Ladenglocke ein/aus: {"an": true|false} – nur Retro (home.biber.solar, mit Passwort)."""
+        if self.schalt_von() != "Retro":
+            return self.send_error(403)
+        try:
+            d = self.json_body()
+            if d.get("an") not in (True, False):
+                raise ValueError
+            antwort = klingel.setzen(d["an"], "Retro")
+        except (ValueError, AttributeError):
+            return self.send_error(400)
+        except OSError as e:
+            print("Klingel:", e, flush=True)
+            return self.send_error(503)
+        print(f"Klingel: {'an' if d['an'] else 'aus'}", flush=True)
         return self.send_json(antwort)
 
     def post_kuehlschrank(self):
