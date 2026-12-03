@@ -279,6 +279,9 @@
   .vg-knoepfe button:disabled { opacity: .35; cursor: default; }
   #chartV, #chartP { cursor: crosshair; touch-action: pan-y; }
   .vg-info { font: 20px/1.15 var(--term); color: var(--white); min-height: 2.3em; }
+  .b-jetzt { font: 20px/1 var(--term); color: var(--cyan); } .b-jetzt b { color: var(--yellow); font-weight: normal; } .b-jetzt.neg b { color: var(--red); }
+  .vg-info .gruen { color: var(--green); } .vg-info .cyan { color: var(--cyan); }
+  #t-boerse { cursor: pointer; }
   .vg-info b { color: var(--yellow); font-weight: normal; } .vg-info .rot { color: var(--red); } .vg-info .gelb { color: var(--yellow); }
   #p-info { color: var(--white); }
   #app p, #app .themen, #push-status, #app-meldung { font: 20px/1.1 var(--term); }
@@ -404,8 +407,10 @@
       <canvas id="chartP" width="320" height="56" aria-label="Diagramm Leistung"></canvas>
       <div class="legend"><span><i style="background:#55ff55"></i>Ich bekomme (CHF/h)</span><span><i style="background:#ff5555"></i>Ich bezahle (CHF/h)</span></div>
       <canvas id="chartM" width="320" height="40" aria-label="Diagramm Geldfluss"></canvas>
-      <div class="legend"><span><i style="background:#55ffff"></i>Börsenpreis (Rp/kWh)</span><span><i style="background:#ff5555"></i>negativ</span><span><i style="background:#ffff55"></i>jetzt</span><span>heute und morgen</span></div>
-      <canvas id="chartB" width="320" height="50" aria-label="Diagramm Börsenpreise"></canvas>
+      <div class="vg-kopf" id="b-kopf"><span class="vg-titel">STROMBÖRSE DAY-AHEAD CH</span><span class="b-jetzt" id="b-jetzt"></span></div>
+      <div class="legend"><span><i style="background:#55ffff"></i>Börsenpreis (Rp/kWh)</span><span><i style="background:#55ff55"></i>günstigste 4 h je Tag</span><span><i style="background:#ff5555"></i>negativ</span><span><i style="background:#ffff55"></i>jetzt</span><span><i style="background:#aaaaaa;height:2px;vertical-align:3px"></i>Tagesmittel</span><span>Balken antippen oder mit der Maus zeigen</span></div>
+      <canvas id="chartB" width="320" height="110" aria-label="Diagramm Börsenpreise heute und morgen"></canvas>
+      <div class="vg-info" id="b-info">&nbsp;</div>
       <div class="legend"><span><i style="background:#55ff55"></i>Einspeisung (Prognose)</span><span><i style="background:#ff5555"></i>Stopp ab 2027</span><span>heute und morgen</span></div>
       <canvas id="chartA" width="320" height="40" aria-label="Diagramm Einspeisung und Abregel-Stopps"></canvas>
     </div>
@@ -1180,7 +1185,7 @@ function updateStats() {
     $("s-boerse").textContent = `${b.rp_kwh.toFixed(2)} Rp/kWh`;
     $("s-boerse2").textContent = b.negativ ? "NEGATIV! Die GWS zahlt fürs Abnehmen drauf."
       : b.naechster_negativer ? `negativ ab ${b.naechster_negativer.slice(11, 16)} Uhr (${b.naechster_negativer.slice(8, 10)}.${b.naechster_negativer.slice(5, 7)}.)`
-      : `bis morgen ${b.min_rp_kwh.toFixed(1)}–${b.max_rp_kwh.toFixed(1)} Rp`;
+      : `bis morgen ${b.min_rp_kwh.toFixed(1)}–${b.max_rp_kwh.toFixed(1)} Rp · Diagramm ▸`;
     $("t-boerse").classList.toggle("neg", b.negativ);
   }
   if (!S || !S.fronius_ok) {
@@ -2786,34 +2791,111 @@ function drawCharts() {
   ptext(M, "-" + maxM.toFixed(2), 2, mh - 7, "#ff5555");
 }
 
+// Börsen-Diagramm: Balken ohne Lücken (Viertelstunden lesbar), Raster in Rp, Tagesmittel, günstigste 4 h je Tag,
+// Strich «jetzt»; Maus/Finger zeigt den genauen Preis in der Zeile darunter (bWahl = Zeitstempel des gewählten Balkens)
+let bWahl = null;
+const WT = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
+function bTage() {           // {"2026-12-03": {preise, mittel, min, max, guenstig:Set(ts)}}
+  const tage = {}, step = boerse.intervall_s || 3600;
+  for (const p of boerse.preise) (tage[p.zeit.slice(0, 10)] ||= { preise: [] }).preise.push(p);
+  for (const t of Object.values(tage)) {
+    const P = t.preise;
+    t.mittel = P.reduce((a, p) => a + p.rp_kwh, 0) / P.length;
+    t.min = P.reduce((a, p) => (p.rp_kwh < a.rp_kwh ? p : a)); t.max = P.reduce((a, p) => (p.rp_kwh > a.rp_kwh ? p : a));
+    const n = Math.round(4 * 3600 / step);
+    t.guenstig = new Set([...P].sort((a, b) => a.rp_kwh - b.rp_kwh).slice(0, n).map(p => p.ts));
+  }
+  return tage;
+}
+const bTag = z => `${WT[new Date(z.slice(0, 10) + "T12:00").getDay()]} ${+z.slice(8, 10)}.${+z.slice(5, 7)}.`;
+const bUhr = ts => new Date(ts * 1000).toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit" });
 function drawBoerse() {
   const c = $("chartB"), B = c.getContext("2d"), w = c.width, h = c.height;
   B.fillStyle = "#050505"; B.fillRect(0, 0, w, h);
   const P = boerse && boerse.preise;
-  if (!P || !P.length) { ptext(B, "KEINE BORSENDATEN", 100, 20, "#666"); return; }
-  const step = boerse.intervall_s || 3600;
+  if (!P || !P.length) { ptext(B, "KEINE BORSENDATEN", 126, 50, "#666"); $("b-info").innerHTML = "&nbsp;"; return; }
+  const step = boerse.intervall_s || 3600, tage = bTage();
   const t0 = P[0].ts, t1 = P[P.length - 1].ts + step;
-  const max = Math.max(5, ...P.map(p => p.rp_kwh)), min = Math.min(0, ...P.map(p => p.rp_kwh));
-  const top = 8, bottom = h - 8, zero = bottom - (0 - min) / (max - min) * (bottom - top);
+  const rohMax = Math.max(5, ...P.map(p => p.rp_kwh)), rohMin = Math.min(0, ...P.map(p => p.rp_kwh));
+  const raster = rohMax - rohMin > 80 ? 20 : rohMax - rohMin > 30 ? 10 : 5;
+  const max = Math.ceil(rohMax / raster) * raster, min = Math.floor(rohMin / raster) * raster;
+  const top = 8, bottom = h - 9, Y = v => bottom - (v - min) / (max - min) * (bottom - top), zero = Math.round(Y(0));
   const X = ts => Math.round((ts - t0) / (t1 - t0) * w);
   const now = Date.now() / 1000;
+  for (let v = min; v <= max; v += raster) {             // Raster mit Beschriftung
+    if (v === 0) continue;
+    const y = Math.round(Y(v));
+    for (let x = 0; x < w; x += 4) { B.fillStyle = "#1e1e3a"; B.fillRect(x, y, 2, 1); }
+  }
   for (const p of P) {
-    const x0 = X(p.ts), x1 = Math.max(x0 + 1, X(p.ts + step) - 1);
-    const y = bottom - (p.rp_kwh - min) / (max - min) * (bottom - top);
-    const cur = now >= p.ts && now < p.ts + step;
-    B.fillStyle = cur ? "#ffff55" : p.rp_kwh < 0 ? "#ff5555" : "#55ffff";
+    const x0 = X(p.ts), x1 = Math.max(x0 + 1, X(p.ts + step));
+    const y = Math.round(Y(p.rp_kwh)), cur = now >= p.ts && now < p.ts + step, sel = bWahl === p.ts;
+    const t = tage[p.zeit.slice(0, 10)];
+    B.fillStyle = sel ? "#ffffff" : cur ? "#ffff55" : p.rp_kwh < 0 ? "#ff5555" : t.guenstig.has(p.ts) ? "#55ff55" : "#55ffff";
     B.fillRect(x0, Math.min(y, zero), x1 - x0, Math.max(1, Math.abs(zero - y)));
+    if (!sel && !cur && p.rp_kwh >= 0) { B.fillStyle = "rgba(0,0,0,.35)"; B.fillRect(x0, Math.min(y, zero) + 2, x1 - x0, Math.max(0, Math.abs(zero - y) - 2)); }
   }
-  B.fillStyle = "#444"; B.fillRect(0, Math.round(zero), w, 1);
-  for (const p of P) { // Tageswechsel und Uhrzeiten
-    const hh = +p.zeit.slice(11, 13), mm = +p.zeit.slice(14, 16); // Schweizer Zeit vom Server
-    if (mm !== 0) continue;
-    if (hh === 0) { B.fillStyle = "#666"; B.fillRect(X(p.ts), 0, 1, h); ptext(B, +p.zeit.slice(8, 10) + "." + +p.zeit.slice(5, 7) + ".", X(p.ts) + 2, 1, "#aaa"); }
-    else if (hh % 6 === 0) ptext(B, String(hh).padStart(2, "0"), X(p.ts) - 3, h - 6, "#666");
+  B.fillStyle = "#666"; B.fillRect(0, zero, w, 1);
+  for (const [tag, t] of Object.entries(tage)) {         // Tagesmittel als Strich, Tageswechsel, Tageskopf
+    const xa = X(t.preise[0].ts), xb = X(t.preise[t.preise.length - 1].ts + step), ym = Math.round(Y(t.mittel));
+    for (let x = xa; x < xb; x += 3) { B.fillStyle = "#aaaaaa"; B.fillRect(x, ym, 2, 1); }
+    if (xa > 0) { B.fillStyle = "#666"; B.fillRect(xa, 0, 1, h); }
+    ptext(B, bTag(tag), xa + 3, 1, "#aaa");
+    const ts = "MITTEL " + t.mittel.toFixed(0);
+    ptext(B, ts, xb - ts.length * 4 - 2, 1, "#aaaaaa");
   }
-  ptext(B, max.toFixed(0) + " RP", w - 30, 1, "#55ffff");
-  if (min < 0) ptext(B, min.toFixed(0) + " RP", w - 30, h - 6, "#ff5555");
+  for (let v = min; v <= max; v += raster) {             // Rp-Beschriftung links über allem
+    const y = Math.round(Y(v)); if (y < top + 4 && v !== max) continue;
+    const txt = String(v); B.fillStyle = "#050505"; B.fillRect(0, y - 3, txt.length * 4 + 2, 7);
+    ptext(B, txt, 1, y - 2, v < 0 ? "#ff5555" : "#7a7ab8");
+  }
+  for (const p of P) {                                    // Uhrzeiten alle 3 h
+    const hh = +p.zeit.slice(11, 13), mm = +p.zeit.slice(14, 16);
+    if (mm === 0 && hh % 3 === 0 && hh) ptext(B, String(hh).padStart(2, "0"), X(p.ts) - 3, h - 6, "#666");
+  }
+  if (now >= t0 && now < t1) { B.fillStyle = "#ffff55"; B.fillRect(X(now), top - 2, 1, bottom - top + 2); }
+  bInfo(tage);
 }
+function bInfo(tage = bTage()) {
+  const el = $("b-info"), P = boerse.preise, step = boerse.intervall_s || 3600, now = Date.now() / 1000;
+  const eur = p => `${p.eur_mwh.toFixed(1)} EUR/MWh`;
+  const cur = P.find(p => now >= p.ts && now < p.ts + step);
+  const kopf = $("b-jetzt");
+  kopf.innerHTML = cur ? `jetzt <b>${cur.rp_kwh.toFixed(2)} Rp/kWh</b>` : "";
+  kopf.classList.toggle("neg", !!cur && cur.rp_kwh < 0);
+  const q = bWahl != null && P.find(p => p.ts === bWahl);
+  if (q) {
+    const t = tage[q.zeit.slice(0, 10)], d = q.rp_kwh - t.mittel;
+    const farbe = q.rp_kwh < 0 ? "rot" : t.guenstig.has(q.ts) ? "gruen" : "cyan";
+    el.innerHTML = `<b>${bTag(q.zeit)} ${bUhr(q.ts)}–${bUhr(q.ts + step)} Uhr</b> · <span class="${farbe}">${q.rp_kwh.toFixed(2)} Rp/kWh</span>`
+      + ` · ${eur(q)} · ${Math.abs(d) < 0.05 ? "genau Tagesmittel" : `${Math.abs(d).toFixed(1)} Rp ${d < 0 ? "unter" : "über"} dem Tagesmittel`}`
+      + (q.rp_kwh < 0 ? ` · <span class="rot">negativ: Strom verbrauchen statt einspeisen!</span>` : t.guenstig.has(q.ts) ? ` · <span class="gruen">günstig</span>` : "");
+    return;
+  }
+  const zeile = (n, t) => !t ? "" : `${n} Ø <b>${t.mittel.toFixed(1)}</b> · <span class="gruen">am billigsten ${bUhr(t.min.ts)} (${t.min.rp_kwh.toFixed(1)})</span>`
+    + ` · <span class="rot">am teuersten ${bUhr(t.max.ts)} (${t.max.rp_kwh.toFixed(1)})</span>`;
+  const heute = new Date().toLocaleDateString("sv-SE"), morgen = new Date(Date.now() + 864e5).toLocaleDateString("sv-SE");
+  el.innerHTML = [zeile("Heute", tage[heute]), tage[morgen] ? zeile("Morgen", tage[morgen]) : "Morgen: Preise kommen gegen 13 Uhr"].filter(Boolean).join("<br>")
+    + ` <span style="color:var(--grey)">· Rp/kWh</span>`;
+}
+(() => {
+  const c = $("chartB");
+  const wahl = e => {
+    const P = boerse && boerse.preise; if (!P || !P.length) return;
+    const step = boerse.intervall_s || 3600, t0 = P[0].ts, t1 = P[P.length - 1].ts + step, ts = t0 + canvasX(c, e) * (t1 - t0);
+    const q = P.find(p => ts >= p.ts && ts < p.ts + step);
+    if (q && q.ts !== bWahl) { bWahl = q.ts; drawBoerse(); }
+  };
+  c.addEventListener("mousemove", wahl); c.addEventListener("click", wahl); c.addEventListener("touchstart", wahl, { passive: true });
+  c.addEventListener("touchmove", wahl, { passive: true });
+  c.addEventListener("mouseleave", () => { bWahl = null; drawBoerse(); });
+  $("t-boerse").title = "Zum Börsen-Diagramm (Reiter Verlauf)";
+  $("t-boerse").addEventListener("click", () => {      // Kachel führt zum grossen Diagramm
+    const r = [...document.querySelectorAll("#reiter button")].find(x => x.textContent === "VERLAUF");
+    if (r && !document.querySelector("main.monitor[data-reiter=alles]")) r.click();
+    $("b-kopf").scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+})();
 
 
 
