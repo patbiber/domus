@@ -435,7 +435,7 @@
   </section>
   <section class="panel netz" id="netzwerk">
     <h2>NETZWERK · <span id="n-kopf">–</span></h2>
-    <div class="legend"><span><i style="background:#55ff55"></i>online</span><span><i style="background:#444"></i>weg</span><span>Handys und Tablets: Bewohner wählen – dann trägt er es im Haus herum und ist zu Hause, solange es im WLAN ist</span></div>
+    <div class="legend"><span><i style="background:#55ff55"></i>online</span><span><i style="background:#444"></i>weg</span><span>Handys und Tablets: Bewohner wählen – mit dem Handy im WLAN ist er zu Hause und trägt es herum (Tablets zählen nicht für «zu Hause»)</span></div>
     <div id="n-liste" class="n-liste"></div>
     <p class="n-fuss" id="n-fuss">&nbsp;</p>
   </section>
@@ -2299,9 +2299,10 @@ function hausRuhig() {
   else if (anw.ueber && now - anw.ueber > 2 * 60e3) anw.ruhig = false;
   return anw.ruhig;
 }
-// Handy im WLAN (Reiter «Netzwerk»): true = zu Hause, false = unterwegs, null = kein Handy zugeordnet (dann nach Verbrauch)
+// Handy im WLAN (Reiter «Netzwerk»): true = zu Hause, false = unterwegs, null = kein Handy zugeordnet (dann nach Verbrauch).
+// Nur Handys zählen: ein Tablet (z. B. das iPad für die Aufgaben) bleibt meist zu Hause und sagt nichts über die Person.
 function handyDa(id) {
-  const m = netz && !netz.fehler ? (netz.geraete || []).filter(x => x.bewohner === id) : [];
+  const m = netz && !netz.fehler ? (netz.geraete || []).filter(x => x.bewohner === id && x.art === "handy") : [];
   return m.length ? m.some(x => x.zu_hause) : null;
 }
 function sollZustand(kind, id) {
