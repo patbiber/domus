@@ -6,8 +6,9 @@ Logstalgia um (Zeit|Adresse|/Seite/Pfad|Code|Grösse|Erfolg|Farbe|||Seite) und r
 (GET /api/logstrom, nur 192.168.1.30/.31). Nichts wird gespeichert; die IP-Adressen werden gekürzt (letzter Teil 0),
 Pfade ohne Abfrageteil (kein ?token=…).
 
-Die gewünschte Anzeige steht in /data/monitor.json; der Pi fragt sie alle 5 s ab (GET /api/monitor?ist=…) und meldet
-dabei, was er gerade zeigt."""
+Die gewünschte Anzeige steht in /data/monitor.json; der Pi fragt sie alle 3 s ab (GET /api/monitor?ist=…&bs=…) und meldet
+dabei, was er gerade zeigt und ob sein Bildschirm an ist. «Nur bei Bewegung» (Knopf in der Retro-Webseite): der Bildschirm
+geht an, wenn der Hue-Sensor «Sensi» Bewegung meldet, und 10 Minuten nach der letzten Bewegung wieder aus."""
 import ipaddress
 import json
 import os
@@ -16,15 +17,17 @@ import socket
 import threading
 import time
 
+from . import hue
 from .konfig import MONITOR_FILE
 
 ANZEIGEN = ("haus", "logstalgia")
+WACH_S = 600             # «nur bei Bewegung»: Bildschirm bleibt nach der letzten Bewegung von Sensi so lange an
 SYSLOG = ("172.18.0.1", 5140)
 EIGENE = ("biber.solar", "homi.solar")
 
 _abos = set()            # je verbundenem Logstalgia eine Warteschlange
 _abos_lock = threading.Lock()
-_pi = {"ist": None, "zeit": 0.0}
+_pi = {"ist": None, "zeit": 0.0, "bildschirm": None}
 
 
 def _lesen():
@@ -36,22 +39,43 @@ def _lesen():
         return {}
 
 
-def bericht(ist=None):
-    """Gewünschte Anzeige; ist = was der Pi gerade zeigt (haus|logstalgia|nacht), wenn er fragt."""
+def bericht(ist=None, bs=None):
+    """Gewünschte Anzeige und ob der Bildschirm an sein soll; ist = was der Pi gerade zeigt (haus|logstalgia|nacht),
+    bs = ob sein Bildschirm an ist (an|aus), wenn er fragt.
+    «nur bei Bewegung»: an, solange die letzte Bewegung von Sensi weniger als WACH_S her ist. Liefert Sensi nichts
+    (in der Hue-App ausgeschaltet, Bridge weg), bleibt der Bildschirm an – lieber an als dauernd dunkel."""
     if ist in ANZEIGEN + ("nacht",):
-        _pi.update(ist=ist, zeit=time.time())
+        _pi.update(ist=ist, zeit=time.time(), bildschirm=bs if bs in ("an", "aus") else None)
     d = _lesen()
     frisch = time.time() - _pi["zeit"] < 30
-    return {"anzeige": d.get("anzeige") if d.get("anzeige") in ANZEIGEN else "haus",
-            "pi": _pi["ist"] if frisch else None, "von": d.get("von"), "zeit": d.get("zeit")}
+    nur_bew = d.get("nur_bewegung") is True
+    aus = {"anzeige": d.get("anzeige") if d.get("anzeige") in ANZEIGEN else "haus", "nur_bewegung": nur_bew,
+           "bildschirm": "an", "pi": _pi["ist"] if frisch else None, "pi_bildschirm": _pi["bildschirm"] if frisch else None,
+           "von": d.get("von"), "zeit": d.get("zeit"), "wach_min": WACH_S // 60}
+    if nur_bew:
+        b = hue.bewegung()
+        z = b.get("zuletzt")
+        aus["bewegung_zuletzt"] = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(z)) if z else None
+        if b.get("ok"):
+            aus["bildschirm"] = "an" if z and time.time() - z < WACH_S else "aus"
+            aus["aus_um"] = time.strftime("%H:%M", time.localtime(z + WACH_S)) if aus["bildschirm"] == "an" else None
+        else:
+            aus["sensi_fehlt"] = b.get("grund")
+    return aus
 
 
-def setzen(anzeige, von):
-    if anzeige not in ANZEIGEN:
+def setzen(anzeige=None, von=None, nur_bewegung=None):
+    """Anzeige (haus|logstalgia) und/oder «nur bei Bewegung» (True|False) ändern; das andere bleibt."""
+    if anzeige is None and nur_bewegung is None or anzeige is not None and anzeige not in ANZEIGEN \
+            or nur_bewegung is not None and not isinstance(nur_bewegung, bool):
         raise ValueError
+    d = _lesen()
+    neu = {"anzeige": anzeige or (d.get("anzeige") if d.get("anzeige") in ANZEIGEN else "haus"),
+           "nur_bewegung": nur_bewegung if nur_bewegung is not None else d.get("nur_bewegung") is True,
+           "von": von, "zeit": time.strftime("%Y-%m-%dT%H:%M:%S")}
     tmp = MONITOR_FILE + ".neu"
     with open(tmp, "w") as f:
-        json.dump({"anzeige": anzeige, "von": von, "zeit": time.strftime("%Y-%m-%dT%H:%M:%S")}, f)
+        json.dump(neu, f)
     os.replace(tmp, MONITOR_FILE)
     return bericht()
 

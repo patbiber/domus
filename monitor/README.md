@@ -11,7 +11,13 @@ Die Anzeige ist **http://192.168.1.23:8099/monitor.html** (`energie/www/monitor.
   «Gang-Monitor» die Knöpfe **HAUS** und **LOGSTALGIA**. Logstalgia zeigt alle Zugriffe auf die Webseiten des NUC live als
   Ping-Pong: links die Besucher (IP-Adresse, letzter Teil auf 0 gekürzt), rechts je Seite ein Feld (Academy,
   biber.solar + homi.solar, homi, Fremde/Scanner, Rest unter «Misc»), ein Schläger je Seite; 404 gelb, Fehler rot.
-  Der Pi fragt alle 5 s nach (`homi-anzeige-wache.service`) und wechselt innert etwa 10 s. Nachts ist trotzdem Ruhe.
+  Der Pi fragt alle 3 s nach (`homi-anzeige-wache.service`) und wechselt innert etwa 10 s. Nachts ist trotzdem Ruhe.
+- **Nur bei Bewegung (Knopf «NUR BEI BEWEGUNG (SENSI)» in derselben Kachel, seit 04.12.2026):** Der Bildschirm ist nur an,
+  wenn der Hue-Bewegungssensor «Sensi» im Büro Bewegung meldet, und geht 10 Minuten nach der letzten Bewegung aus
+  (`wlr-randr --off`, der Monitor geht in den Standby; Browser bzw. Logstalgia laufen weiter). homi liest die letzte
+  Bewegung direkt von der Hue-Bridge (`hue.bewegung()`, motion_report) und sagt dem Pi bei jeder Abfrage
+  `bildschirm: an|aus`; die Wache schaltet mit `homi-bildschirm an|aus`. Liefert Sensi nichts (in der Hue-App
+  ausgeschaltet, Bridge weg), bleibt der Bildschirm an. Die Nachtruhe 22–6 Uhr gilt weiter (Bewegung weckt nachts nicht).
   - Datenweg: nginx schickt jede Anfrage zusätzlich per Syslog (UDP) an homi (`proxy/conf.d/01-logstrom.conf`,
     172.18.0.1:5140, nur von den Containern erreichbar); homi kürzt die Adressen, lässt den Abfrageteil weg und gibt
     die Zeilen nur an den Pi weiter (`/api/logstrom`, `energie/homi/logstrom.py`). Gespeichert wird nichts.

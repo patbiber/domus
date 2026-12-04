@@ -19,7 +19,8 @@ Endpunkte:
   /api/lautsprecher  Cast-Lautsprecher (Status); nur home.biber.solar und direkt im Heimnetz (Monitor im Gang)
   /api/sicherheit  Sicherungen: letzter Abgleich, Backups, GitHub-Upload; nur home.biber.solar
   /api/reserve  Reserve-PC: Knopf «Reserve Server On» (dauerhaft an statt nur über Mittag); nur home.biber.solar; POST {"dauerhaft": true|false}
-  /api/monitor  Gang-Monitor: Anzeige homi-Haus oder Logstalgia; POST {"anzeige": "haus"|"logstalgia"} nur Retro;
+  /api/monitor  Gang-Monitor: Anzeige homi-Haus oder Logstalgia, Bildschirm nur bei Bewegung (Sensi);
+                POST {"anzeige": "haus"|"logstalgia"} / {"nur_bewegung": true|false} nur Retro;
                 der Pi fragt mit ?ist=… und meldet, was er zeigt
   /api/klingel  Ladenglocke im Gang (Sensor «Sensi» → Monitor-Pi): an/aus, zuletzt geklingelt; POST {"an": true|false} nur Retro
   /api/logstrom  Live-Zugriffe aller Seiten (nginx) im Format von Logstalgia, nur für den Monitor-Pi (homi/logstrom.py)
@@ -180,8 +181,8 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/api/monitor":
             if self.host_name() not in ("home.biber.solar", "192.168.1.23"):   # Retro-Webseite und Monitor im Gang
                 return self.send_error(404)
-            ist = parse_qs(urlsplit(self.path).query).get("ist", [None])[0] if self.client_address[0] in MONITOR_PI else None
-            return self.send_json(logstrom.bericht(ist))
+            q = parse_qs(urlsplit(self.path).query) if self.client_address[0] in MONITOR_PI else {}
+            return self.send_json(logstrom.bericht(q.get("ist", [None])[0], q.get("bs", [None])[0]))
         if path == "/api/klingel":
             if self.host_name() != "home.biber.solar":      # nur in der Retro-Webseite
                 return self.send_error(404)
@@ -404,17 +405,18 @@ class Handler(SimpleHTTPRequestHandler):
         return self.send_json(antwort)
 
     def post_monitor(self):
-        """Gang-Monitor umschalten: {"anzeige": "haus"|"logstalgia"} – nur Retro (home.biber.solar, mit Passwort)."""
+        """Gang-Monitor: {"anzeige": "haus"|"logstalgia"} und/oder {"nur_bewegung": true|false} – nur Retro (mit Passwort)."""
         if self.schalt_von() != "Retro":
             return self.send_error(403)
         try:
-            antwort = logstrom.setzen(self.json_body().get("anzeige"), "Retro")
+            body = self.json_body()
+            antwort = logstrom.setzen(body.get("anzeige"), "Retro", body.get("nur_bewegung"))
         except (ValueError, AttributeError):
             return self.send_error(400)
         except OSError as e:
             print("Monitor:", e, flush=True)
             return self.send_error(503)
-        print(f"Monitor: {antwort['anzeige']}", flush=True)
+        print(f"Monitor: {antwort['anzeige']}, nur bei Bewegung: {antwort['nur_bewegung']}", flush=True)
         return self.send_json(antwort)
 
     def post_klingel(self):

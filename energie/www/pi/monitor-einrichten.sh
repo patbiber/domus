@@ -88,30 +88,38 @@ exec cage -s -- $BROWSER --kiosk --noerrdialogs --disable-infobars --no-first-ru
 EOF
 chmod 755 /usr/local/bin/homi-monitor
 
-# Bildschirm an/aus von Hand: homi-bildschirm an|aus («an» in der Nachtruhe startet den Browser bis zur nächsten Nachtruhe)
+# Bildschirm an/aus von Hand: homi-bildschirm an|aus («an» in der Nachtruhe startet den Browser bis zur nächsten Nachtruhe);
+# homi-bildschirm status → an|aus (für die Wache)
 cat >/usr/local/bin/homi-bildschirm <<EOF
 #!/bin/bash
 export XDG_RUNTIME_DIR=/run/user/$UID_N WAYLAND_DISPLAY=wayland-0
+if [ "\$1" = status ]; then wlr-randr 2>/dev/null | grep -q 'Enabled: yes' && echo an || echo aus; exit; fi
 if [ "\$1" = an ] && /usr/local/bin/homi-nachtruhe; then touch \$XDG_RUNTIME_DIR/homi-wach; pkill -x cage; exit; fi
 [ "\$1" = aus ] && S=--off || S=--on
 for o in \$(wlr-randr 2>/dev/null | grep -E '^[^ ]' | cut -d' ' -f1); do wlr-randr --output "\$o" \$S; done
 EOF
 chmod 755 /usr/local/bin/homi-bildschirm
 
-echo "== Umschalten: alle 5 s fragen, was die Retro-Webseite will; bei einem Wechsel die Anzeige neu starten"
+echo "== Wache: alle 3 s fragen, was die Retro-Webseite will (Anzeige, Bildschirm an/aus nach Bewegung von Sensi)"
 cat >/usr/local/bin/homi-anzeige-wache <<EOF
 #!/bin/bash
+# bei einem Wechsel der Anzeige startet sie neu; «nur bei Bewegung»: homi sagt bildschirm an|aus, die Wache schaltet
+# (nicht in der Nachtruhe – da ist der Bildschirm ohnehin aus)
 IST=/run/user/$UID_N/homi-anzeige
-while sleep 5; do
+while sleep 3; do
   ist=\$(cat \$IST 2>/dev/null)
-  soll=\$(curl -fs -m 4 "$BASIS/api/monitor?ist=\${ist:-aus}" | grep -o '"anzeige": "[a-z]*"' | cut -d'"' -f4) || continue
-  [ -n "\$soll" ] && [ -n "\$ist" ] && [ "\$ist" != nacht ] && [ "\$soll" != "\$ist" ] && pkill -x cage
+  bs=\$(/usr/local/bin/homi-bildschirm status)
+  antwort=\$(curl -fs -m 4 "$BASIS/api/monitor?ist=\${ist:-aus}&bs=\$bs") || continue
+  soll=\$(echo "\$antwort" | grep -o '"anzeige": "[a-z]*"' | cut -d'"' -f4)
+  bild=\$(echo "\$antwort" | grep -o '"bildschirm": "[a-z]*"' | cut -d'"' -f4)
+  [ -n "\$soll" ] && [ -n "\$ist" ] && [ "\$ist" != nacht ] && [ "\$soll" != "\$ist" ] && { pkill -x cage; continue; }
+  [ -n "\$bild" ] && [ -n "\$ist" ] && [ "\$ist" != nacht ] && [ "\$bild" != "\$bs" ] && /usr/local/bin/homi-bildschirm "\$bild"
 done
 EOF
 chmod 755 /usr/local/bin/homi-anzeige-wache
 cat >/etc/systemd/system/homi-anzeige-wache.service <<EOF
 [Unit]
-Description=homi-Monitor: Anzeige umschalten (homi-Haus / Logstalgia)
+Description=homi-Monitor: Anzeige umschalten (homi-Haus / Logstalgia), Bildschirm nach Bewegung
 After=network-online.target
 [Service]
 User=$NUTZER
@@ -183,6 +191,6 @@ fi
 echo
 echo "Fertig. Der Pi startet jetzt neu und zeigt danach: $URL"
 echo "Bildschirm von Hand: homi-bildschirm aus | homi-bildschirm an"
-echo "Anzeige umschalten: Retro-Webseite, Kachel «Gang-Monitor» (homi-Haus / Logstalgia)"
+echo "Anzeige umschalten: Retro-Webseite, Kachel «Gang-Monitor» (homi-Haus / Logstalgia / nur bei Bewegung)"
 sleep 3
 systemctl reboot

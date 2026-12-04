@@ -10,6 +10,7 @@ import ssl
 import threading
 import time
 import urllib.request
+from datetime import datetime
 
 from .konfig import ANLAGE_CFG, load_json
 
@@ -104,6 +105,53 @@ def _neu(host, key, cfg):
     return {"aktiv": True, "zeit": time.strftime("%Y-%m-%dT%H:%M:%S"), "lampen": lampen, "sensoren": out,
             "an": sum(1 for x in lampen if x["an"] and x["erreichbar"]), "gesamt": len(lampen),
             "stockwerk": (cfg.get("stockwerk") or {})}
+
+
+_bew = {"zeit": 0.0, "daten": None, "gesehen": None}
+_bew_lock = threading.Lock()
+
+
+def _iso_ts(s):
+    try:
+        return datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp()
+    except (AttributeError, ValueError):
+        return None
+
+
+def bewegung():
+    """Letzte Bewegung am Sensor «Sensi» (für den Gang-Monitor): {"ok", "zuletzt" (Unix-s), "grund"}.
+    Liest nur die Bewegungs-Ressource der Bridge (höchstens alle 2 s). Zeitpunkt aus motion_report.changed; zusätzlich
+    merkt sich homi selbst, wann es «Bewegung» gesehen hat (falls die Bridge keinen Zeitpunkt liefert)."""
+    cfg = (load_json(ANLAGE_CFG) or {}).get("hue") or {}
+    key = os.environ.get("HUE_APP_KEY", "")
+    if not cfg.get("host") or not key:
+        return {"ok": False, "zuletzt": None, "grund": "Hue nicht eingerichtet"}
+    with _bew_lock:
+        if _bew["daten"] and time.time() - _bew["zeit"] < 2:
+            return _bew["daten"]
+        try:
+            res = _get(cfg["host"], key, "motion")
+        except (OSError, ValueError) as e:
+            print("Hue Bewegung:", e, flush=True)
+            d = {"ok": False, "zuletzt": _bew["gesehen"], "grund": "Hue-Bridge weg"}
+        else:
+            an = [m for m in res if m.get("enabled")]
+            zeiten = []
+            for m in an:
+                w = m.get("motion") or {}
+                rep = w.get("motion_report") or {}
+                if rep.get("changed") and rep.get("motion") is not None:
+                    t = _iso_ts(rep["changed"])
+                    if t:     # «Bewegung» ab changed, «keine Bewegung» heisst: zuletzt bewegt bis changed
+                        zeiten.append(time.time() if rep["motion"] else t)
+                if w.get("motion_valid") and (w.get("motion") or rep.get("motion")):
+                    _bew["gesehen"] = time.time()
+            if _bew["gesehen"]:
+                zeiten.append(_bew["gesehen"])
+            d = {"ok": bool(an), "zuletzt": max(zeiten) if zeiten else None,
+                 "grund": None if an else ("Sensi in der Hue-App aus" if res else "kein Bewegungsmelder")}
+        _bew.update(zeit=time.time(), daten=d)
+        return d
 
 
 def bericht():
