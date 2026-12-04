@@ -47,6 +47,7 @@ BEKANNT = [
     (r"^homi-monitor-wlan", "Monitor im Gang (Pi, WLAN)", "netz", "monitor"),
     (r"^homi-monitor", "Monitor im Gang (Pi, Kabel)", "netz", "monitor"),
     (r"^raspberrypi$", "Raspberry Pi", "netz", None),
+    (r"^desktop-to7ejn3$", "Lenovo-Laptop (Windows)", "computer", None),
 ]
 FESTE_IP = {"192.168.1.1": ("Router (Sunrise)", "netz", "router"), "192.168.1.23": ("homi-Server (NUC)", "netz", "nuc"),
             "192.168.1.24": ("Reserve-PC", "computer", None)}
@@ -148,7 +149,9 @@ def _aufbereiten(roh, zuordnung, jetzt):
                    "online": online, "zuletzt": int(letzte) if letzte else None, "erstmals": d.get("firstSeen"),
                    "privat_mac": bool(int(mac[1], 16) & 2)}
         if art == "computer" and ip_liste[0] not in FESTE_IP:     # Computer → Gerät der Geräteliste (Verbrauch)
-            eintrag["geraet"] = "desktop" if re.match(r"^desktop-", name, re.I) else "notebooks"
+            # Patricks Desktop hängt hinter dem zweiten Router und ist hier unsichtbar (04.12.2026); «DESKTOP-…» im
+            # Heimnetz ist ein Lenovo-Laptop. Ein sichtbarer Desktop müsste in netzwerk.json → geraete stehen.
+            eintrag["geraet"] = zuordnung.get("geraet:" + mac) or "notebooks"
         if art in ("handy", "tablet"):
             b = zuordnung.get(mac) or (zuordnung.get("name:" + name) if name and not GENERISCH.match(name) else None)
             eintrag["bewohner"] = b if b in BEWOHNER else None
