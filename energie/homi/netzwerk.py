@@ -28,7 +28,8 @@ TAGE = 30                              # Geräte, die so lange nicht mehr da war
 ONLINE_DNS_S = 600
 ONLINE_PING_S = 180
 ZUHAUSE_S = 1200
-BEWOHNER = {"papa": "Papa", "junge": "Junge", "girly": "Girly", "holzhacker": "Holzhacker"}
+BEWOHNER = {"papa": "Papa", "junge": "Junge", "girly": "Girly", "holzhacker": "Holzhacker",
+            "reserve": "Reserve-Handy"}     # kein Bewohner: liegt im Haus-Bild an der Solarladestation, zählt nicht für «zu Hause»
 
 # Bekannte Geräte: Name (DNS/DHCP, ohne .lan) als Muster → Anzeigename, Art, Platz im Haus-Bild (energie/www/index.html NETZ_PLATZ)
 BEKANNT = [

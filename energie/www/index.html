@@ -1016,7 +1016,7 @@ async function pollNetz() {
     }
   }
   $("n-liste").innerHTML = html;
-  const heim = mob.filter(x => x.bewohner && x.zu_hause).map(x => `${netz.bewohner[x.bewohner]} (${x.name})`);
+  const heim = mob.filter(x => x.bewohner && x.bewohner !== "reserve" && x.zu_hause).map(x => `${netz.bewohner[x.bewohner]} (${x.name})`);
   const gaeste = mob.filter(x => !x.bewohner && x.online).length;
   $("n-fuss").textContent = `Zu Hause: ${heim.length ? heim.join(", ") : "niemand mit zugeordnetem Handy"}${gaeste ? ` · ${gaeste} fremde${gaeste > 1 ? "" : "s"} Handy${gaeste > 1 ? "s" : ""} im WLAN` : ""}`
     + ` · Quelle Pi-hole, Ping jede Minute · Geräte der letzten ${netz.tage} Tage · Stand ${netz.zeit ? netz.zeit.slice(11, 16) : "–"}`;
@@ -2835,6 +2835,11 @@ function drawNetz(t) {
       hr(ap.x + (z.x - ap.x) * u, ap.y + 1 + (z.y - ap.y - 1) * u, .5, .5, k % 2 ? "#ff55ff" : "#55ffff");
     }
   }
+  // Reserve-Handy: liegt an der Solarladestation (Wohnzimmer), Bildschirm leuchtet, solange es im WLAN ist
+  G.filter(x => x.bewohner === "reserve").slice(0, 2).forEach((x, i) => {
+    const rx = PLATZ.lader.x - 3 + i * 4, ry = FLOOR[PLATZ.lader.f] - 9;
+    hr(rx - 1, ry - 2.5, 2, 3, "#1a1a22"); hr(rx - .5, ry - 2, 1, 2, x.online ? (Math.sin(t * 1.3 + i) > -.3 ? "#7ff" : "#4aa") : "#223");
+  });
   // fremde Handys und Tablets (niemandem zugeordnet) liegen auf dem Sofa, solange sie im WLAN sind
   G.filter(x => (x.art === "handy" || x.art === "tablet") && !x.bewohner && x.online).slice(0, SOFA_HANDY.length).forEach((x, i) => {
     const sx = SOFA_HANDY[i], sy = 117;
