@@ -13,6 +13,7 @@ Aufruf:
                                       Claude Code: abgemeldet, Anmeldung läuft in 3 Tagen ab, tmux-Sitzung fehlt
   push.py kuehlschrank                jede Minute (Timer homi-push-kuehlschrank): Kühlschranktür seit 2 min offen?
   push.py wochenbericht               Montag 08:00 (homi-wochenbericht.service): die letzte Woche in einem Satz
+  push.py netzwerk                    alle 5 min (Timer homi-push-netzwerk): neues Gerät im Heimnetz (Pi-hole)?
   push.py test                        Testnachricht an die Geräte, die auf der Seite «Test» gedrückt haben
   push.py senden <thema> <titel> <text>   beliebige Nachricht an alle Geräte mit diesem Thema
   push.py liste                       angemeldete Geräte anzeigen
@@ -328,6 +329,46 @@ def kuehlschrank():
     os.replace(tmp, datei)
 
 
+def netzwerk():
+    """Neues Gerät im Heimnetz (MAC zum ersten Mal gesehen): einmal melden. Beim ersten Lauf merkt es sich alle still.
+    Ein Handy mit neuer privater MAC, aber bekanntem eindeutigem Namen (z. B. «S24-von-Linus») ist kein neues Gerät."""
+    datei = os.path.join(PUSH, "netzwerk-bekannt.json")
+    try:
+        with open(datei, encoding="utf-8") as f:
+            bekannt = json.load(f)
+    except (OSError, ValueError):
+        bekannt = None
+    try:
+        n = api("netzwerk")
+    except (OSError, ValueError):
+        return                                   # homi weg: meldet push.py ausfall
+    if n.get("fehler") or not n.get("geraete"):
+        return
+    if bekannt is None:
+        bekannt = {"macs": [], "namen": []}
+        stumm = True
+    else:
+        stumm = False
+    macs, namen = set(bekannt["macs"]), set(bekannt["namen"])
+    for g in n["geraete"]:
+        if g["mac"] in macs:
+            continue
+        name = (g.get("dns") or "").lower()
+        eindeutig = name and not name.startswith(("iphone", "ipad", "android-", "galaxy", "macbook"))
+        if not stumm and not (eindeutig and name in namen):
+            was = {"handy": "Handy", "tablet": "Tablet", "computer": "Computer", "smarthome": "Smart-Home-Gerät"}.get(g["art"], "Gerät")
+            text = f"{was} «{g['name']}»" + (f" von {g['hersteller']}" if g.get("hersteller") and g["hersteller"] not in g["name"] else "") \
+                + f", Adresse {g['ip']}." + (" Ein Gast?" if g["art"] in ("handy", "tablet") else "")
+            an_alle("netzwerk", "📶 Neues Gerät im WLAN", text, url="/#netzwerk", ttl=3600)
+        macs.add(g["mac"])
+        if eindeutig:
+            namen.add(name)
+    tmp = datei + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump({"macs": sorted(macs), "namen": sorted(namen)}, f)
+    os.replace(tmp, datei)
+
+
 def test():
     ordner = os.path.join(PUSH, "test")
     schluessel = vapid()
@@ -364,6 +405,8 @@ if __name__ == "__main__":
         wochenbericht()
     elif befehl == "kuehlschrank":
         kuehlschrank()
+    elif befehl == "netzwerk":
+        netzwerk()
     elif befehl == "test":
         test()
     elif befehl == "senden" and len(sys.argv) == 5:

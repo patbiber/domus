@@ -49,7 +49,8 @@ STEUERUNG_FILE = os.environ.get("STEUERUNG_FILE", "/data/steuerung.json")
 RESERVE_FILE = os.environ.get("RESERVE_FILE", "/data/reserve.json")
 KLINGEL_FILE = os.environ.get("KLINGEL_FILE", "/data/klingel.json")      # Ladenglocke an/aus (klingel/klingeln.sh liest)
 KLINGEL_ZULETZT_FILE = os.environ.get("KLINGEL_ZULETZT_FILE", "/data/klingel-zuletzt.json")
-MONITOR_FILE = os.environ.get("MONITOR_FILE", "/data/monitor.json")      # Gang-Monitor: homi-Haus oder Logstalgia
+MONITOR_FILE = os.environ.get("MONITOR_FILE", "/data/monitor.json")
+NETZWERK_FILE = os.environ.get("NETZWERK_FILE", "/data/netzwerk.json")   # Handys/Tablets → Bewohner (Retro, Reiter Netzwerk)      # Gang-Monitor: homi-Haus oder Logstalgia
 RESERVE_STATUS_FILE = os.environ.get("RESERVE_STATUS_FILE", "/data/reserve-status.json")
 SICHERHEIT_FILE = os.environ.get("SICHERHEIT_FILE", "/data/sicherheit-status.json")   # system/sicherheit-status.py (NUC)
 
@@ -61,7 +62,7 @@ PROGNOSE_REFRESH_S = 3600
 
 PUSH_DIR = os.environ.get("PUSH_DIR", "/data/push")     # Push-Abos der App; Versand macht push.py auf dem Host
 
-PUSH_THEMEN = ["minuspreis", "prognose", "ausfall", "wochenbericht", "kuehlschrank"]
+PUSH_THEMEN = ["minuspreis", "prognose", "ausfall", "wochenbericht", "kuehlschrank", "netzwerk"]
 
 # Nur Adressen der bekannten Push-Dienste annehmen (Chrome/Android, Firefox, Safari/iOS, Edge)
 PUSH_HOSTS = re.compile(r"^(fcm\.googleapis\.com|[a-z0-9.-]+\.push\.services\.mozilla\.com|web\.push\.apple\.com"

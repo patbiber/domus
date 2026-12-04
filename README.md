@@ -171,7 +171,7 @@ Laufzeit-Zustand), `erfassung` (5-s-Schleife), `fronius`, `tarif`, `boerse`, `ar
   - Anmelden: `POST /api/push` (`anmelden`/`abmelden`/`lesen`/`test`; nur Endpunkte der bekannten Push-Dienste
     Google, Mozilla, Apple, Microsoft) → `energie/data/push/abos/<hash>.json` (nicht im Repo).
   - Versand auf dem Host: `energie/push.py` (Web Push mit VAPID, RFC 8291/8292, `python3-cryptography`), Unit-Vorlage
-    `homi-push@.service`; Push-Themen: minuspreis, prognose, ausfall, wochenbericht (Montag 08:00, siehe Wochenbericht);
+    `homi-push@.service`; Push-Themen: minuspreis, prognose, ausfall, wochenbericht (Montag 08:00, siehe Wochenbericht), netzwerk (neues Gerät im WLAN);
   Timer `homi-push-minuspreis` (06:45), `homi-push-prognose` (19:00), `homi-push-ausfall`
     (alle 5 min: homi weg oder Dienst aus ≥ 15 min, Fronius tagsüber 9–16 Uhr ≥ 30 min; meldet auch die Erholung),
     Pfad-Unit `homi-push-test.path` (Testknopf). Abgelaufene Abos (HTTP 404/410) werden automatisch gelöscht.
@@ -183,6 +183,14 @@ Laufzeit-Zustand), `erfassung` (5-s-Schleife), `fronius`, `tarif`, `boerse`, `ar
   cd ~/.config/systemd/user && for u in 'homi-push@.service' homi-push-{minuspreis,prognose,ausfall}.timer homi-push-test.path; do ln -sf ~/domus/energie/$u $u; done
   systemctl --user daemon-reload && systemctl --user enable --now homi-push-{minuspreis,prognose,ausfall}.timer homi-push-test.path
   ```
+- **Netzwerk** `/api/netzwerk` (`homi/netzwerk.py`, seit 04.12.2026, Reiter «NETZWERK» in der Retro-Webseite): alle Geräte
+  im Heimnetz der letzten 30 Tage aus Pi-hole (`/api/network/devices`, Passwort `PIHOLE_PASSWORT` aus `.env`), jede
+  Minute angepingt; online = Ping-Antwort < 3 min oder DNS-Anfrage < 10 min. Bekannte Geräte (Namensmuster in `BEKANNT`)
+  stehen im Haus-Bild an ihrem Platz (`NETZ_PLATZ` in `www/index.html`, Lämpchen grün/rot). Handys/Tablets ordnet Patrick in
+  der Liste einem Bewohner zu (`POST /api/netzwerk`, `data/netzwerk.json`): ist das Handy in den letzten 20 min im WLAN,
+  ist die Figur zu Hause und trägt es, sonst ist sie unterwegs; fremde Handys liegen auf dem Sofa. Nur home.biber.solar,
+  der Monitor-Pi und localhost. Push-Thema «netzwerk»: `push.py netzwerk` alle 5 min (`homi-push-netzwerk.timer`) meldet
+  ein neues Gerät einmal (bekannte MACs/Namen in `data/push/netzwerk-bekannt.json`).
 - **Logbuch** `logbuch.html` (Link im Kassenbuch): Tag (10 min), Woche, Monat, Jahr, Alles; Ansicht per `#tag`, `#monat` …
 - liefert die Webseite `energie/www/index.html` aus (Retro-Adventure-Look, zufällige Geräte passend zum Smart-Meter-Verbrauch).
   Seit 13.11.2026 im C64-Look (Patricks Wahl nach Entwurf): Pixelschrift Press Start 2P, Fliesstext VT323 (beide SIL OFL,

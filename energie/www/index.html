@@ -282,6 +282,23 @@
   .b-jetzt { font: 20px/1 var(--term); color: var(--cyan); } .b-jetzt b { color: var(--yellow); font-weight: normal; } .b-jetzt.neg b { color: var(--red); }
   .vg-info .gruen { color: var(--green); } .vg-info .cyan { color: var(--cyan); }
   #t-boerse { cursor: pointer; }
+  .n-liste { font: 20px/1.05 var(--term); }
+  .n-gruppe { font: 8px/1.5 var(--pix); color: var(--yellow); margin: 12px 0 4px; }
+  .n-zeile { display: grid; grid-template-columns: 14px minmax(0, 1.6fr) 7.5em minmax(0, 1fr) 7em 8.5em; gap: 2px 10px; align-items: center;
+    padding: 3px 0; border-top: 1px solid #1a1a2a; color: var(--grey); }
+  .n-zeile.on { color: var(--white); }
+  .n-zeile i { width: 9px; height: 9px; background: #444; display: inline-block; }
+  .n-zeile.on i { background: var(--green); box-shadow: 0 0 4px var(--green); }
+  .n-zeile .n-name small { color: #777; margin-left: 6px; }
+  .n-zeile .n-ip { color: var(--cyan); } .n-zeile:not(.on) .n-ip { color: #3a7a7a; }
+  .n-zeile .n-her, .n-zeile .n-wann { color: #888; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .n-zeile select { font: 18px/1 var(--term); background: var(--blau); color: var(--eisblau); border: 0; padding: 2px 4px; width: 100%; }
+  .n-zeile .n-heim { color: var(--green); }
+  .n-fuss { font: 18px/1.1 var(--term); color: #777; margin: 8px 0 0; }
+  @media (max-width: 700px) {
+    .n-zeile { grid-template-columns: 14px 1fr 6.5em; }
+    .n-zeile .n-her { display: none; } .n-zeile .n-wann { grid-column: 2; } .n-zeile .n-wer { grid-column: 3; }
+  }
   .vg-info b { color: var(--yellow); font-weight: normal; } .vg-info .rot { color: var(--red); } .vg-info .gelb { color: var(--yellow); }
   #p-info { color: var(--white); }
   #app p, #app .themen, #push-status, #app-meldung { font: 20px/1.1 var(--term); }
@@ -416,6 +433,12 @@
       <canvas id="chartA" width="320" height="40" aria-label="Diagramm Einspeisung und Abregel-Stopps"></canvas>
     </div>
   </section>
+  <section class="panel netz" id="netzwerk">
+    <h2>NETZWERK · <span id="n-kopf">–</span></h2>
+    <div class="legend"><span><i style="background:#55ff55"></i>online</span><span><i style="background:#444"></i>weg</span><span>Handys und Tablets: Bewohner wählen – dann trägt er es im Haus herum und ist zu Hause, solange es im WLAN ist</span></div>
+    <div id="n-liste" class="n-liste"></div>
+    <p class="n-fuss" id="n-fuss">&nbsp;</p>
+  </section>
   <section class="panel" id="app">
     <h2>homi als App · Push-Nachrichten</h2>
     <p id="app-install-text">Auf dem Handy installieren: <b>Android/Chrome</b> Menü ⋮ → «App installieren». <b>iPhone</b> Teilen ⬆ → «Zum Home-Bildschirm».</p>
@@ -425,6 +448,7 @@
       <label><input type="checkbox" value="prognose" checked> Prognose (19:00)</label>
       <label><input type="checkbox" value="ausfall" checked> Störungen</label>
       <label><input type="checkbox" value="wochenbericht" checked> Wochenbericht (Mo 08:00)</label>
+      <label><input type="checkbox" value="netzwerk" checked> Neues Gerät im WLAN</label>
     </div>
     <div class="knoepfe">
       <button type="button" id="app-install" hidden>📲 Installieren</button>
@@ -908,6 +932,52 @@ for (const b of document.querySelectorAll("#t-klingel button")) b.addEventListen
     b.textContent = alt;
   } catch { b.textContent = "nur mit Passwort"; setTimeout(() => { b.textContent = alt; }, 2500); return; }
   pollKlingel();
+});
+
+// ---------- Netzwerk: alle Geräte im WLAN (Pi-hole + Ping, homi/netzwerk.py) ----------
+// Liste im Reiter «Netzwerk»; Handys/Tablets bekommen einen Bewohner (Papa, Kinder). Im Haus-Bild stehen die festen Geräte
+// an ihrem Platz (Lämpchen grün = online), Bewohner mit Handy im WLAN sind zu Hause und tragen es; fremde Handys liegen auf dem Sofa.
+let netz = null;
+const N_GRUPPE = [["netz", "Netz & Server"], ["energie", "Energie"], ["smarthome", "Smart Home"], ["haushalt", "Haushalt"], ["medien", "Medien"],
+  ["drucker", "Drucker"], ["computer", "Computer"], ["handy", "Handys & Tablets"], ["unbekannt", "Unbekannt"]];
+const nEsc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+async function pollNetz() {
+  try { const r = await fetch("api/netzwerk", { cache: "no-store" }); if (!r.ok) return; netz = await r.json(); } catch { return; }
+  if (MON) return;
+  const G = netz.geraete || [], mob = G.filter(x => x.art === "handy" || x.art === "tablet");
+  $("n-kopf").textContent = netz.fehler ? `⚠ ${netz.fehler}` : `${netz.online} von ${netz.gesamt} online`;
+  const wer = Object.entries(netz.bewohner || {});
+  let html = "";
+  for (const [art, titel] of N_GRUPPE) {
+    const liste = G.filter(x => (art === "handy" ? x.art === "handy" || x.art === "tablet" : x.art === art));
+    if (!liste.length) continue;
+    html += `<div class="n-gruppe">${titel.toUpperCase()} · ${liste.filter(x => x.online).length}/${liste.length}</div>`;
+    for (const x of liste) {
+      const wann = x.online ? "jetzt da" : x.zuletzt ? wannText(new Date(x.zuletzt * 1000)) : "–";
+      const dns = x.dns && x.dns !== x.name ? `<small>${nEsc(x.dns)}</small>` : x.art === "tablet" ? "<small>Tablet</small>" : "";
+      const wahl = x.art === "handy" || x.art === "tablet"
+        ? `<select data-mac="${x.mac}" title="Wem gehört das Gerät?"><option value="">– Gast</option>${wer.map(([id, n]) => `<option value="${id}"${x.bewohner === id ? " selected" : ""}>${n}</option>`).join("")}</select>`
+        : "";
+      html += `<div class="n-zeile${x.online ? " on" : ""}" title="${nEsc(x.mac)}${x.privat_mac ? " (private, zufällige MAC)" : ""}${x.ips.length > 1 ? " · " + nEsc(x.ips.join(", ")) : ""}">`
+        + `<i></i><span class="n-name">${nEsc(x.name)}${dns}</span><span class="n-ip">${nEsc(x.ip)}</span>`
+        + `<span class="n-her">${nEsc(x.hersteller || (x.privat_mac ? "private MAC" : ""))}</span><span class="n-wann">${wann}</span><span class="n-wer">${wahl}</span></div>`;
+    }
+  }
+  $("n-liste").innerHTML = html;
+  const heim = mob.filter(x => x.bewohner && x.zu_hause).map(x => `${netz.bewohner[x.bewohner]} (${x.name})`);
+  const gaeste = mob.filter(x => !x.bewohner && x.online).length;
+  $("n-fuss").textContent = `Zu Hause: ${heim.length ? heim.join(", ") : "niemand mit zugeordnetem Handy"}${gaeste ? ` · ${gaeste} fremde${gaeste > 1 ? "" : "s"} Handy${gaeste > 1 ? "s" : ""} im WLAN` : ""}`
+    + ` · Quelle Pi-hole, Ping jede Minute · Geräte der letzten ${netz.tage} Tage · Stand ${netz.zeit ? netz.zeit.slice(11, 16) : "–"}`;
+}
+$("n-liste").addEventListener("change", async ev => {
+  const sel = ev.target.closest("select[data-mac]"); if (!sel) return;
+  sel.disabled = true;
+  try {
+    const r = await fetch("api/netzwerk", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mac: sel.dataset.mac, bewohner: sel.value || null }) });
+    if (!r.ok) throw new Error();
+    netz = await r.json();
+  } catch { alert("Nur mit Passwort (home.biber.solar)."); }
+  sel.disabled = false; pollNetz();
 });
 
 // Gang-Monitor (Pi): homi-Haus oder Logstalgia (Live-Zugriffe aller Seiten); der Pi wechselt innert 5–10 s.
@@ -2229,10 +2299,17 @@ function hausRuhig() {
   else if (anw.ueber && now - anw.ueber > 2 * 60e3) anw.ruhig = false;
   return anw.ruhig;
 }
-function sollZustand(kind) {
-  const h = stunde(), ruhig = hausRuhig();
+// Handy im WLAN (Reiter «Netzwerk»): true = zu Hause, false = unterwegs, null = kein Handy zugeordnet (dann nach Verbrauch)
+function handyDa(id) {
+  const m = netz && !netz.fehler ? (netz.geraete || []).filter(x => x.bewohner === id) : [];
+  return m.length ? m.some(x => x.zu_hause) : null;
+}
+function sollZustand(kind, id) {
+  const h = stunde(), ruhig = hausRuhig(), hd = id ? handyDa(id) : null;
+  if (hd === false) return "weg";                                           // Handy nicht im WLAN: unterwegs
   if (kind && schlafenszeit()) return "schlaf";
   if (!kind && h < 6.5) return "schlaf";                                    // Papa: nach Mitternacht sowieso
+  if (hd === true) return ruhig && (h >= 21 || h < 7) ? "schlaf" : "da";   // Handy da: zu Hause (wach oder schlafend)
   if (ruhig) return h >= 21 || h < 7 ? "schlaf" : "weg";
   return "da";
 }
@@ -2280,13 +2357,13 @@ function wechsel(p, soll, istHeld) {
 }
 function familieDenken() {
   const now = performance.now(), nacht = isNight();
-  const papa = wechsel(hero, sollZustand(false), true);
+  const papa = wechsel(hero, sollZustand(false, "papa"), true);
   let kids = null;
-  for (const p of kinder) { const r = wechsel(p, sollZustand(true), false); kids = kids || r; }
+  for (const p of kinder) { const r = wechsel(p, sollZustand(true, p.id), false); kids = kids || r; }
   if (S && S.fronius_ok) anw.start = false;
   const sag = (t, c) => { if (performance.now() > talkUntil - 2000) say(t, c); };
   const arbeit = werktag() && stunde() < 17;
-  if (papa === "geht") sag(sollZustand(false) === "weg" ? (arbeit ? "Tschüss! Ich geh arbeiten. Das Haus spart solange." : "Ich geh kurz raus. Das Haus hütet die Grundlast.") : "Gute Nacht! Die Panels schlafen auch.", "#ffffff");
+  if (papa === "geht") sag(sollZustand(false, "papa") === "weg" ? (arbeit ? "Tschüss! Ich geh arbeiten. Das Haus spart solange." : "Ich geh kurz raus. Das Haus hütet die Grundlast.") : "Gute Nacht! Die Panels schlafen auch.", "#ffffff");
   else if (papa === "kommt") sag("Bin wieder da! Mal schauen, was der Zähler sagt.", "#ffffff");
   else if (papa === "steht auf") sag("Guten Morgen! Erst Kaffee, dann Kilowatt.", "#ffffff");
   else if (kids === "geht") sag(sollZustand(true) === "weg" ? (arbeit ? "Kinder: Ab in die Schule!" : "Kinder: Wir gehen zu Freunden!") : "Kinder: Gute Nacht, Papa!", "#ff9ad0");
@@ -2432,6 +2509,14 @@ function leuteZeichnen(t) {
   const alle = [...(sichtbar(hero) ? [{ y: hero.y - .01, z: () => hero_draw(t) }] : []), ...kinder.filter(sichtbar).map(p => ({ y: p.y, z: () => kindZeichnen(p, t) }))];
   alle.sort((a, b) => a.y - b.y).forEach(a => a.z());
   kinderExtras(t);
+  if (sichtbar(hero) && handyDa("papa")) handyZeichnen(hero.x, hero.y, hero.dir, 11.5, t, 0);
+  for (const p of kinder) if (sichtbar(p) && handyDa(p.id)) handyZeichnen(p.x, p.y, p.dir, KIND[p.id].hoehe * .45, t, p.phase);
+}
+// Handy in der Hand: kleines Gerät vor dem Bauch, Bildschirm leuchtet; ab und zu ein WLAN-Bogen darüber
+function handyZeichnen(x, y, dir, hoch, t, ph) {
+  const hx = x + dir * 2.5, hy = y - hoch;
+  hr(hx - .5, hy - 1.5, 1.5, 2.5, "#1a1a22"); hr(hx - .5 + (dir > 0 ? .5 : 0), hy - 1, 1, 1.5, Math.sin(t * 3 + ph) > -.6 ? "#8ff" : "#5bb");
+  if (Math.sin(t * 1.7 + ph) > .75) { hr(hx - .5, hy - 3, 1.5, .5, "#55ffff"); hr(hx - 1.5, hy - 4, .5, .5, "#55ffff"); hr(hx + 1.5, hy - 4, .5, .5, "#55ffff"); hr(hx - 1, hy - 4.5, 3, .5, "#55ffff"); }
 }
 
 // Geräte-Sprites: x = Mitte, y = Boden
@@ -2648,6 +2733,42 @@ function drawDevices(t) {
     skaliert(d.slot.x, y, GROESSE[d.spr] || 1, () => SPR[d.spr](d.slot.x, y + wob, t, d.w));
     OHNE_TISCH = false;
   }
+}
+
+// ---------- Netzwerkgeräte im Haus (Reiter «Netzwerk»): fester Platz je Gerät, Lämpchen grün = online, rot = weg ----------
+// x/y = Mitte unten in Szenenpixeln; nur Geräte, die Pi-hole kennt. Fremde Handys liegen auf dem Sofa.
+const NETZ_PLATZ = {
+  hue_bridge: { x: 107, y: 71, spr: "bridge" }, ap_og: { x: 122, y: 55.5, spr: "ap" }, ap_eg: { x: 101, y: 95.5, spr: "ap" },
+  drucker: { x: 40, y: 90, spr: "drucker" }, chromecast: { x: 61, y: 90, spr: "puck" }, belkin: { x: 141, y: 113, spr: "dose" },
+  monitor: { x: 39, y: 104, spr: "bildschirm" }, kuehlschrank: { x: 129, y: 106, spr: "funk" }, fronius: { x: 224, y: 100, spr: "funk" },
+};
+const NSPR = {
+  bridge(x, y, on, t) { hr(x - 2.5, y - 2, 5, 2, "#e8e8e8"); hr(x - 1, y - 1.5, 2, 1, on ? (Math.sin(t * 2) > 0 ? "#6af" : "#48d") : "#533"); },
+  ap(x, y, on, t) { hr(x - 2.5, y - 1.5, 5, 1.5, "#f0f0f0"); hr(x - .5, y, 1, .5, on ? (Math.sin(t * 1.5) > -.5 ? "#7cf" : "#fff") : "#f55"); hr(x - .5, y - 2.5, 1, 1, "#888"); },
+  drucker(x, y, on, t) { hr(x - 4, y - 4, 8, 4, "#d8d8d8"); hr(x - 3, y - 5, 6, 1, "#bbb"); hr(x - 3, y - 2.5, 6, .5, "#555"); hr(x + 2.5, y - 3.5, .5, .5, on ? "#5f5" : "#f55");
+    if (on && Math.sin(t * .7) > .9) hr(x - 2, y - 2 + (t * 4 % 2), 4, 1, "#fff"); },
+  puck(x, y, on, t) { hr(x - 1.5, y - 1, 3, 1, "#333"); hr(x - .5, y - 1, 1, .5, on ? "#5f5" : "#f55"); },
+  dose(x, y, on, t) { hr(x - 1.5, y - 3, 3, 3, "#eee"); hr(x - .5, y - 2, .5, 1, "#555"); hr(x + .5, y - 2, .5, 1, "#555"); hr(x - 1, y - 3.5, .5, .5, on ? "#5f5" : "#f55"); },
+  bildschirm(x, y, on, t) { hr(x - 4, y - 6, 8, 6, "#222"); if (on) { hr(x - 3.5, y - 5.5, 7, 3, "#1a2a5a"); hr(x - 3.5, y - 2.5, 7, 2, "#2a5a2a"); hr(x - 1, y - 4.5, 2, 2, "#c96"); hr(x - 1.5, y - 5, 3, .5, "#a33"); }
+    else hr(x - 3.5, y - 5.5, 7, 5, "#0a0a0a"); hr(x + 3, y - 1, .5, .5, on ? "#5f5" : "#f55"); },
+  funk(x, y, on, t) { if (!on) { hr(x - .5, y - 1, 1, 1, "#f55"); return; } const a = Math.sin(t * 2 + x) > 0;
+    hr(x - .5, y - 1, 1, 1, "#5ff"); if (a) { hr(x - 1.5, y - 2.5, 3, .5, "#5ff"); hr(x - 2.5, y - 4, 1, .5, "#5ff"); hr(x + 1.5, y - 4, 1, .5, "#5ff"); hr(x - 1.5, y - 4.5, 3, .5, "#5ff"); } },
+};
+const SOFA_HANDY = [70, 76, 82, 88, 94];
+function drawNetz(t) {
+  if (!netz || netz.fehler) return;
+  const G = netz.geraete || [], gezeigt = new Set();
+  for (const x of G) {
+    const pl = NETZ_PLATZ[x.platz];
+    if (!pl || gezeigt.has(x.platz) && !x.online) continue;          // Monitor: Kabel und WLAN, eins genügt
+    gezeigt.add(x.platz);
+    NSPR[pl.spr](pl.x, pl.y, x.online, t);
+  }
+  // fremde Handys und Tablets (niemandem zugeordnet) liegen auf dem Sofa, solange sie im WLAN sind
+  G.filter(x => (x.art === "handy" || x.art === "tablet") && !x.bewohner && x.online).slice(0, SOFA_HANDY.length).forEach((x, i) => {
+    const sx = SOFA_HANDY[i], sy = 117;
+    hr(sx - 1.5, sy - 1, x.art === "tablet" ? 4 : 3, 1, "#1a1a22"); hr(sx - 1, sy - 1, x.art === "tablet" ? 3 : 2, .5, Math.sin(t * 2 + i) > 0 ? "#7ff" : "#4aa");
+  });
 }
 
 // ---------- Partikel, Münzen ----------
@@ -3091,6 +3212,7 @@ function frame(now) {
   g.setTransform(SK, 0, 0, SK, 0, OY * SK); g.imageSmoothingEnabled = false;
   sky(t, ok); ereignisse(t, night, true); ground(night); baumFall(t); house(t, ok, night); gws(t, night);
   drawDevices(t);
+  drawNetz(t);
   for (const d of devices) d.wob = Math.min(1, d.wob + dt);
   spawn(dt);
   stepParticles(dt, t);
@@ -3124,7 +3246,7 @@ async function pushApi(aktion, abo) {
   if (!r.ok) throw new Error("Server antwortet " + r.status);
   return r.json();
 }
-const THEMA_NAME = { minuspreis: "Minuspreise", prognose: "Prognose", ausfall: "Störungen", wochenbericht: "Wochenbericht" };
+const THEMA_NAME = { minuspreis: "Minuspreise", prognose: "Prognose", ausfall: "Störungen", wochenbericht: "Wochenbericht", netzwerk: "Neue Geräte" };
 function pushAnzeigen(an) {
   $("push-an").hidden = an; $("push-aus").hidden = !an; $("push-test").hidden = !an;
   const st = $("push-status"), themen = themenBoxen().filter(x => x.checked).map(x => THEMA_NAME[x.value]);
@@ -3217,6 +3339,7 @@ pollGeraete(); setInterval(pollGeraete, 15000);
 pollHeizung(); setInterval(pollHeizung, 30000);
 pollReserve(); setInterval(pollReserve, 30000);
 pollMonitor(); setInterval(pollMonitor, 30000);
+pollNetz(); setInterval(pollNetz, 60000);
 pollKlingel(); setInterval(pollKlingel, 60000);
 pollSicherheit(); setInterval(pollSicherheit, 60000);
 pollHue(); setInterval(pollHue, 15000);
@@ -3247,8 +3370,9 @@ requestAnimationFrame(frame);
   $("wr-panel").dataset.r = "geraete";
   document.querySelector(".charts").dataset.r = "verlauf";
   $("app").dataset.r = "system";
+  $("netzwerk").dataset.r = "netzwerk";
   document.querySelector(".stats").parentElement.querySelector("h2").dataset.r = "nur-alles";
-  const REITER = [["jetzt", "Jetzt"], ["prognose", "Prognose"], ["geraete", "Geräte"], ["bericht", "Bericht"], ["verlauf", "Verlauf"], ["system", "System"], ["alles", "Alles"]];
+  const REITER = [["jetzt", "Jetzt"], ["prognose", "Prognose"], ["geraete", "Geräte"], ["bericht", "Bericht"], ["verlauf", "Verlauf"], ["system", "System"], ["netzwerk", "Netzwerk"], ["alles", "Alles"]];
   const leiste = $("reiter"), knopf = {};
   function zeige(id) {
     main.dataset.reiter = id;
@@ -3265,6 +3389,7 @@ requestAnimationFrame(frame);
   log.href = "logbuch.html"; log.textContent = "LOGBUCH →"; leiste.appendChild(log);
   let start = "jetzt";
   try { start = localStorage.getItem("homi-reiter") || start; } catch {}
+  if (location.hash === "#netzwerk") start = "netzwerk";                      // aus der Push-Nachricht «Neues Gerät»
   zeige(knopf[start] ? start : "jetzt");
   // Reiter blinkt rot, wenn dahinter etwas Aufmerksamkeit braucht (Kachel rot, Wechselrichter aus oder gedrosselt)
   setInterval(() => {

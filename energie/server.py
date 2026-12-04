@@ -19,6 +19,7 @@ Endpunkte:
   /api/lautsprecher  Cast-Lautsprecher (Status); nur home.biber.solar und direkt im Heimnetz (Monitor im Gang)
   /api/sicherheit  Sicherungen: letzter Abgleich, Backups, GitHub-Upload; nur home.biber.solar
   /api/reserve  Reserve-PC: Knopf «Reserve Server On» (dauerhaft an statt nur über Mittag); nur home.biber.solar; POST {"dauerhaft": true|false}
+  /api/netzwerk Geräte im Heimnetz (Pi-hole + Ping), Handys der Bewohner; POST {"mac", "bewohner"} nur Retro
   /api/monitor  Gang-Monitor: Anzeige homi-Haus oder Logstalgia, Bildschirm nur bei Bewegung (Sensi);
                 POST {"anzeige": "haus"|"logstalgia"} / {"nur_bewegung": true|false} nur Retro;
                 der Pi fragt mit ?ist=… und meldet, was er zeigt
@@ -51,7 +52,7 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-from homi import hue, klingel, lautsprecher, logstrom, reserve, zustand
+from homi import hue, klingel, lautsprecher, logstrom, netzwerk, reserve, zustand
 from homi.amortisation import amort_cache, amortisation
 from homi.archiv import Archiv, archiv_aggregat
 from homi.berater import berater, berater_cache
@@ -183,6 +184,10 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_error(404)
             q = parse_qs(urlsplit(self.path).query) if self.client_address[0] in MONITOR_PI else {}
             return self.send_json(logstrom.bericht(q.get("ist", [None])[0], q.get("bs", [None])[0]))
+        if path == "/api/netzwerk":
+            if self.host_name() != "home.biber.solar" and self.client_address[0] not in MONITOR_PI + ("127.0.0.1",):   # Retro, Monitor im Gang, push.py
+                return self.send_error(404)
+            return self.send_json(netzwerk.bericht())
         if path == "/api/klingel":
             if self.host_name() != "home.biber.solar":      # nur in der Retro-Webseite
                 return self.send_error(404)
@@ -258,7 +263,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         """App-Push: {"aktion": "anmelden"|"abmelden"|"lesen"|"test", "abo": PushSubscription, "themen": [...]}"""
-        if self.path in ("/api/steuerung", "/api/geraete", "/api/heizung", "/api/kuehlschrank", "/api/reserve", "/api/monitor", "/api/klingel", "/api/push") and not self.eigene_herkunft():
+        if self.path in ("/api/steuerung", "/api/geraete", "/api/heizung", "/api/kuehlschrank", "/api/reserve", "/api/monitor", "/api/klingel", "/api/netzwerk", "/api/push") and not self.eigene_herkunft():
             print(f"Abgewiesen (fremde Herkunft): {self.path} Origin={self.headers.get('Origin')} "
                   f"Sec-Fetch-Site={self.headers.get('Sec-Fetch-Site')} Content-Type={self.headers.get('Content-Type')}", flush=True)
             return self.send_error(403)
@@ -274,6 +279,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self.post_reserve()
         if self.path == "/api/monitor":
             return self.post_monitor()
+        if self.path == "/api/netzwerk":
+            return self.post_netzwerk()
         if self.path == "/api/klingel":
             return self.post_klingel()
         if self.path != "/api/push":
@@ -419,6 +426,21 @@ class Handler(SimpleHTTPRequestHandler):
         print(f"Monitor: {antwort['anzeige']}, nur bei Bewegung: {antwort['nur_bewegung']}", flush=True)
         return self.send_json(antwort)
 
+    def post_netzwerk(self):
+        """Handy/Tablet einem Bewohner zuordnen: {"mac": "…", "bewohner": "papa"|"junge"|"girly"|"holzhacker"|null} – nur Retro."""
+        if self.schalt_von() != "Retro":
+            return self.send_error(403)
+        try:
+            body = self.json_body()
+            antwort = netzwerk.zuordnen(body.get("mac"), body.get("bewohner"))
+        except (ValueError, AttributeError):
+            return self.send_error(400)
+        except OSError as e:
+            print("Netzwerk:", e, flush=True)
+            return self.send_error(503)
+        print(f"Netzwerk: {body.get('mac')} → {body.get('bewohner')}", flush=True)
+        return self.send_json(antwort)
+
     def post_klingel(self):
         """Ladenglocke ein/aus: {"an": true|false} – nur Retro (home.biber.solar, mit Passwort)."""
         if self.schalt_von() != "Retro":
@@ -488,5 +510,6 @@ if __name__ == "__main__":
     threading.Thread(target=poll_boerse, daemon=True).start()
     threading.Thread(target=poll_prognose, daemon=True).start()
     threading.Thread(target=poll, daemon=True).start()
+    threading.Thread(target=netzwerk.poll, daemon=True).start()
     logstrom.starten()
     ThreadingHTTPServer(("0.0.0.0", PORT), partial(Handler, directory=WWW)).serve_forever()

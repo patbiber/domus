@@ -1,0 +1,11 @@
+# Alle 5 Minuten: neues Gerät im Heimnetz? (homi liest Pi-hole, push.py netzwerk meldet es einmal)
+[Unit]
+Description=homi: Push bei neuem Gerät im Netz prüfen (alle 5 Minuten)
+
+[Timer]
+OnCalendar=*:0/5:40
+AccuracySec=10s
+Unit=homi-push@netzwerk.service
+
+[Install]
+WantedBy=timers.target
