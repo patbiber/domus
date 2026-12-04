@@ -14,13 +14,16 @@ Vorgehen:
    Kochen & Backen (11–14 und 17–21 Uhr, ≥ 1,2 kW), Spülmaschine (21:30–3 Uhr, 0,9–2,5 kW, ≤ 40 min), Frühstück
    (5–10 Uhr, kurz: Wasserkocher & Co.), Wärmepumpentrockner (0,5–1,1 kW gleichmässig, 1–3 h).
 4. Abendlast über der Grundlast (17–24 Uhr ausserhalb der Ereignisse): Licht, Medien und Computer.
+Desktop-Computer: Seit 04.12.2026 weiss homi aus dem Netz (Pi-hole, homi/netzwerk.py), wann der Desktop an war
+(DNS-Anfragen im 10-Minuten-Abschnitt). In diesen Abschnitten gehört ihm bis zu seiner Leistung (anlage.json, w_typ)
+vom Rest über der Grundlast – vor den Ereignissen, «wahrscheinlich». Ist er jetzt im Netz, steht er in «jetzt».
 """
 import os
 import statistics
 import time
 from datetime import date, datetime, timedelta
 
-from . import zustand
+from . import netzwerk, zustand
 from .konfig import ANLAGE_CFG, APP_DIR, load_json
 from .zustand import lock, state
 
@@ -122,6 +125,19 @@ def berechnen():
                     buchen("infrarot", i, teil, "wahrscheinlich", b[0])
                     rest[i] -= teil
 
+    # 2c) Desktop-Computer: Abschnitte, in denen er im Netz aktiv war (Pi-hole), bekommen seine Leistung
+    pc_w = (geraete.get("desktop") or {}).get("w_typ") or 150
+    pc_slots = netzwerk.aktiv_slots("desktop", time.time() - (TAGE + 1) * 86400, time.time())
+    pc_stunden = 0.0
+    if pc_slots:
+        for i, r in enumerate(rows):
+            t0 = int(datetime.fromisoformat(r["zeit"]).timestamp())
+            if t0 - t0 % 600 in pc_slots and rest[i] > 0:
+                teil = min(rest[i], pc_w)
+                buchen("desktop", i, teil, "wahrscheinlich", t0 // 3600)
+                rest[i] -= teil
+                pc_stunden += std[i]
+
     # 3) Übrige Ereignisse
     wasch = [(datetime.fromisoformat(m["von"]) - timedelta(minutes=10),
               datetime.fromisoformat(m["bis"]) if m.get("bis") else datetime.fromisoformat(m["von"]) + timedelta(hours=2))
@@ -192,7 +208,7 @@ def berechnen():
     NAMEN = {
         "infrarot": "Infrarotheizung Dachstock", "kochen": "Kochen & Backen (Herd, Backofen)", "spuelmaschine": "Spülmaschine",
         "waschmaschine": "Waschmaschine", "tumbler": "Wärmepumpentrockner", "fruehstueck": "Frühstück (Wasserkocher & Co.)",
-        "abend": "Licht, Medien & Computer (abends)", "uebrig": "Übrige Geräte", "nuc": "homi-Server",
+        "abend": "Licht, Medien & Computer (abends)", "uebrig": "Übrige Geräte", "nuc": "homi-Server", "desktop": "Desktop-Computer",
         "router": "2 Router", "netzwerk": "Netzwerkgeräte", "foodcenter": "Foodcenter (Kühl-/Gefrierkombi)",
         "ventilator": "Abluftventilator Bad", "standby": "Standby (Boxen, Beamer, Computer, Hue)",
         "grundlast_rest": "Unbekannte Dauerlast", "solarladestation": "Solarladestation (Handy & Co.)",
@@ -202,6 +218,7 @@ def berechnen():
         "kochen": "Spitzen über Mittag und abends", "spuelmaschine": "Heizphase spät abends",
         "waschmaschine": "aus deinen Waschgängen bekannt", "abend": "Abendlast über der Grundlast",
         "grundlast_rest": "läuft rund um die Uhr, keinem Gerät der Liste zuzuordnen",
+        "desktop": f"aus dem Netz: {pc_stunden:.0f} h an in {tage:.0f} Tagen (Pi-hole), bis {pc_w} W je Stunde",
     }
     aus = []
     for gid, t in sorted(teile.items(), key=lambda kv: -kv[1]["kwh"]):
@@ -246,8 +263,13 @@ def jetzt(g, infrarot_w, geraete):
     akt = st.get("verbrauch_w") or v[-1]
     ueber = max(0, akt - g)
     aus = [{"id": "grundlast", "name": "Dauerläufer (Router, Foodcenter, Server …)", "w": round(min(akt, g))}]
+    geraete = geraete or {x["id"]: x for x in ((load_json(ANLAGE_CFG) or {}).get("haushalt") or {}).get("geraete", [])}
     stunde = datetime.now().hour
     stabil = len(v) >= 10 and statistics.pstdev(v[-10:]) < 0.15 * max(1, statistics.mean(v[-10:]))
+    if netzwerk.online("desktop") and ueber > 20:                    # Desktop im Netz: läuft sicher
+        pc = min(ueber, (geraete.get("desktop") or {}).get("w_typ") or 150)
+        aus.append({"id": "desktop", "name": "Desktop-Computer (im Netz)", "w": round(pc)})
+        ueber -= pc
     if infrarot_w and ueber >= 0.75 * infrarot_w and stabil and ueber <= 1.4 * infrarot_w + 300:
         aus.append({"id": "infrarot", "name": "Infrarotheizung Dachstock", "w": round(min(ueber, infrarot_w))})
         ueber -= min(ueber, infrarot_w)

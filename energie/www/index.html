@@ -596,9 +596,14 @@ function rollDevices(target) {
   const ir = CATALOG.find(c => c.id === "infrarot");
   if (heizW > 0) add({ ...ir, w: Math.round(Math.min(heizW, Math.max(target - sum, 1))), q: heizQ() });
   for (const d of CATALOG.filter(c => c.dauer)) if (sum + d.w <= target) add({ ...d });
+  // Computer nach dem Netz (Reiter «Netzwerk»): Desktop im Netz = läuft sicher; nicht im Netz = aus (auch nicht geraten)
+  const imNetz = id => { const n = netz && !netz.fehler ? (netz.geraete || []).filter(x => x.geraet === id) : []; return n.length ? n.some(x => x.online) : null; };
+  const pcNetz = imNetz("desktop"), nbNetz = imNetz("notebooks");
+  if (pcNetz) { const pc = CATALOG.find(c => c.id === "desktop"); add({ ...pc, w: Math.round(Math.min(pc.w, Math.max(target - sum, 1))), q: "Der Desktop ist im Netz – also läuft er. " + pc.q }); }
   // Grössere Verbraucher: was zur Tageszeit passt und in den Rest «hineinpasst» (wie die Zuordnung im Berater)
   const h = new Date().getHours() + new Date().getMinutes() / 60;
-  const passt = c => c.id === "aktivboxen" && boxenAn !== null ? boxenAn : c.zeit.some(([a, b]) => h >= a && h < b);
+  const passt = c => c.id === "desktop" && pcNetz !== null ? false : c.id === "notebooks" && nbNetz !== null ? nbNetz
+    : c.id === "aktivboxen" && boxenAn !== null ? boxenAn : c.zeit.some(([a, b]) => h >= a && h < b);
   const kand = CATALOG.filter(c => !c.dauer && passt(c) && !(c.id === "infrarot" && heiz && heiz.aktiv)).map(c => [c, c.w + Math.random() * 400]).sort((a, b) => b[1] - a[1]).map(x => x[0]);
   for (const d of kand) {
     if (chosen.filter(d => !d.fest).length >= 14) break;

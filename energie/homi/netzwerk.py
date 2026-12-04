@@ -147,6 +147,8 @@ def _aufbereiten(roh, zuordnung, jetzt):
                    "ip": ip_liste[0], "ips": ip_liste, "hersteller": hersteller or None, "art": art, "platz": platz,
                    "online": online, "zuletzt": int(letzte) if letzte else None, "erstmals": d.get("firstSeen"),
                    "privat_mac": bool(int(mac[1], 16) & 2)}
+        if art == "computer" and ip_liste[0] not in FESTE_IP:     # Computer → Gerät der Geräteliste (Verbrauch)
+            eintrag["geraet"] = "desktop" if re.match(r"^desktop-", name, re.I) else "notebooks"
         if art in ("handy", "tablet"):
             b = zuordnung.get(mac) or (zuordnung.get("name:" + name) if name and not GENERISCH.match(name) else None)
             eintrag["bewohner"] = b if b in BEWOHNER else None
@@ -213,6 +215,33 @@ def _verkehr():
     except ValueError:
         frisch = False
     return {**v, "frisch": bool(frisch)}
+
+
+_verlauf = {"zeit": 0.0, "daten": None}
+
+
+def aktiv_slots(geraet, von, bis):
+    """10-Minuten-Abschnitte (Unix-Zeit des Beginns), in denen ein Gerät der Geräteliste (z. B. «desktop») im Netz aktiv
+    war – aus der Langzeit-Statistik von Pi-hole (DNS-Anfragen je Adresse). None, wenn Pi-hole nichts liefert."""
+    with _lock:
+        ips = {ip for x in _stand["geraete"] if x.get("geraet") == geraet for ip in x["ips"]}
+    if not ips:
+        return None
+    if not _verlauf["daten"] or time.time() - _verlauf["zeit"] > 1800:
+        try:
+            _verlauf["daten"] = _pihole(f"/api/history/database/clients?from={int(von)}&until={int(bis)}").get("history", [])
+            _verlauf["zeit"] = time.time()
+        except (OSError, ValueError) as e:
+            print("Netzwerk-Verlauf:", e, flush=True)
+            return None
+    return {int(h["timestamp"]) for h in _verlauf["daten"] if any((h.get("data") or {}).get(ip, 0) > 0 for ip in ips)}
+
+
+def online(geraet):
+    """Ist ein Gerät der Geräteliste jetzt im Netz? True/False, None = unbekannt (nicht in der Liste)."""
+    with _lock:
+        g = [x for x in _stand["geraete"] if x.get("geraet") == geraet]
+    return any(x["online"] for x in g) if g else None
 
 
 def bericht():

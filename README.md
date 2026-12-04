@@ -194,6 +194,9 @@ Laufzeit-Zustand), `erfassung` (5-s-Schleife), `fronius`, `tarif`, `boerse`, `ar
   WLAN-Verkehr je Gerät (heute, 24 h, letzte 5 min, Signal) und je Stunde: `energie/netz-verkehr.py` liest alle 5 min
   die 5-Minuten-Statistik des UniFi-Controllers (MongoDB im Container `unifi`, nur lesen, `docker exec`) nach
   `energie/data/netzverkehr.json` (User-Timer `homi-netz-verkehr`). Nur WLAN; Kabel-Geräte und Internet-Zähler fehlen.
+  Energie: Computer aus der Liste sind Geräte der Verbrauchs-Zuordnung (`geraet`: desktop/notebooks). Ist der Desktop im
+  Netz, steht er im Inventar und in `/api/zuordnung` → jetzt; nicht im Netz = aus. In der 14-Tage-Zuordnung bekommt er die
+  10-Minuten-Abschnitte, in denen er DNS-Anfragen machte (Pi-hole `/api/history/database/clients`), bis 150 W.
 - **Logbuch** `logbuch.html` (Link im Kassenbuch): Tag (10 min), Woche, Monat, Jahr, Alles; Ansicht per `#tag`, `#monat` …
 - liefert die Webseite `energie/www/index.html` aus (Retro-Adventure-Look, zufällige Geräte passend zum Smart-Meter-Verbrauch).
   Seit 13.11.2026 im C64-Look (Patricks Wahl nach Entwurf): Pixelschrift Press Start 2P, Fliesstext VT323 (beide SIL OFL,
