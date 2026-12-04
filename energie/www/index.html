@@ -284,7 +284,7 @@
   #t-boerse { cursor: pointer; }
   .n-liste { font: 20px/1.05 var(--term); }
   .n-gruppe { font: 8px/1.5 var(--pix); color: var(--yellow); margin: 12px 0 4px; }
-  .n-zeile { display: grid; grid-template-columns: 14px minmax(0, 1.6fr) 7.5em minmax(0, 1fr) 7em 8.5em; gap: 2px 10px; align-items: center;
+  .n-zeile { display: grid; grid-template-columns: 14px minmax(0, 1.6fr) 7.5em minmax(0, 1fr) 7em 7.5em 8.5em; gap: 2px 10px; align-items: center;
     padding: 3px 0; border-top: 1px solid #1a1a2a; color: var(--grey); }
   .n-zeile.on { color: var(--white); }
   .n-zeile i { width: 9px; height: 9px; background: #444; display: inline-block; }
@@ -294,10 +294,13 @@
   .n-zeile .n-her, .n-zeile .n-wann { color: #888; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .n-zeile select { font: 18px/1 var(--term); background: var(--blau); color: var(--eisblau); border: 0; padding: 2px 4px; width: 100%; }
   .n-zeile .n-heim { color: var(--green); }
+  .n-zeile .n-verk { color: #777; white-space: nowrap; } .n-zeile .n-verk b { color: var(--cyan); font-weight: normal; }
+  #netzwerk canvas { margin-top: 4px; }
   .n-fuss { font: 18px/1.1 var(--term); color: #777; margin: 8px 0 0; }
   @media (max-width: 700px) {
     .n-zeile { grid-template-columns: 14px 1fr 6.5em; }
     .n-zeile .n-her { display: none; } .n-zeile .n-wann { grid-column: 2; } .n-zeile .n-wer { grid-column: 3; }
+    .n-zeile .n-verk { grid-column: 2 / 4; }
   }
   .vg-info b { color: var(--yellow); font-weight: normal; } .vg-info .rot { color: var(--red); } .vg-info .gelb { color: var(--yellow); }
   #p-info { color: var(--white); }
@@ -436,6 +439,10 @@
   <section class="panel netz" id="netzwerk">
     <h2>NETZWERK · <span id="n-kopf">–</span></h2>
     <div class="legend"><span><i style="background:#55ff55"></i>online</span><span><i style="background:#444"></i>weg</span><span>Handys und Tablets: Bewohner wählen – mit dem Handy im WLAN ist er zu Hause und trägt es herum (Tablets zählen nicht für «zu Hause»)</span></div>
+    <div class="vg-kopf"><span class="vg-titel">WLAN-VERKEHR · 24 H</span><span class="b-jetzt" id="n-jetzt"></span></div>
+    <div class="legend"><span><i style="background:#55ffff"></i>Download</span><span><i style="background:#ff55ff"></i>Upload</span><span>je Stunde, alle WLAN-Geräte (UniFi) · Balken antippen</span></div>
+    <canvas id="chartN" width="320" height="70" aria-label="Diagramm WLAN-Verkehr je Stunde"></canvas>
+    <div class="vg-info" id="n-info">&nbsp;</div>
     <div id="n-liste" class="n-liste"></div>
     <p class="n-fuss" id="n-fuss">&nbsp;</p>
   </section>
@@ -941,11 +948,49 @@ let netz = null;
 const N_GRUPPE = [["netz", "Netz & Server"], ["energie", "Energie"], ["smarthome", "Smart Home"], ["haushalt", "Haushalt"], ["medien", "Medien"],
   ["drucker", "Drucker"], ["computer", "Computer"], ["handy", "Handys & Tablets"], ["unbekannt", "Unbekannt"]];
 const nEsc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const nBytes = b => b >= 1e9 ? (b / 1e9).toFixed(2) + " GB" : b >= 1e6 ? Math.round(b / 1e6) + " MB" : b >= 1e3 ? Math.round(b / 1e3) + " kB" : Math.round(b || 0) + " B";
+const nRate = bps => bps >= 1e6 ? (bps / 1e6).toFixed(1) + " Mbit/s" : Math.round(bps / 1e3) + " kbit/s";
+let nWahl = -1;
+function drawNetzChart() {
+  const c = $("chartN"), N = c.getContext("2d"), w = c.width, h = c.height;
+  N.fillStyle = "#050505"; N.fillRect(0, 0, w, h);
+  const V = netz && netz.verkehr, St = V ? V.stunden.slice(-24) : [];
+  if (!St.length) { ptext(N, "KEINE VERKEHRSDATEN (UNIFI)", 108, 30, "#666"); $("n-info").innerHTML = "&nbsp;"; return; }
+  const max = Math.max(1e6, ...St.map(x => x.down + x.up)), top = 8, bottom = h - 8, bw = w / 24;
+  for (let i = 0; i < St.length; i++) {
+    const x = St[i], x0 = Math.round(i * bw) + 1, x1 = Math.round((i + 1) * bw) - 1;
+    const hd = (x.down / max) * (bottom - top), hu = (x.up / max) * (bottom - top);
+    N.fillStyle = i === nWahl ? "#ffffff" : "#55ffff"; N.fillRect(x0, Math.round(bottom - hd), x1 - x0, Math.max(1, Math.round(hd)));
+    N.fillStyle = i === nWahl ? "#dddddd" : "#ff55ff"; N.fillRect(x0, Math.round(bottom - hd - hu), x1 - x0, Math.round(hu));
+    const hh = new Date(x.ts * 1000).getHours();
+    if (hh % 3 === 0) ptext(N, String(hh).padStart(2, "0"), x0, h - 6, "#666");
+  }
+  N.fillStyle = "#444"; N.fillRect(0, bottom, w, 1);
+  ptext(N, nBytes(max).replace(" ", ""), 2, 1, "#55ffff");
+  const el = $("n-info"), q = St[nWahl];
+  if (q) {
+    const von = new Date(q.ts * 1000), bis = new Date((q.ts + 3600) * 1000), hm = d => d.toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit" });
+    el.innerHTML = `<b>${hm(von)}–${hm(bis)} Uhr</b> · <span class="cyan">↓ ${nBytes(q.down)}</span> · <span style="color:#ff55ff">↑ ${nBytes(q.up)}</span>`;
+    return;
+  }
+  const top3 = (netz.geraete || []).filter(x => x.verkehr).sort((a, b) => (b.verkehr.down_heute + b.verkehr.up_heute) - (a.verkehr.down_heute + a.verkehr.up_heute)).slice(0, 3);
+  el.innerHTML = `Heute <span class="cyan">↓ ${nBytes(V.down_heute)}</span> <span style="color:#ff55ff">↑ ${nBytes(V.up_heute)}</span> · am meisten: `
+    + top3.map(x => `<b>${nEsc(x.bewohner ? netz.bewohner[x.bewohner] + " (" + x.name + ")" : x.name)}</b> ${nBytes(x.verkehr.down_heute + x.verkehr.up_heute)}`).join(", ");
+}
+(() => {
+  const c = $("chartN");
+  const wahl = e => { const i = Math.floor(canvasX(c, e) * 24); if (i !== nWahl) { nWahl = i; drawNetzChart(); } };
+  c.addEventListener("mousemove", wahl); c.addEventListener("click", wahl); c.addEventListener("touchstart", wahl, { passive: true });
+  c.addEventListener("mouseleave", () => { nWahl = -1; drawNetzChart(); });
+})();
 async function pollNetz() {
   try { const r = await fetch("api/netzwerk", { cache: "no-store" }); if (!r.ok) return; netz = await r.json(); } catch { return; }
   if (MON) return;
   const G = netz.geraete || [], mob = G.filter(x => x.art === "handy" || x.art === "tablet");
   $("n-kopf").textContent = netz.fehler ? `⚠ ${netz.fehler}` : `${netz.online} von ${netz.gesamt} online`;
+  const V = netz.verkehr;
+  $("n-jetzt").innerHTML = V && V.frisch ? `jetzt <b>${nRate(V.bps)}</b>` : V ? "Verkehrsdaten veraltet" : "";
+  drawNetzChart();
   const wer = Object.entries(netz.bewohner || {});
   let html = "";
   for (const [art, titel] of N_GRUPPE) {
@@ -960,7 +1005,9 @@ async function pollNetz() {
         : "";
       html += `<div class="n-zeile${x.online ? " on" : ""}" title="${nEsc(x.mac)}${x.privat_mac ? " (private, zufällige MAC)" : ""}${x.ips.length > 1 ? " · " + nEsc(x.ips.join(", ")) : ""}">`
         + `<i></i><span class="n-name">${nEsc(x.name)}${dns}</span><span class="n-ip">${nEsc(x.ip)}</span>`
-        + `<span class="n-her">${nEsc(x.hersteller || (x.privat_mac ? "private MAC" : ""))}</span><span class="n-wann">${wann}</span><span class="n-wer">${wahl}</span></div>`;
+        + `<span class="n-her">${nEsc(x.hersteller || (x.privat_mac ? "private MAC" : ""))}</span><span class="n-wann">${wann}</span>`
+        + `<span class="n-verk" title="${x.verkehr ? `heute ↓ ${nBytes(x.verkehr.down_heute)} ↑ ${nBytes(x.verkehr.up_heute)} · 24 h ↓ ${nBytes(x.verkehr.down_24h)} ↑ ${nBytes(x.verkehr.up_24h)}${x.verkehr.signal ? ` · Signal ${Math.round(x.verkehr.signal)} dBm` : ""}` : "nicht im WLAN (Kabel) oder keine Daten"}">`
+        + `${x.verkehr ? `${x.verkehr.bps >= 1000 ? `<b>${nRate(x.verkehr.bps)}</b> · ` : ""}${nBytes(x.verkehr.down_heute + x.verkehr.up_heute)}` : ""}</span><span class="n-wer">${wahl}</span></div>`;
     }
   }
   $("n-liste").innerHTML = html;
@@ -2764,6 +2811,24 @@ function drawNetz(t) {
     if (!pl || gezeigt.has(x.platz) && !x.online) continue;          // Monitor: Kabel und WLAN, eins genügt
     gezeigt.add(x.platz);
     NSPR[pl.spr](pl.x, pl.y, x.online, t);
+  }
+  // Datenpakete: von der WLAN-Antenne (oben/unten) zu Geräten und Bewohnern, die gerade Daten haben (letzte 5 Minuten)
+  const ziele = [];
+  for (const x of G) {
+    const bps = x.verkehr && x.verkehr.bps; if (!bps || bps < 16e3) continue;
+    const pl = NETZ_PLATZ[x.platz];
+    if (pl && x.platz !== "ap_og" && x.platz !== "ap_eg") ziele.push({ x: pl.x, y: pl.y - 3, bps });
+    else if (x.bewohner && x.art === "handy") {
+      const p = x.bewohner === "papa" ? hero : kinder.find(k => k.id === x.bewohner);
+      if (p && sichtbar(p)) ziele.push({ x: p.x + p.dir * 2.5, y: p.y - (x.bewohner === "papa" ? 12 : KIND[p.id].hoehe * .45), bps });
+    }
+  }
+  for (const z of ziele) {
+    const ap = z.y < 92 ? NETZ_PLATZ.ap_og : NETZ_PLATZ.ap_eg, n = clamp(Math.round(Math.log10(z.bps) - 3.5), 1, 4);
+    for (let k = 0; k < n; k++) {
+      const u = (t * .6 + k / n + z.x * .013) % 1;
+      hr(ap.x + (z.x - ap.x) * u, ap.y + 1 + (z.y - ap.y - 1) * u, .5, .5, k % 2 ? "#ff55ff" : "#55ffff");
+    }
   }
   // fremde Handys und Tablets (niemandem zugeordnet) liegen auf dem Sofa, solange sie im WLAN sind
   G.filter(x => (x.art === "handy" || x.art === "tablet") && !x.bewohner && x.online).slice(0, SOFA_HANDY.length).forEach((x, i) => {

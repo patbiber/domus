@@ -191,6 +191,9 @@ Laufzeit-Zustand), `erfassung` (5-s-Schleife), `fronius`, `tarif`, `boerse`, `ar
   ist die Figur zu Hause und trägt es, sonst ist sie unterwegs; fremde Handys liegen auf dem Sofa. Nur home.biber.solar,
   der Monitor-Pi und localhost. Push-Thema «netzwerk»: `push.py netzwerk` alle 5 min (`homi-push-netzwerk.timer`) meldet
   ein neues Gerät einmal (bekannte MACs/Namen in `data/push/netzwerk-bekannt.json`).
+  WLAN-Verkehr je Gerät (heute, 24 h, letzte 5 min, Signal) und je Stunde: `energie/netz-verkehr.py` liest alle 5 min
+  die 5-Minuten-Statistik des UniFi-Controllers (MongoDB im Container `unifi`, nur lesen, `docker exec`) nach
+  `energie/data/netzverkehr.json` (User-Timer `homi-netz-verkehr`). Nur WLAN; Kabel-Geräte und Internet-Zähler fehlen.
 - **Logbuch** `logbuch.html` (Link im Kassenbuch): Tag (10 min), Woche, Monat, Jahr, Alles; Ansicht per `#tag`, `#monat` …
 - liefert die Webseite `energie/www/index.html` aus (Retro-Adventure-Look, zufällige Geräte passend zum Smart-Meter-Verbrauch).
   Seit 13.11.2026 im C64-Look (Patricks Wahl nach Entwurf): Pixelschrift Press Start 2P, Fliesstext VT323 (beide SIL OFL,

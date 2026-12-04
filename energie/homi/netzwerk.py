@@ -8,6 +8,8 @@ Ein Handy gilt als «zu Hause», wenn es in den letzten 20 Minuten online war (H
 
 Zuordnung Handy/Tablet → Bewohner (Papa, die drei Kinder) wählt Patrick in der Retro-Webseite; sie liegt in
 /data/netzwerk.json. Neue Geräte (zum ersten Mal gesehen) meldet push.py netzwerk (Thema «netzwerk»).
+WLAN-Verkehr je Gerät (Download/Upload heute, 24 h, letzte 5 Minuten, Signal) kommt vom UniFi-Controller: netz-verkehr.py
+auf dem NUC legt ihn alle 5 Minuten in /data/netzverkehr.json (nur WLAN-Geräte; Kabel und Internet-Zähler fehlen).
 Nichts verlässt das Haus: die Liste gibt es nur auf home.biber.solar und dem Monitor im Gang."""
 import json
 import os
@@ -18,7 +20,7 @@ import time
 import urllib.error
 import urllib.request
 
-from .konfig import NETZWERK_FILE
+from .konfig import NETZVERKEHR_FILE, NETZWERK_FILE
 
 PIHOLE = os.environ.get("PIHOLE_URL", "http://192.168.1.23:8053")
 NETZ = "192.168.1."
@@ -199,13 +201,42 @@ def poll():
         time.sleep(60)
 
 
+def _verkehr():
+    """WLAN-Verkehr aus netz-verkehr.py; 5-Minuten-Werte nur, wenn sie frisch sind (höchstens 20 min alt)."""
+    try:
+        with open(NETZVERKEHR_FILE) as f:
+            v = json.load(f)
+    except (OSError, ValueError):
+        return None
+    try:
+        frisch = v.get("stand") and time.time() - time.mktime(time.strptime(v["stand"], "%Y-%m-%dT%H:%M:%S")) < 1200
+    except ValueError:
+        frisch = False
+    return {**v, "frisch": bool(frisch)}
+
+
 def bericht():
     with _lock:
-        g = list(_stand["geraete"])
+        g = [dict(x) for x in _stand["geraete"]]
         st = {"zeit": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(_stand["zeit"])) if _stand["zeit"] else None,
               "fehler": _stand["fehler"]}
+    v = _verkehr()
+    verkehr = None
+    if v:
+        vg = v.get("geraete") or {}
+        for x in g:
+            w = vg.get(x["mac"])
+            if w:     # aus Sicht des Geräts: tx der Antenne = Download, rx = Upload
+                x["verkehr"] = {"down_heute": w.get("tx_heute", 0), "up_heute": w.get("rx_heute", 0),
+                                "down_24h": w.get("tx_24h", 0), "up_24h": w.get("rx_24h", 0), "signal": w.get("signal"),
+                                "bps": round(((w.get("tx_5min") or 0) + (w.get("rx_5min") or 0)) * 8 / 300) if v["frisch"] else 0,
+                                "down_bps": round((w.get("tx_5min") or 0) * 8 / 300) if v["frisch"] else 0}
+        verkehr = {"stand": v.get("stand"), "frisch": v["frisch"],
+                   "stunden": [{"ts": h["ts"], "down": h["tx"], "up": h["rx"]} for h in v.get("stunden") or []],
+                   "down_heute": sum(w.get("tx_heute", 0) for w in vg.values()), "up_heute": sum(w.get("rx_heute", 0) for w in vg.values()),
+                   "bps": round(sum((w.get("tx_5min") or 0) + (w.get("rx_5min") or 0) for w in vg.values()) * 8 / 300) if v["frisch"] else 0}
     return {**st, "geraete": g, "online": sum(1 for x in g if x["online"]), "gesamt": len(g), "bewohner": BEWOHNER,
-            "tage": TAGE}
+            "tage": TAGE, "verkehr": verkehr}
 
 
 def zuordnen(mac, bewohner):

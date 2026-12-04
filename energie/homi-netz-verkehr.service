@@ -1,0 +1,7 @@
+# WLAN-Verkehr je Gerät (UniFi-Statistik, nur lesen) → energie/data/netzverkehr.json; siehe netz-verkehr.py
+[Unit]
+Description=homi: WLAN-Verkehr vom UniFi-Controller holen
+
+[Service]
+Type=oneshot
+ExecStart=%h/domus/energie/netz-verkehr.py
