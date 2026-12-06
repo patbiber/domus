@@ -1005,8 +1005,8 @@ async function pollNetz() {
     for (const x of liste) {
       const wann = x.online ? "jetzt da" : x.zuletzt ? wannText(new Date(x.zuletzt * 1000)) : "–";
       const dns = x.dns && x.dns !== x.name ? `<small>${nEsc(x.dns)}</small>` : x.art === "tablet" ? "<small>Tablet</small>" : "";
-      const wahl = x.art === "handy" || x.art === "tablet"
-        ? `<select data-mac="${x.mac}" title="Wem gehört das Gerät?"><option value="">– Gast</option>${wer.map(([id, n]) => `<option value="${id}"${x.bewohner === id ? " selected" : ""}>${n}</option>`).join("")}</select>`
+      const wahl = x.art === "handy" || x.art === "tablet" || (x.art === "computer" && "bewohner" in x)
+        ? `<select data-mac="${x.mac}" title="Wem gehört das Gerät?"><option value="">– Gast</option>${wer.filter(([id]) => x.art !== "computer" || id !== "reserve").map(([id, n]) => `<option value="${id}"${x.bewohner === id ? " selected" : ""}>${n}</option>`).join("")}</select>`
         : "";
       html += `<div class="n-zeile${x.online ? " on" : ""}" title="${nEsc(x.mac)}${x.privat_mac ? " (private, zufällige MAC)" : ""}${x.ips.length > 1 ? " · " + nEsc(x.ips.join(", ")) : ""}">`
         + `<i></i><span class="n-name">${nEsc(x.name)}${dns}</span><span class="n-ip">${nEsc(x.ip)}</span>`

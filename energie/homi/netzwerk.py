@@ -49,6 +49,7 @@ BEKANNT = [
     (r"^homi-monitor", "Monitor im Gang (Pi, Kabel)", "netz", "monitor"),
     (r"^raspberrypi$", "Raspberry Pi", "netz", None),
     (r"^desktop-to7ejn3$", "Lenovo-Laptop (Windows)", "computer", None),
+    (r"xps-13", "Laptop Dell XPS 13", "computer", None),
 ]
 FESTE_IP = {"192.168.1.1": ("Router (Sunrise)", "netz", "router"), "192.168.1.23": ("homi-Server (NUC)", "netz", "nuc"),
             "192.168.1.24": ("Reserve-PC", "computer", None)}
@@ -153,9 +154,10 @@ def _aufbereiten(roh, zuordnung, jetzt):
             # Patricks Desktop hängt hinter dem zweiten Router und ist hier unsichtbar (04.12.2026); «DESKTOP-…» im
             # Heimnetz ist ein Lenovo-Laptop. Ein sichtbarer Desktop müsste in netzwerk.json → geraete stehen.
             eintrag["geraet"] = zuordnung.get("geraet:" + mac) or "notebooks"
-        if art in ("handy", "tablet"):
+        if art in ("handy", "tablet", "computer") and ip_liste[0] not in FESTE_IP:     # Laptops gehören auch jemandem
             b = zuordnung.get(mac) or (zuordnung.get("name:" + name) if name and not GENERISCH.match(name) else None)
             eintrag["bewohner"] = b if b in BEWOHNER else None
+        if art in ("handy", "tablet"):
             eintrag["zu_hause"] = bool(letzte) and jetzt - letzte < ZUHAUSE_S
         out.append(eintrag)
     # dasselbe Handy mit neuer privater MAC (gleicher eindeutiger Name): nur den jüngsten Eintrag zeigen
@@ -273,14 +275,14 @@ def bericht():
 
 
 def zuordnen(mac, bewohner):
-    """Handy/Tablet einem Bewohner geben (oder None = niemandem). Gilt für die MAC und – bei eindeutigem Namen – für den
+    """Handy/Tablet/Laptop einem Bewohner geben (oder None = niemandem). Gilt für die MAC und – bei eindeutigem Namen – für den
     Namen, damit ein Handy mit neuer privater MAC (z. B. nach dem Zurücksetzen des WLANs) erkannt bleibt."""
     mac = (mac or "").lower()
     if not re.match(r"^[0-9a-f]{2}(:[0-9a-f]{2}){5}$", mac) or bewohner not in BEWOHNER and bewohner is not None:
         raise ValueError
     with _lock:
         e = next((x for x in _stand["geraete"] if x["mac"] == mac), None)
-    if not e or e["art"] not in ("handy", "tablet"):
+    if not e or e["art"] not in ("handy", "tablet", "computer") or e["ip"] in FESTE_IP:
         raise ValueError
     d = _lesen()
     z = d.setdefault("bewohner", {})
