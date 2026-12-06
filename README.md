@@ -622,6 +622,10 @@ kunden/kunde.py entfernen sonnenhof --ja         # Konfiguration, Passwort, Zert
   Patrick 06.11.2026; liegen in `pihole/data`, Pflege über die Oberfläche → Lists). Nach oben Cloudflare mit DNSSEC. Der NUC hat seit 06.11.2026 **feste Adressen** .20/.23 (Netplan,
   Gateway .1) und fragt direkt Cloudflare – er hängt nicht an Pi-hole. **Fällt der NUC aus, in der Sunrise-Box DHCP
   wieder einschalten.** Daten in `pihole/data` (nicht im Repo). Wöchentliches Image-Update inkl. Prüfung per `dig`.
+  **Dienste sperren** (seit 06.12.2026): `pihole/sperre.py an netflix youtube` legt Regex-Sperren (Kommentar
+  «domus-sperre …») fürs ganze Haus an, `sperre.py aus` hebt alle auf, `status` zeigt sie. Nur für heute:
+  `systemd-run --user --on-calendar='<Datum> 23:59:30' --unit=domus-sperre-aus /usr/bin/python3 …/pihole/sperre.py aus`.
+  Umgehbar mit eigenem DNS (DoH, iCloud Privat-Relay) oder mobilen Daten; pihole-zweit bekommt die Sperre nicht.
 - **Datenschutzerklärung homi** (`energy/www/datenschutz.html`, https://homi.solar/datenschutz.html): gilt für
   homi.solar, biber.solar und alle Seiten mit Anmeldung; verlinkt aus Formularen, Fuss von homi.solar, Login-Seite,
   App (Tab «Mehr») und Retro-Seite. biber.solar hat eine eigene, verweist für homi hierher.
