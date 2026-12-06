@@ -401,6 +401,8 @@
       <div class="stat lsp" id="t-lsp" hidden title="Google-Cast-Lautsprecher im Heimnetz. Nur Anzeige; bei negativem Strompreis sagt Home Assistant den Preis an."><div class="k">Lautsprecher</div><div class="v" id="s-lsp">–</div><ul id="s-lsp2"></ul><span class="sens" id="s-lsp3">Ansage bei negativem Strompreis (07–21 Uhr)</span></div>
       <div class="stat klingel" id="t-klingel" hidden title="Bewegt sich etwas beim Hue-Sensor «Sensi» im Büro, klingelt im Gang eine alte Ladenglocke (Bluetooth-Lautsprecher am Monitor-Pi). Nur 07–22 Uhr, höchstens alle 10 Minuten."><div class="k">Ladenglocke · Sensi im Büro</div><div class="v" id="s-klingel">–</div><div class="s" id="s-klingel2">&nbsp;</div>
         <div class="g-knoepfe"><button type="button" id="b-klingel-an" data-an="1">AN</button><button type="button" id="b-klingel-aus" data-an="">AUS</button></div></div>
+      <div class="stat tv" id="t-tv" hidden title="Fernsehluege: AUS sperrt Netflix und YouTube im ganzen Haus (Pi-hole), bis jemand wieder AN drückt. Umgehbar mit mobilen Daten, VPN oder iCloud Privat-Relay; ein laufendes Video kann noch eine Weile weiterspielen."><div class="k">Fernsehluege · Netflix + YouTube</div><div class="v" id="s-tv">–</div><div class="s" id="s-tv2">&nbsp;</div>
+        <div class="g-knoepfe"><button type="button" id="b-tv-an" data-an="1">AN</button><button type="button" id="b-tv-aus" data-an="">AUS</button></div></div>
       <h3 class="gruppe">Auswertung <span>· Bericht, Tipps und Rechnung</span></h3>
       <div class="stat woche" title="Wochenbericht: kommt jeden Montag um 08:00 auch als Mail und Push"><div class="k" id="s-woche0">Letzte Woche</div><div class="v" id="s-woche">–</div><div class="s" id="s-woche2">&nbsp;</div></div>
       <div class="stat rat" title="Energieberater: drei Tipps aus den Messwerten der letzten 14 Tage"><div class="k">Energieberater · Tipp antippen = Warum · neu jeden Sonntag</div><div class="v" id="s-rat">–</div><ol id="s-rat2"></ol><div class="s" id="s-rat3">&nbsp;</div></div>
@@ -944,6 +946,25 @@ for (const b of document.querySelectorAll("#t-klingel button")) b.addEventListen
     b.textContent = alt;
   } catch { b.textContent = "nur mit Passwort"; setTimeout(() => { b.textContent = alt; }, 2500); return; }
   pollKlingel();
+});
+
+// Fernsehluege: Netflix + YouTube im ganzen Haus an/aus (Pi-hole-Sperre, homi/fernsehen.py)
+let tvD = null;
+async function pollTv() {
+  try { const r = await fetch("api/fernsehen", { cache: "no-store" }); if (!r.ok) return; tvD = await r.json(); } catch { return; }
+  $("t-tv").hidden = false;
+  $("s-tv").textContent = tvD.an === null ? "?" : tvD.an ? "an" : "aus";
+  $("s-tv2").textContent = tvD.fehler ? `⚠ ${tvD.fehler}` : tvD.an ? "Netflix und YouTube erlaubt" : `gesperrt: ${tvD.gesperrt.map(n => n === "youtube" ? "YouTube" : "Netflix").join(" + ")}`;
+  for (const b of document.querySelectorAll("#t-tv button")) b.classList.toggle("an", tvD.an !== null && !!b.dataset.an === tvD.an);
+}
+for (const b of document.querySelectorAll("#t-tv button")) b.addEventListener("click", async () => {
+  const alt = b.textContent; b.textContent = "…";
+  try {
+    const r = await fetch("api/fernsehen", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ an: !!b.dataset.an }) });
+    if (!r.ok) throw new Error();
+    b.textContent = alt;
+  } catch { b.textContent = "nur mit Passwort"; setTimeout(() => { b.textContent = alt; }, 2500); return; }
+  pollTv();
 });
 
 // ---------- Netzwerk: alle Geräte im WLAN (Pi-hole + Ping, homi/netzwerk.py) ----------
@@ -3417,6 +3438,7 @@ pollReserve(); setInterval(pollReserve, 30000);
 pollMonitor(); setInterval(pollMonitor, 30000);
 pollNetz(); setInterval(pollNetz, 60000);
 pollKlingel(); setInterval(pollKlingel, 60000);
+pollTv(); setInterval(pollTv, 60000);
 pollSicherheit(); setInterval(pollSicherheit, 60000);
 pollHue(); setInterval(pollHue, 15000);
 pollLsp(); setInterval(pollLsp, 20000);

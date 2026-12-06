@@ -626,6 +626,10 @@ kunden/kunde.py entfernen sonnenhof --ja         # Konfiguration, Passwort, Zert
   «domus-sperre …») fürs ganze Haus an, `sperre.py aus` hebt alle auf, `status` zeigt sie. Nur für heute:
   `systemd-run --user --on-calendar='<Datum> 23:59:30' --unit=domus-sperre-aus /usr/bin/python3 …/pihole/sperre.py aus`.
   Umgehbar mit eigenem DNS (DoH, iCloud Privat-Relay) oder mobilen Daten; pihole-zweit bekommt die Sperre nicht.
+  **Schalter «Fernsehluege»** in Retro-homi (Kachel neben der Ladenglocke, seit 06.12.2026): AN/AUS erlaubt bzw.
+  sperrt Netflix + YouTube über dieselben Einträge (`energie/homi/fernsehen.py`, `GET/POST /api/fernsehen`, nur
+  home.biber.solar mit Anmeldung; Muster in `fernsehen.py` und `pihole/sperre.py` gleich halten). AUS gilt, bis jemand
+  wieder AN drückt.
 - **Datenschutzerklärung homi** (`energy/www/datenschutz.html`, https://homi.solar/datenschutz.html): gilt für
   homi.solar, biber.solar und alle Seiten mit Anmeldung; verlinkt aus Formularen, Fuss von homi.solar, Login-Seite,
   App (Tab «Mehr») und Retro-Seite. biber.solar hat eine eigene, verweist für homi hierher.

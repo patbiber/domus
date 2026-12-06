@@ -83,7 +83,7 @@ def _schreiben(d):
     os.replace(tmp, NETZWERK_FILE)
 
 
-def _pihole(pfad):
+def _pihole(pfad, methode="GET", daten=None):
     for versuch in (1, 2):
         if not _sid["sid"]:
             req = urllib.request.Request(PIHOLE + "/api/auth", method="POST", headers={"Content-Type": "application/json"},
@@ -93,9 +93,11 @@ def _pihole(pfad):
             if not _sid["sid"]:
                 raise ValueError("Pi-hole: Anmeldung abgelehnt")
         try:
-            req = urllib.request.Request(PIHOLE + pfad, headers={"sid": _sid["sid"]})
+            req = urllib.request.Request(PIHOLE + pfad, method=methode, headers={"sid": _sid["sid"], "Content-Type": "application/json"},
+                                         data=json.dumps(daten).encode() if daten is not None else None)
             with urllib.request.urlopen(req, timeout=15) as r:
-                return json.load(r)
+                inhalt = r.read()
+            return json.loads(inhalt) if inhalt else {}
         except urllib.error.HTTPError as e:
             if e.code == 401 and versuch == 1:
                 _sid["sid"] = None

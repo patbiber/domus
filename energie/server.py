@@ -19,6 +19,7 @@ Endpunkte:
   /api/lautsprecher  Cast-Lautsprecher (Status); nur home.biber.solar und direkt im Heimnetz (Monitor im Gang)
   /api/sicherheit  Sicherungen: letzter Abgleich, Backups, GitHub-Upload; nur home.biber.solar
   /api/reserve  Reserve-PC: Knopf «Reserve Server On» (dauerhaft an statt nur über Mittag); nur home.biber.solar; POST {"dauerhaft": true|false}
+  /api/fernsehen Schalter «Fernsehluege» (Netflix/YouTube über Pi-hole); POST {"an": true|false} nur Retro
   /api/netzwerk Geräte im Heimnetz (Pi-hole + Ping), Handys der Bewohner; POST {"mac", "bewohner"} nur Retro
   /api/monitor  Gang-Monitor: Anzeige homi-Haus oder Logstalgia, Bildschirm nur bei Bewegung (Sensi);
                 POST {"anzeige": "haus"|"logstalgia"} / {"nur_bewegung": true|false} nur Retro;
@@ -52,7 +53,7 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-from homi import hue, klingel, lautsprecher, logstrom, netzwerk, reserve, zustand
+from homi import fernsehen, hue, klingel, lautsprecher, logstrom, netzwerk, reserve, zustand
 from homi.amortisation import amort_cache, amortisation
 from homi.archiv import Archiv, archiv_aggregat
 from homi.berater import berater, berater_cache
@@ -192,6 +193,10 @@ class Handler(SimpleHTTPRequestHandler):
             if self.host_name() != "home.biber.solar":      # nur in der Retro-Webseite
                 return self.send_error(404)
             return self.send_json(klingel.bericht())
+        if path == "/api/fernsehen":
+            if self.host_name() != "home.biber.solar":      # nur in der Retro-Webseite
+                return self.send_error(404)
+            return self.send_json(fernsehen.bericht())
         if path == "/api/logstrom":
             if self.client_address[0] not in MONITOR_PI + ("127.0.0.1",):
                 return self.send_error(404)
@@ -263,7 +268,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         """App-Push: {"aktion": "anmelden"|"abmelden"|"lesen"|"test", "abo": PushSubscription, "themen": [...]}"""
-        if self.path in ("/api/steuerung", "/api/geraete", "/api/heizung", "/api/kuehlschrank", "/api/reserve", "/api/monitor", "/api/klingel", "/api/netzwerk", "/api/push") and not self.eigene_herkunft():
+        if self.path in ("/api/steuerung", "/api/geraete", "/api/heizung", "/api/kuehlschrank", "/api/reserve", "/api/monitor", "/api/klingel", "/api/netzwerk", "/api/fernsehen", "/api/push") and not self.eigene_herkunft():
             print(f"Abgewiesen (fremde Herkunft): {self.path} Origin={self.headers.get('Origin')} "
                   f"Sec-Fetch-Site={self.headers.get('Sec-Fetch-Site')} Content-Type={self.headers.get('Content-Type')}", flush=True)
             return self.send_error(403)
@@ -283,6 +288,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self.post_netzwerk()
         if self.path == "/api/klingel":
             return self.post_klingel()
+        if self.path == "/api/fernsehen":
+            return self.post_fernsehen()
         if self.path != "/api/push":
             return self.send_error(405)
         try:
@@ -439,6 +446,23 @@ class Handler(SimpleHTTPRequestHandler):
             print("Netzwerk:", e, flush=True)
             return self.send_error(503)
         print(f"Netzwerk: {body.get('mac')} → {body.get('bewohner')}", flush=True)
+        return self.send_json(antwort)
+
+    def post_fernsehen(self):
+        """Schalter «Fernsehluege»: {"an": true} = Netflix/YouTube erlaubt, {"an": false} = gesperrt – nur Retro."""
+        if self.schalt_von() != "Retro":
+            return self.send_error(403)
+        try:
+            d = self.json_body()
+            if d.get("an") not in (True, False):
+                raise ValueError
+            antwort = fernsehen.setzen(d["an"])
+        except (ValueError, AttributeError):
+            return self.send_error(400)
+        except OSError as e:
+            print("Fernsehluege:", e, flush=True)
+            return self.send_error(503)
+        print(f"Fernsehluege: {'an' if d['an'] else 'aus (Netflix/YouTube gesperrt)'}", flush=True)
         return self.send_json(antwort)
 
     def post_klingel(self):
