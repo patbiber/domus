@@ -1,5 +1,5 @@
 // Screenshot des Pixel-Hauses aus Retro-homi für den Domus-Beitrag auf biber.solar (haus-bild.sh, Puppeteer-Container).
-// Nur die Szene (Canvas #scene), Handy-Breite, doppelte Auflösung, WebP. Aufruf: node haus-bild.js /w/domus-haus-1.webp
+// Nur die Szene (Canvas #scene), Handy-Breite, dreifache Auflösung (Bild über die ganze Textbreite), WebP. Aufruf: node haus-bild.js /w/domus-haus-1.webp
 const puppeteer = require('puppeteer'), http = require('http');
 const ziel = process.argv[2];
 // Die Figuren der Bewohner brauchen /api/netzwerk; das liefert homi nur für home.biber.solar → mit diesem Host holen
@@ -8,7 +8,7 @@ const holen = pfad => new Promise((ok, f) => http.get({host: '192.168.1.23', por
 (async () => {
   const b = await puppeteer.launch({args: ['--no-sandbox']});
   const p = await b.newPage();
-  await p.setViewport({width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true});
+  await p.setViewport({width: 390, height: 844, deviceScaleFactor: 3, isMobile: true, hasTouch: true});
   await p.evaluateOnNewDocument(() => { try { localStorage.setItem('homi-reiter', 'jetzt'); } catch {} });
   await p.setRequestInterception(true);
   p.on('request', async r => {
