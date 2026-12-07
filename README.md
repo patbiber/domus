@@ -546,9 +546,10 @@ kunden/kunde.py entfernen sonnenhof --ja         # Konfiguration, Passwort, Zert
   `biber-solar-test/site` (Branch `freigegeben` → main, danach wird die Vorschau darauf umgehängt). Fehler → Mail.
   Probelauf: `system/github-abend.py --jetzt --trocken`. biber.solar live: `biber-solar/update.sh` holt den lokalen
   Branch `freigegeben` (Fallback GitHub).
-  Haus-Bild im Domus-Beitrag (seit 06.12.2026): User-Timer `biber-haus-bild` (täglich zufällig 09–15 Uhr) startet
-  `biber-solar/haus-bild.sh`: Szene aus Retro-homi fotografieren (Puppeteer, `haus-bild.js`) und als `domus-haus.webp`
-  direkt in `biber-solar/site` und die Vorschau legen – Laufzeit-Datei, nicht im Git; die Seite lädt `?d=<Datum>`.
+  Haus-Bilder im Domus-Beitrag (seit 06.12.2026): immer die vier neuesten, jeden Tag ein neues. User-Timer
+  `biber-haus-bild` (täglich zufällig 09–15 Uhr) startet `biber-solar/haus-bild.sh`: Szene aus Retro-homi fotografieren
+  (Puppeteer, `haus-bild.js`), als `domus-haus-JJJJMMTT-HHMM.webp` direkt in `biber-solar/site` und die Vorschau legen,
+  `domus-haus.json` nachführen (neueste zuerst, höchstens 4, ältere Bilder gelöscht) – Laufzeit-Dateien, nicht im Git.
 - **Englische Fassungen** (seit 21.10.2026): homi.solar/en/ (Verkaufsseite, `en/privacy.html`) und biber.solar/en/ (alle
   Seiten, Repo biber-solar). Sprachwahl: «/» ohne Zusatz → 302 nach `/en/`, wenn die erste Browsersprache nicht de/gsw
   ist (homi: `energy/server.py` do_GET, biber.solar: `map $http_accept_language` in `biber-solar*/nginx.conf`, dort mit
