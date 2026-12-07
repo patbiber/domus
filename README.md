@@ -186,9 +186,9 @@ Laufzeit-Zustand), `erfassung` (5-s-Schleife), `fronius`, `tarif`, `boerse`, `ar
 - **Netzwerk** `/api/netzwerk` (`homi/netzwerk.py`, seit 04.12.2026, Reiter «NETZWERK» in der Retro-Webseite): alle Geräte
   im Heimnetz der letzten 30 Tage aus Pi-hole (`/api/network/devices`, Passwort `PIHOLE_PASSWORT` aus `.env`), jede
   Minute angepingt; online = Ping-Antwort < 3 min oder DNS-Anfrage < 10 min. Bekannte Geräte (Namensmuster in `BEKANNT`)
-  stehen im Haus-Bild an ihrem Platz (`NETZ_PLATZ` in `www/index.html`, Lämpchen grün/rot). Handys/Tablets ordnet Patrick in
-  der Liste einem Bewohner zu (`POST /api/netzwerk`, `data/netzwerk.json`): ist das Handy in den letzten 20 min im WLAN,
-  ist die Figur zu Hause und trägt es, sonst ist sie unterwegs; fremde Handys liegen auf dem Sofa. Nur home.biber.solar,
+  stehen im Haus-Bild an ihrem Platz (`NETZ_PLATZ` in `www/index.html`, Lämpchen grün/rot). Handys/Tablets (seit 06.12.2026 auch
+  Laptops, z. B. Dell XPS 13 = Girly) ordnet Patrick in der Liste einem Bewohner zu (`POST /api/netzwerk`, `data/netzwerk.json`): ist das Handy in den letzten 20 min im WLAN,
+  ist die Figur zu Hause und trägt es, sonst ist sie unterwegs (Tablets und Laptops zählen nicht für die Anwesenheit); fremde Handys liegen auf dem Sofa. Nur home.biber.solar,
   der Monitor-Pi und localhost. Push-Thema «netzwerk»: `push.py netzwerk` alle 5 min (`homi-push-netzwerk.timer`) meldet
   ein neues Gerät einmal (bekannte MACs/Namen in `data/push/netzwerk-bekannt.json`).
   WLAN-Verkehr je Gerät (heute, 24 h, letzte 5 min, Signal) und je Stunde: `energie/netz-verkehr.py` liest alle 5 min
@@ -320,21 +320,23 @@ Statische Webseite aus https://github.com/patbiber/biber-solar (kein Build-Schri
 | | Hauptseite `biber-solar/` | Vorschau `biber-solar-test/` |
 |---|---|---|
 | Adresse | https://biber.solar (www → 301 auf ohne www) | https://test.biber.solar (`noindex`) |
-| Inhalt | Klon von `main` in `site/`, Timer `biber-solar` alle 5 min (`update.sh`) | **Arbeitskopie** `site/`, Timer `biber-solar-test` holt neue Commits nur, wenn nichts in Arbeit ist |
-| Zweck | was veröffentlicht ist | Änderungen von Claude sofort ansehen, erst danach `git push` |
+| Inhalt | Stand des lokalen Branchs `freigegeben` in `site/`, Timer `biber-solar` alle 5 min (`update.sh`: fetch + `reset --hard`) | **Arbeitskopie** `site/` (Branch `main`), Timer `biber-solar-test` alle 15 min holt neue Commits nur, wenn nichts in Arbeit ist |
+| Zweck | was Patrick freigegeben hat | Änderungen sofort ansehen, bevor Patrick «ok» sagt |
 
-Ändern von hier: in `biber-solar-test/site` bearbeiten → auf test.biber.solar prüfen → commit → `git -C biber-solar-test/site push`
-(Push über eigenen Deploy-Key `~/.ssh/github_biber_solar`, Host-Alias `github-biber-solar` in `~/.ssh/config`;
-der öffentliche Schlüssel muss in GitHub unter biber-solar → Settings → Deploy keys mit **Allow write access** eingetragen sein).
-Höchstens 5 Minuten nach dem Push ist die Änderung auf biber.solar.
+Ändern von hier (seit 21.10.2026): in `biber-solar-test/site` bearbeiten → auf test.biber.solar prüfen → commit → nach
+Patricks «ok» `git -C biber-solar-test/site branch -f freigegeben main` und `biber-solar/update.sh` (sofort live).
+Kein `git push` von Hand: GitHub bekommt `freigegeben` abends gesammelt über den Timer `github-abend`
+(`system/github-abend.py`, Deploy-Key `~/.ssh/github_biber_solar` mit **Allow write access** in GitHub unter
+biber-solar → Settings → Deploy keys). Ungetrackte Laufzeit-Dateien in `site/` (Haus-Bilder, siehe unten) überleben
+`update.sh`, weil `reset --hard` sie nicht anfasst. Bei Stil-Änderungen `?v=` von `biberstyle.css` auf allen Seiten hochzählen.
 
 **Umzug von OVH:** seit 03.10.2026 live auf dem NUC (`proxy/conf.d/biber.solar.conf`, Zertifikat für biber.solar +
 www.biber.solar, Erneuerung automatisch). Bei OVH zeigen nur die **A-Einträge** von `biber.solar` und `www` auf den NUC;
 MX, SPF, DKIM, DMARC und die Proton-TXT-Einträge bleiben unverändert. `training.biber.solar` ist ebenfalls umgezogen (siehe unten).
 
 ```bash
-ln -sf ~/domus/biber-solar/biber-solar.{service,timer} ~/domus/biber-solar-test/biber-solar-test.{service,timer} ~/.config/systemd/user/
-systemctl --user daemon-reload && systemctl --user enable --now biber-solar.timer biber-solar-test.timer
+ln -sf ~/domus/biber-solar/biber-{solar,haus-bild}.{service,timer} ~/domus/biber-solar-test/biber-solar-test.{service,timer} ~/.config/systemd/user/
+systemctl --user daemon-reload && systemctl --user enable --now biber-solar.timer biber-solar-test.timer biber-haus-bild.timer
 ```
 
 ### Verkaufsseite homi.solar (`energy/`)
@@ -550,6 +552,9 @@ kunden/kunde.py entfernen sonnenhof --ja         # Konfiguration, Passwort, Zert
   `biber-haus-bild` (täglich zufällig 09–15 Uhr) startet `biber-solar/haus-bild.sh`: Szene aus Retro-homi fotografieren
   (Puppeteer, `haus-bild.js`), als `domus-haus-JJJJMMTT-HHMM.webp` direkt in `biber-solar/site` und die Vorschau legen,
   `domus-haus.json` nachführen (neueste zuerst, höchstens 4, ältere Bilder gelöscht) – Laufzeit-Dateien, nicht im Git.
+  Handy-Breite 390 px in dreifacher Auflösung, auf der Seite je über die ganze Textbreite untereinander
+  (`#domus-haeuser` in `biberstyle.css`, seit 06.12.2026). Ohne `domus-haus.json` bleibt `domus-retro-nacht.webp`.
+  Von Hand ein Bild nachlegen: `biber-solar/haus-bild.sh` (Bilder unter 10 KB werden verworfen).
 - **Englische Fassungen** (seit 21.10.2026): homi.solar/en/ (Verkaufsseite, `en/privacy.html`) und biber.solar/en/ (alle
   Seiten, Repo biber-solar). Sprachwahl: «/» ohne Zusatz → 302 nach `/en/`, wenn die erste Browsersprache nicht de/gsw
   ist (homi: `energy/server.py` do_GET, biber.solar: `map $http_accept_language` in `biber-solar*/nginx.conf`, dort mit
