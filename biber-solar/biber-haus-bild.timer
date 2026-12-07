@@ -1,0 +1,11 @@
+# Täglich ein aktuelles Bild des Pixel-Hauses für biber.solar (#Domus), zu einem zufälligen Zeitpunkt 09:00–15:00
+[Unit]
+Description=biber.solar: tägliches Haus-Bild aus Retro-homi
+
+[Timer]
+OnCalendar=*-*-* 09:00:00
+RandomizedDelaySec=6h
+FixedRandomDelay=false
+
+[Install]
+WantedBy=timers.target

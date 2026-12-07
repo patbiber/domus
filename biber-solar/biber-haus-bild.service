@@ -1,0 +1,7 @@
+# Pixel-Haus fotografieren und als domus-haus.webp direkt in die Live-Seite legen; siehe haus-bild.sh
+[Unit]
+Description=biber.solar: Haus-Bild aus Retro-homi
+
+[Service]
+Type=oneshot
+ExecStart=%h/domus/biber-solar/haus-bild.sh

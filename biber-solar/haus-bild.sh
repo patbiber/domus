@@ -1,30 +1,22 @@
 #!/usr/bin/env bash
-# Macht ein Bild des Pixel-Hauses (Retro-homi) und stellt es direkt live auf biber.solar (#Domus, «Das Haus, live»).
-#   biber-solar/haus-bild.sh 1..4   → biber-solar-test/site/domus-haus-N.webp, Commit, Freigabe, update.sh
-# Patrick 06.12.2026: vier Bilder über den Tag (Tageszeiten/Wetter), direkt live ohne Vorschau; die Seite zeigt jeden
-# Tag ein anderes (kleines Skript im #Domus-Abschnitt, Rückfall auf domus-retro-nacht.webp, solange eines fehlt).
-# Freigegeben wird nur, wenn auf main nichts anderes auf ein «ok» wartet (main == freigegeben vor dem Commit).
+# Tägliches Haus-Bild für biber.solar (#Domus, «Das Haus, live»): fotografiert die Szene aus Retro-homi und legt sie als
+# domus-haus.webp direkt in die Live-Seite (biber-solar/site) und die Vorschau (biber-solar-test/site).
+# Patrick 06.12.2026: jeden Tag ein aktuelles Bild zu einem beliebigen Zeitpunkt, direkt live. Timer biber-haus-bild
+# (täglich zufällig zwischen 09:00 und 15:00, damit es hell ist). Das Bild ist Laufzeit-Datei, nicht Inhalt: nicht im
+# Git (.gitignore der Site), update.sh lässt es stehen (reset --hard löscht keine ungetrackten Dateien). Die Seite hängt
+# ?d=<Datum> an (Browser-Cache) und fällt auf domus-retro-nacht.webp zurück, solange es fehlt.
 set -euo pipefail
-N="${1:?Nummer 1–4}"
-[[ "$N" =~ ^[1-4]$ ]] || { echo "Nummer 1–4" >&2; exit 2; }
 HIER="$(cd "$(dirname "$0")" && pwd)"
-SITE="$HIER/../biber-solar-test/site"
-DATEI="domus-haus-$N.webp"
+DATEI="domus-haus.webp"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 chmod 777 "$TMP"
 cp "$HIER/haus-bild.js" "$TMP/"
 docker run --rm -e TZ=Europe/Zurich -v "$TMP:/w" ghcr.io/puppeteer/puppeteer \
   sh -c "cp /w/haus-bild.js . && node haus-bild.js /w/$DATEI"
-[ -s "$TMP/$DATEI" ] || { echo "kein Bild entstanden" >&2; exit 1; }
-install -m 644 "$TMP/$DATEI" "$SITE/$DATEI"
-
-warten=$([ "$(git -C "$SITE" rev-parse main)" = "$(git -C "$SITE" rev-parse freigegeben)" ] && echo nein || echo ja)
-git -C "$SITE" add -- "$DATEI"
-git -C "$SITE" commit -q -m "Domus: Haus-Bild $N ($(date +%H:%M)) für den täglichen Wechsel" -- "$DATEI"
-if [ "$warten" = nein ]; then
-  git -C "$SITE" branch -f freigegeben main
-  "$HIER/update.sh"
-else
-  echo "Nicht live gestellt: auf main warten andere Änderungen auf Freigabe – Bild liegt committet bereit." >&2
-  exit 3
-fi
+[ "$(stat -c %s "$TMP/$DATEI" 2>/dev/null || echo 0)" -gt 10000 ] || { echo "kein brauchbares Bild entstanden" >&2; exit 1; }
+for ziel in "$HIER/site" "$HIER/../biber-solar-test/site"; do
+  [ -d "$ziel" ] || continue
+  install -m 644 "$TMP/$DATEI" "$ziel/.$DATEI.neu"
+  mv -f "$ziel/.$DATEI.neu" "$ziel/$DATEI"
+done
+echo "Haus-Bild aktualisiert: $(date '+%d.%m.%Y %H:%M')"
