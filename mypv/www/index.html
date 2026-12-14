@@ -924,16 +924,21 @@
     let ideal = null;
     for (const k of schritte) { const v = besterSpeicher(belegen(k)); if (v && (!ideal || v.gewinn > ideal.gewinn)) ideal = v; }
     const ganz = gut.length ? bewerten(gut, vb, 0, preis) : null;
-    const ganzSp = gut.length ? besterSpeicher(gut) : null;
+    let ganzSp = gut.length ? besterSpeicher(gut) : null, faust = false;
+    if (ganzSp && !ganzSp.kap) {   // lohnt sich keiner: Faustregel ≈ 1 kWh pro 1 000 kWh Jahresverbrauch zeigen
+      const k = A.speicher.filter(x => x > 0).reduce((b, x) => Math.abs(x - vb.total / 1000) < Math.abs(b - vb.total / 1000) ? x : b, 5);
+      ganzSp = bewerten(gut, vb, k, preis); faust = true;
+    }
     const zeilen = [
       ["Ganzes Dach", "alle gut geeigneten Flächen, ohne Speicher", ganz],
-      ["Ganzes Dach + Speicher", "Speichergrösse mit dem besten Ergebnis", ganzSp && ganzSp.kap ? ganzSp : null],
+      ["Ganzes Dach + Speicher", faust ? "Faustregel-Grösse (rechnet sich hier nicht)" : "Speichergrösse mit dem besten Ergebnis", ganzSp && ganzSp.kap ? ganzSp : null],
       ["Nur Südseite", "Flächen Richtung Süd (±45°), ohne Flachdach", sued.length ? bewerten(sued, vb, 0, preis) : null],
       ["Wirtschaftlich ideal", "Grösse und Speicher mit dem höchsten Ertrag nach Kosten, beste Flächen zuerst", ideal]
     ];
     const amort = v => isFinite(v.amort) && v.amort < 40 ? fmt(v.amort, 0) + " J." : "> 40 J.";
     // Speicher-Empfehlung
-    const sp = ganzSp && ganzSp.kap ? `Für das ganze Dach rechnet sich ein Speicher von etwa <b>${fmt(ganzSp.kap, ganzSp.kap % 1 ? 1 : 0)} kWh</b>: der Eigenverbrauch steigt von ${fmt(ganz.eigenQ * 100)} % auf ${fmt(ganzSp.eigenQ * 100)} %.`
+    const sp = ganzSp && ganzSp.kap && faust ? `Ein Speicher bringt bei den heutigen Annahmen keinen wirtschaftlichen Vorteil. Mit ${fmt(ganzSp.kap, ganzSp.kap % 1 ? 1 : 0)} kWh (Faustregel) steigt die Autarkie von ${fmt(ganz.autarkie * 100)} % auf ${fmt(ganzSp.autarkie * 100)} % – das lohnt sich vor allem für mehr Unabhängigkeit vom Netz.`
+      : ganzSp && ganzSp.kap ? `Für das ganze Dach rechnet sich ein Speicher von etwa <b>${fmt(ganzSp.kap, ganzSp.kap % 1 ? 1 : 0)} kWh</b>: der Eigenverbrauch steigt von ${fmt(ganz.eigenQ * 100)} % auf ${fmt(ganzSp.eigenQ * 100)} %.`
       : `Ein Speicher bringt bei den heutigen Annahmen keinen wirtschaftlichen Vorteil; er erhöht vor allem die Unabhängigkeit vom Netz.`;
     el.innerHTML = `
       <dl class="facts" style="margin-bottom:16px">
