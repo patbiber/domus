@@ -19,6 +19,7 @@ Jeder Dienst hat einen eigenen Ordner mit eigener `compose.yml`:
 | `biber-solar/` | Hauptseite https://biber.solar aus github.com/patbiber/biber-solar, main (nginx-Container, Veröffentlichung alle 5 min) | läuft (seit 03.10.2026) |
 | `energy/` | https://homi.solar (früher energy.biber.solar): homi-Verkaufsseite mit simulierter Live-Demo, KI-Demo und Anfrageformular | läuft (seit 05.10.2026) |
 | `training/` | https://training.biber.solar: MkDocs-Material-Seite aus github.com/patbiber/solartech (Build bei neuem Commit, nginx-Container) | läuft (seit 03.10.2026) |
+| `mypv/` | https://mypv.biber.solar: Solarcheck (Test) – Adresse eingeben, Dach- und Gebäudedaten (Sonnendach.ch, GWR) direkt im Browser über api3.geo.admin.ch (statisch, nginx-Container) | Test (seit 13.12.2026) |
 | `biber-solar-test/` | Vorschau https://test.biber.solar = Arbeitskopie von biber-solar (Änderungen ansehen, dann pushen) | läuft |
 | `system/` | Neustart-Bericht, wöchentliches Docker-Image-Update mit Prüfung und Zurückrollen, Überwachung der öffentlichen IP (systemd-User-Dienste) | läuft |
 | `energie/` | Energie-API (Fronius live + GWS-Tarif) und Retro-Webseite https://home.biber.solar | läuft |
@@ -712,6 +713,28 @@ Solar- & Haustechnik-Wissen, MkDocs Material, Quelle https://github.com/patbiber
 ```bash
 ln -sf ~/domus/training/training.{service,timer} ~/.config/systemd/user/
 systemctl --user daemon-reload && systemctl --user enable --now training.timer
+```
+
+### Solarcheck mypv.biber.solar (`mypv/`)
+
+Testseite für Leads (13.12.2026): Adresse mit Autocomplete eingeben, danach zeigt die Seite Dachflächen auf dem
+Luftbild, Stromertrag, Anlagengrösse (ca.), Gebäudetyp, Baujahr, Heizung und passende Empfehlungen
+(z. B. Öl/Gas → PV + Wärmepumpe, ZEV ab 3 Wohnungen). Button «Beratung anfragen» öffnet ein vorausgefülltes Mail.
+- Rein statisch: `mypv/www/index.html` (eine Datei, kein Build) + Leaflet 1.9.4 selbst gehostet unter `www/vendor/leaflet/`.
+- Daten holt der **Browser** direkt beim Bund (api3.geo.admin.ch, CORS offen, kein Key): `SearchServer` (Adresse →
+  LV95, EGID aus `featureId`), Sonnendach-Layer `ch.bfe.solarenergie-eignung-daecher` (`find` über `gwr_egid`, sonst
+  `identify` → `building_id` → `find`), GWR-Layer `ch.bfs.gebaeude_wohnungs_register` (Feature `<egid>_<edid>`).
+  Luftbild von wmts.geo.admin.ch. Der NUC speichert nichts, kein Umami.
+- Container `mypv` (nginx, read-only) im Netz `proxy_default`; Proxy `proxy/conf.d/mypv.biber.solar.conf` mit CSP
+  (nur geo.admin.ch erlaubt), nur GET/HEAD, `noindex` während der Testphase. DNS über den Wildcard `*.biber.solar`.
+- Ändern: `mypv/www/index.html` bearbeiten und committen – nginx liefert die Datei sofort aus (kein Neustart nötig).
+- Offen: Mailadresse des Buttons (`info@biber.solar`) prüfen, englische Fassung, `noindex` entfernen wenn live.
+
+```bash
+docker exec certbot certbot certonly --webroot -w /var/www/certbot -d mypv.biber.solar \
+  --email "$(grep -E '^LETSENCRYPT_EMAIL=' ~/domus/.env | cut -d= -f2-)" --agree-tos --no-eff-email -n
+cd ~/domus/mypv && docker compose up -d
+docker exec nginx nginx -t && docker exec nginx nginx -s reload
 ```
 
 ### Kurzfilm «Ein Tag mit homi» (`film/`)

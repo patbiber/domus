@@ -258,6 +258,7 @@ Details zu Einrichtung und Wiederherstellung stehen im [README](../README.md).
 | 06.11.2026 | Academy: Track 2 Verkauf C&I und Track 3 Technik EN/FR, Fragen pro Lektion, Themen-Voting |
 | 06.11.2026 | Pi-hole (`pihole/`) als DNS-Werbeblocker und DHCP-Server fürs Heimnetz (Router-DHCP aus), NUC mit festen Adressen |
 | 04.11.2026 | Nach dem Solar-Manager-Webinar: Abregel-Übersicht ab 2027 (Retro, App, Home Assistant), Herkunftsnachweise nach Sommer/Winter und ohne Zuschlag bei Minuspreisen |
+| 13.12.2026 | Solarcheck https://mypv.biber.solar (Test): Adresse → Dach- und Gebäudedaten aus Sonnendach.ch und GWR, Empfehlungen und Anfrage-Mail |
 
 ## 8. Offene Punkte
 

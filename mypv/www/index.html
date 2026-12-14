@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mein Solarpotenzial | Biber Energy Network</title>
+<meta name="description" content="Adresse eingeben und sofort sehen, wie viel Solarstrom Ihr Dach liefern kann. Daten von Sonnendach.ch (BFE) und dem Gebäuderegister (BFS).">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css?v=1.9.4">
+<style>
+  :root{
+    --blue:#1255A0; --blue-d:#0c3d75; --blue-l:#e8f0fa;
+    --gold:#F2A900; --gold-l:#fff6df;
+    --green:#2E9E5B; --green-l:#e6f5ec;
+    --ink:#14213a; --muted:#5d6b82; --line:#e3e8f0; --bg:#f6f8fb; --card:#fff;
+    --r:16px; --shadow:0 1px 2px rgba(20,33,58,.06),0 8px 24px rgba(20,33,58,.06);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,"Helvetica Neue",Arial,sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased;line-height:1.5}
+  a{color:var(--blue)}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+
+  /* Header */
+  header{background:#fff;border-bottom:1px solid var(--line)}
+  header .wrap{display:flex;align-items:center;justify-content:space-between;height:64px}
+  .brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);font-weight:700;letter-spacing:-.01em}
+  .brand small{display:block;font-weight:500;color:var(--muted);font-size:12px;letter-spacing:0}
+  .tag{font-size:13px;color:var(--muted)}
+
+  /* Hero */
+  .hero{background:linear-gradient(180deg,#fff 0%,var(--bg) 100%);padding:56px 0 40px}
+  .hero h1{font-size:clamp(28px,4.4vw,44px);line-height:1.12;letter-spacing:-.025em;margin:0 0 12px;max-width:720px}
+  .hero h1 span{color:var(--blue)}
+  .hero p.lead{font-size:18px;color:var(--muted);margin:0 0 28px;max-width:620px}
+
+  /* Search */
+  .search{position:relative;max-width:640px}
+  .search-box{display:flex;align-items:center;background:#fff;border:1.5px solid var(--line);border-radius:14px;box-shadow:var(--shadow);transition:border-color .15s,box-shadow .15s}
+  .search-box:focus-within{border-color:var(--blue);box-shadow:0 0 0 4px rgba(18,85,160,.12),var(--shadow)}
+  .search-box svg{flex:none;margin-left:16px;color:var(--muted)}
+  .search-box input{flex:1;border:0;outline:0;font:inherit;font-size:17px;padding:17px 14px;background:transparent;color:var(--ink);min-width:0}
+  .search-box .spin{width:18px;height:18px;margin-right:16px;border:2px solid var(--line);border-top-color:var(--blue);border-radius:50%;animation:rot .7s linear infinite;display:none}
+  .search-box.loading .spin{display:block}
+  @keyframes rot{to{transform:rotate(360deg)}}
+  .suggest{position:absolute;left:0;right:0;top:calc(100% + 6px);background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(20,33,58,.14);list-style:none;margin:0;padding:6px;z-index:1000;display:none;max-height:340px;overflow:auto}
+  .suggest.open{display:block}
+  .suggest li{padding:10px 12px;border-radius:8px;cursor:pointer;display:flex;gap:10px;align-items:flex-start}
+  .suggest li svg{flex:none;margin-top:3px;color:var(--muted)}
+  .suggest li.active,.suggest li:hover{background:var(--blue-l)}
+  .suggest li b{font-weight:600}
+  .suggest .empty{color:var(--muted);cursor:default}
+  .suggest .empty:hover{background:none}
+  .hint{font-size:13px;color:var(--muted);margin-top:10px}
+
+  /* Progress */
+  .progress{max-width:640px;margin-top:22px;display:none}
+  .progress.show{display:block}
+  .step{display:flex;align-items:center;gap:10px;font-size:15px;color:var(--muted);padding:4px 0}
+  .step i{width:18px;height:18px;border-radius:50%;border:2px solid var(--line);flex:none;position:relative}
+  .step.run i{border-color:var(--line);border-top-color:var(--blue);animation:rot .7s linear infinite}
+  .step.ok{color:var(--ink)}
+  .step.ok i{background:var(--green);border-color:var(--green)}
+  .step.ok i::after{content:"";position:absolute;left:5px;top:2px;width:4px;height:8px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+  .step.warn i{background:var(--gold);border-color:var(--gold)}
+
+  /* Results */
+  #results{display:none;padding:8px 0 64px}
+  #results.show{display:block;animation:fade .35s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .addr-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px;margin:8px 0 18px}
+  .addr-head h2{margin:0;font-size:24px;letter-spacing:-.015em}
+  .addr-head .sub{color:var(--muted);font-size:14px}
+  .grid{display:grid;gap:16px}
+  .grid>*{min-width:0}
+  .tscroll{overflow-x:auto;margin:0 -8px}
+  .g-main{grid-template-columns:1.15fr 1fr}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:22px}
+  .card h3{margin:0 0 14px;font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600}
+  #map{height:100%;min-height:380px;border-radius:var(--r);border:1px solid var(--line);box-shadow:var(--shadow);overflow:hidden;z-index:1}
+  .kpis{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .kpi{border-radius:12px;padding:16px;background:var(--bg)}
+  .kpi.hl{background:linear-gradient(135deg,var(--blue) 0%,var(--blue-d) 100%);color:#fff;grid-column:1/-1}
+  .kpi .v{font-size:28px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
+  .kpi.hl .v{font-size:40px}
+  .kpi .u{font-size:15px;font-weight:600;margin-left:4px;opacity:.8}
+  .kpi .l{font-size:13px;color:var(--muted);margin-top:4px}
+  .kpi.hl .l{color:rgba(255,255,255,.8)}
+  .season{margin-top:16px}
+  .season .bar{display:flex;height:10px;border-radius:6px;overflow:hidden;background:var(--line)}
+  .season .bar span:first-child{background:var(--gold)}
+  .season .bar span:last-child{background:var(--blue)}
+  .season .leg{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-top:6px}
+  .season .leg{gap:12px;flex-wrap:wrap}
+  .season .leg b{color:var(--ink);white-space:nowrap}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:middle}
+
+  .g-3{grid-template-columns:repeat(3,1fr);margin-top:16px}
+  .g-2{grid-template-columns:1.4fr 1fr;margin-top:16px}
+
+  /* Monthly chart */
+  .chart{display:flex;align-items:flex-end;gap:6px;height:150px;padding-top:8px}
+  .chart .c{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end}
+  .chart .c div{width:100%;border-radius:4px 4px 0 0;background:var(--gold);min-height:2px;transition:height .5s ease}
+  .chart .c.w div{background:var(--blue)}
+  .chart .c span{font-size:11px;color:var(--muted)}
+  .chart .c:hover div{filter:brightness(.92)}
+
+  /* Tables */
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th{text-align:left;font-weight:600;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.05em;padding:0 8px 8px;border-bottom:1px solid var(--line)}
+  td{padding:10px 8px;border-bottom:1px solid var(--line)}
+  tr:last-child td{border-bottom:0}
+  td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+  tr.dim td{color:var(--muted)}
+  .chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;white-space:nowrap}
+  .chip::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+
+  dl.facts{margin:0;display:grid;grid-template-columns:auto 1fr;gap:10px 16px;font-size:14px}
+  dl.facts dt{color:var(--muted)}
+  dl.facts dd{margin:0;font-weight:600}
+  dl.facts dd small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+
+  .reco{border-left:4px solid var(--green);background:var(--green-l);border-radius:12px;padding:16px 18px;margin-bottom:12px}
+  .reco.gold{border-color:var(--gold);background:var(--gold-l)}
+  .reco.blue{border-color:var(--blue);background:var(--blue-l)}
+  .reco h4{margin:0 0 4px;font-size:16px}
+  .reco p{margin:0;font-size:14px;color:#33415c}
+
+  .cta{margin-top:16px;background:linear-gradient(135deg,var(--blue) 0%,var(--blue-d) 100%);color:#fff;border-radius:var(--r);padding:28px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px}
+  .cta h3{margin:0 0 4px;font-size:22px;letter-spacing:-.01em}
+  .cta p{margin:0;opacity:.85}
+  .btn{display:inline-block;background:var(--gold);color:var(--ink);font-weight:700;padding:14px 22px;border-radius:12px;text-decoration:none;white-space:nowrap;transition:transform .1s}
+  .btn:hover{transform:translateY(-1px)}
+
+  .note{font-size:12px;color:var(--muted);margin-top:18px}
+  .err{background:#fdecec;border:1px solid #f5c2c2;color:#8a1f1f;border-radius:12px;padding:14px 16px;margin-top:18px;max-width:640px;display:none}
+  .err.show{display:block}
+
+  footer{border-top:1px solid var(--line);background:#fff;padding:24px 0;font-size:13px;color:var(--muted)}
+  footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px}
+
+  .leaflet-popup-content{font:13px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;margin:12px 14px}
+  .leaflet-popup-content b{font-size:14px}
+
+  @media (max-width:860px){
+    .g-main,.g-2,.g-3{grid-template-columns:1fr}
+    #map{min-height:300px}
+    .hero{padding:36px 0 28px}
+    .hide-m{display:none}
+    td,th{padding-left:6px;padding-right:6px}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <a class="brand" href="https://biber.solar">
+      <svg width="34" height="34" viewBox="0 0 64 64" aria-hidden="true">
+        <g stroke="#F2A900" stroke-width="4" stroke-linecap="round">
+          <line x1="32" y1="4" x2="32" y2="12"/><line x1="12" y1="12" x2="17.5" y2="17.5"/><line x1="52" y1="12" x2="46.5" y2="17.5"/>
+          <line x1="4" y1="32" x2="11" y2="32"/><line x1="60" y1="32" x2="53" y2="32"/>
+        </g>
+        <circle cx="32" cy="38" r="18" fill="#1255A0"/>
+        <path d="M14 38h36M32 20c-6 5-6 31 0 36M32 20c6 5 6 31 0 36" stroke="#fff" stroke-width="2.2" fill="none" opacity=".85"/>
+      </svg>
+      <div>Biber Energy Network<small>mypv.biber.solar</small></div>
+    </a>
+    <span class="tag">Solarcheck · Beta</span>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="wrap">
+    <h1>Wie viel <span>Solarstrom</span> steckt in Ihrem Dach?</h1>
+    <p class="lead">Adresse eingeben und in wenigen Sekunden sehen, wie gut Ihr Dach geeignet ist, wie viel Strom es liefern kann und was zu Ihrem Gebäude passt.</p>
+
+    <div class="search">
+      <div class="search-box" id="sbox">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="q" type="text" placeholder="z.B. Seestrasse 1, 8713 Uerikon" autocomplete="off" spellcheck="false" aria-label="Adresse" aria-autocomplete="list" aria-controls="suggest">
+        <div class="spin"></div>
+      </div>
+      <ul class="suggest" id="suggest" role="listbox"></ul>
+    </div>
+    <div class="hint">Alle Adressen der Schweiz · Daten von Sonnendach.ch (BFE) und dem Gebäuderegister (BFS)</div>
+
+    <div class="progress" id="progress">
+      <div class="step" data-s="geo"><i></i>Adresse lokalisieren</div>
+      <div class="step" data-s="roof"><i></i>Dachflächen analysieren</div>
+      <div class="step" data-s="gwr"><i></i>Gebäudedaten abrufen</div>
+    </div>
+    <div class="err" id="err"></div>
+  </div>
+</section>
+
+<section id="results">
+  <div class="wrap">
+    <div class="addr-head">
+      <h2 id="r-addr"></h2>
+      <div class="sub" id="r-sub"></div>
+    </div>
+
+    <div class="grid g-main">
+      <div id="map"></div>
+      <div class="card">
+        <h3>Ihr Solarpotenzial</h3>
+        <div class="kpis">
+          <div class="kpi hl"><div><span class="v" id="k-yield">-</span><span class="u">kWh/Jahr</span></div><div class="l">möglicher Stromertrag auf gut geeigneten Dachflächen</div></div>
+          <div class="kpi"><div><span class="v" id="k-kwp">-</span><span class="u">kWp</span></div><div class="l">mögliche Anlagengrösse (ca.)</div></div>
+          <div class="kpi"><div><span class="v" id="k-area">-</span><span class="u">m²</span></div><div class="l">gut geeignete Dachfläche</div></div>
+          <div class="kpi"><div><span class="v" id="k-class" style="font-size:22px">-</span></div><div class="l">beste Eignung</div></div>
+          <div class="kpi"><div><span class="v" id="k-hh">-</span></div><div class="l">entspricht Haushalten (à 4'500 kWh)</div></div>
+        </div>
+        <div class="season">
+          <div class="bar"><span id="b-sum"></span><span id="b-win"></span></div>
+          <div class="leg"><span><i class="dot" style="background:var(--gold)"></i>Sommerhalbjahr <b id="t-sum"></b></span><span><i class="dot" style="background:var(--blue)"></i>Winterhalbjahr <b id="t-win"></b></span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid g-2">
+      <div class="card">
+        <h3>Dachflächen</h3>
+        <div class="tscroll"><table>
+          <thead><tr><th>Nr.</th><th>Ausrichtung</th><th class="n hide-m">Neigung</th><th class="n">m²</th><th>Eignung</th><th class="n">kWh/Jahr</th></tr></thead>
+          <tbody id="t-roofs"></tbody>
+        </table></div>
+      </div>
+      <div class="card">
+        <h3>Ertrag pro Monat</h3>
+        <div class="chart" id="chart"></div>
+        <div class="note" id="chart-note" style="margin-top:10px">Geschätzte Verteilung über das Jahr, gut geeignete Flächen.</div>
+      </div>
+    </div>
+
+    <div class="grid g-2">
+      <div class="card">
+        <h3>Was zu Ihrem Gebäude passt</h3>
+        <div id="recos"></div>
+      </div>
+      <div class="card">
+        <h3>Gebäude</h3>
+        <dl class="facts" id="facts"></dl>
+      </div>
+    </div>
+
+    <div class="cta">
+      <div>
+        <h3>Wollen Sie es genau wissen?</h3>
+        <p>Wir prüfen Ihr Dach vor Ort und rechnen Ihnen eine Anlage inkl. Speicher und Wärmepumpe durch. Kostenlos und unverbindlich.</p>
+      </div>
+      <a class="btn" id="cta" href="mailto:info@biber.solar">Beratung anfragen</a>
+    </div>
+
+    <p class="note">Alle Werte sind Richtwerte aus öffentlichen Daten des Bundes und ersetzen keine Planung vor Ort. Stromertrag gemäss Sonnendach.ch (BFE). Anlagengrösse geschätzt mit ca. 70 % Belegung und 0.21 kWp/m². Gebäude- und Heizungsangaben aus dem eidg. Gebäude- und Wohnungsregister (GWR), diese können veraltet sein.</p>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>© Biber Energy Network · <a href="https://biber.solar">biber.solar</a></span>
+    <span>Daten: BFE Sonnendach.ch · BFS GWR · swisstopo</span>
+  </div>
+</footer>
+
+<script src="vendor/leaflet/leaflet.js?v=1.9.4"></script>
+<script>
+(() => {
+  "use strict";
+  const API = "https://api3.geo.admin.ch/rest/services/api";
+  const ROOF = "ch.bfe.solarenergie-eignung-daecher";
+  const GWR = "ch.bfs.gebaeude_wohnungs_register";
+  const KWP_PER_M2 = 0.21 * 0.7;     // Modul 0.21 kWp/m², 70 % Belegung
+  const KWH_PER_HH = 4500;
+  const GOOD = 3;                    // Klasse ab der eine Fläche als "gut" gilt
+
+  const $ = s => document.querySelector(s);
+  const fmt = (n, d = 0) => n == null || isNaN(n) ? "-" :
+    Number(n).toLocaleString("de-CH", { minimumFractionDigits: d, maximumFractionDigits: d });
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+  const strip = s => String(s ?? "").replace(/<[^>]*>/g, "").trim();
+
+  async function getJSON(url) {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return r.json();
+  }
+  const attrsOf = f => f && (f.attributes || f.properties) || {};
+
+  /* ---------- Codes ---------- */
+  const KLASSE = {
+    1: { t: "Gering",       c: "#3a9bd9", bg: "#e4f2fb" },
+    2: { t: "Mittel",       c: "#b39400", bg: "#fbf6d9" },
+    3: { t: "Gut",          c: "#e08a00", bg: "#fff1da" },
+    4: { t: "Sehr gut",     c: "#e0590b", bg: "#fde8dc" },
+    5: { t: "Hervorragend", c: "#b3261e", bg: "#fbe1df" }
+  };
+  const GKLAS = {
+    1110: "Einfamilienhaus", 1121: "Zweifamilienhaus", 1122: "Mehrfamilienhaus",
+    1130: "Wohngebäude für Gemeinschaften", 1211: "Hotel", 1212: "Kurzfristige Beherbergung",
+    1220: "Bürogebäude", 1230: "Gross- und Einzelhandel", 1231: "Restaurant / Bar",
+    1241: "Verkehr / Kommunikation", 1242: "Garage", 1251: "Industriegebäude",
+    1252: "Behälter / Silo / Lager", 1261: "Kultur / Freizeit", 1262: "Museum / Bibliothek",
+    1263: "Schule / Bildung", 1264: "Spital / Heim", 1265: "Sporthalle",
+    1271: "Landwirtschaftliches Gebäude", 1272: "Kirche / Kultusgebäude", 1273: "Denkmal",
+    1274: "Sonstiger Hochbau"
+  };
+  const GBAUP = { 8011:"vor 1919",8012:"1919-1945",8013:"1946-1960",8014:"1961-1970",8015:"1971-1980",
+    8016:"1981-1985",8017:"1986-1990",8018:"1991-1995",8019:"1996-2000",8020:"2001-2005",
+    8021:"2006-2010",8022:"2011-2015",8023:"nach 2015" };
+  const GENH = { 7500:"Keine",7501:"Luft",7510:"Erdwärme",7511:"Erdwärmesonde",7512:"Erdregister",
+    7513:"Wasser",7520:"Gas",7530:"Heizöl",7540:"Holz",7541:"Stückholz",7542:"Holzpellets",
+    7543:"Holzschnitzel",7550:"Abwärme",7560:"Elektrizität",7570:"Sonne (thermisch)",
+    7580:"Fernwärme",7581:"Fernwärme (Hochtemperatur)",7582:"Fernwärme (Niedertemperatur)",
+    7598:"Unbestimmt",7599:"Andere" };
+  const GWAERZH = { 7400:"Kein Wärmeerzeuger",7410:"Wärmepumpe",7411:"Wärmepumpe (mehrere Gebäude)",
+    7420:"Thermische Solaranlage",7421:"Thermische Solaranlage",7430:"Heizkessel",7431:"Heizkessel (mehrere Gebäude)",
+    7432:"Heizkessel",7433:"Heizkessel",7434:"Heizkessel (kondensierend)",7435:"Heizkessel (kondensierend)",
+    7436:"Ofen",7440:"Wärmekraftkopplung",7441:"Wärmekraftkopplung",7450:"Elektro-Zentralspeicher",
+    7451:"Elektro-Zentralspeicher",7452:"Elektro-Direktheizung",7460:"Wärmetauscher",
+    7461:"Wärmetauscher",7499:"Andere" };
+  const GWAERZW = { 7600:"Kein Wärmeerzeuger",7610:"Wärmepumpe",7620:"Thermische Solaranlage",
+    7630:"Heizkessel",7632:"Heizkessel",7634:"Heizkessel (kondensierend)",7640:"Wärmekraftkopplung",
+    7650:"Zentraler Elektroboiler",7651:"Elektro-Kleinboiler",7660:"Wärmetauscher",7699:"Andere" };
+
+  function dirText(a, tilt) {
+    if (tilt != null && tilt < 5) return "Flachdach";
+    if (a == null) return "-";
+    const names = ["Süd","Südwest","West","Nordwest","Nord","Nordost","Ost","Südost"];
+    let x = ((Number(a) % 360) + 360) % 360;          // 0 = Süd, 90 = West
+    return names[Math.round(x / 45) % 8];
+  }
+
+  /* ---------- Autocomplete ---------- */
+  const q = $("#q"), list = $("#suggest"), sbox = $("#sbox");
+  let items = [], active = -1, timer = null, seq = 0;
+
+  q.addEventListener("input", () => {
+    clearTimeout(timer);
+    const v = q.value.trim();
+    if (v.length < 3) { closeList(); return; }
+    timer = setTimeout(() => suggest(v), 220);
+  });
+  q.addEventListener("keydown", e => {
+    if (!list.classList.contains("open")) return;
+    if (e.key === "ArrowDown") { e.preventDefault(); setActive(Math.min(active + 1, items.length - 1)); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); setActive(Math.max(active - 1, 0)); }
+    else if (e.key === "Enter") { e.preventDefault(); if (items[active >= 0 ? active : 0]) pick(items[active >= 0 ? active : 0]); }
+    else if (e.key === "Escape") closeList();
+  });
+  document.addEventListener("click", e => { if (!e.target.closest(".search")) closeList(); });
+
+  async function suggest(v) {
+    const my = ++seq;
+    sbox.classList.add("loading");
+    try {
+      const d = await getJSON(`${API}/SearchServer?searchText=${encodeURIComponent(v)}&type=locations&origins=address&limit=8&sr=2056`);
+      if (my !== seq) return;
+      items = (d.results || []).map(r => r.attrs);
+      render();
+    } catch (e) {
+      if (my === seq) { items = []; list.innerHTML = `<li class="empty">Suche gerade nicht erreichbar</li>`; list.classList.add("open"); }
+    } finally { if (my === seq) sbox.classList.remove("loading"); }
+  }
+  function render() {
+    active = -1;
+    if (!items.length) { list.innerHTML = `<li class="empty">Keine Adresse gefunden</li>`; list.classList.add("open"); return; }
+    const pin = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>`;
+    list.innerHTML = items.map((a, i) => {
+      const safe = esc(strip(a.label)).replace(/^(.*?)(\d{4}\s)/, "<b>$1</b>$2");
+      return `<li role="option" data-i="${i}">${pin}<span>${safe}</span></li>`;
+    }).join("");
+    list.querySelectorAll("li").forEach(li => li.addEventListener("click", () => pick(items[+li.dataset.i])));
+    list.classList.add("open");
+  }
+  function setActive(i) {
+    active = i;
+    list.querySelectorAll("li").forEach((li, k) => li.classList.toggle("active", k === i));
+    const el = list.children[i]; if (el) el.scrollIntoView({ block: "nearest" });
+  }
+  function closeList() { list.classList.remove("open"); active = -1; }
+
+  /* ---------- Progress ---------- */
+  function step(s, state) {
+    const el = document.querySelector(`.step[data-s="${s}"]`);
+    el.className = "step" + (state ? " " + state : "");
+  }
+  function showErr(msg) { const e = $("#err"); e.textContent = msg; e.classList.toggle("show", !!msg); }
+
+  /* ---------- Main flow ---------- */
+  async function pick(a) {
+    closeList();
+    const label = strip(a.label);
+    q.value = label;
+    q.blur();
+    showErr("");
+    $("#results").classList.remove("show");
+    $("#progress").classList.add("show");
+    ["geo","roof","gwr"].forEach(s => step(s, ""));
+    try { history.replaceState(null, "", "#" + encodeURIComponent(label)); } catch (e) {}
+
+    step("geo", "run");
+    const E = Number(a.y), N = Number(a.x);         // SearchServer: y = Ost, x = Nord
+    if (!isFinite(E) || !isFinite(N)) { step("geo", "warn"); showErr("Diese Adresse konnte nicht lokalisiert werden."); return; }
+    let egid = null;
+    if (a.featureId && /^\d+_\d+$/.test(a.featureId)) egid = a.featureId.split("_")[0];
+    step("geo", "ok");
+
+    step("roof", "run");
+    let roofs = [];
+    try { roofs = await loadRoofs(E, N, egid); } catch (e) { console.warn(e); }
+    step("roof", roofs.length ? "ok" : "warn");
+    if (!egid && roofs.length) egid = attrsOf(roofs[0]).gwr_egid || null;
+
+    step("gwr", "run");
+    let gwr = null;
+    try { if (egid) gwr = await loadGWR(egid, a.featureId); } catch (e) { console.warn(e); }
+    step("gwr", gwr ? "ok" : "warn");
+
+    if (!roofs.length && !gwr) { showErr("Für diese Adresse sind leider keine Dach- oder Gebäudedaten verfügbar."); return; }
+    show(label, a, E, N, roofs, gwr);
+    setTimeout(() => $("#progress").classList.remove("show"), 600);
+  }
+
+  const findUrl = (layer, field, val, geom) =>
+    `${API}/MapServer/find?layer=${layer}&searchText=${encodeURIComponent(val)}&searchField=${field}&contains=false` +
+    (geom ? `&returnGeometry=true&geometryFormat=geojson&sr=4326` : `&returnGeometry=false`);
+
+  async function loadRoofs(E, N, egid) {
+    // 1. direkt über die EGID der Adresse
+    if (egid) {
+      const d = await getJSON(findUrl(ROOF, "gwr_egid", egid, true)).catch(() => null);
+      if (d && d.results && d.results.length) return d.results;
+    }
+    // 2. Fallback: Dachfläche an der Koordinate, dann alle Flächen des Gebäudes
+    const ext = `${E-50},${N-50},${E+50},${N+50}`;
+    const id = await getJSON(`${API}/MapServer/identify?geometryType=esriGeometryPoint&geometry=${E},${N}` +
+      `&layers=all:${ROOF}&tolerance=8&mapExtent=${ext}&imageDisplay=100,100,96&returnGeometry=false&sr=2056`);
+    if (!id.results || !id.results.length) return [];
+    let hit = id.results[0];
+    if (egid) hit = id.results.find(r => String(attrsOf(r).gwr_egid) === String(egid)) || hit;
+    const bid = attrsOf(hit).building_id;
+    if (bid == null) return [hit];
+    const d = await getJSON(findUrl(ROOF, "building_id", bid, true));
+    return d.results || [];
+  }
+
+  async function loadGWR(egid, featureId) {
+    const fid = featureId && /^\d+_\d+$/.test(featureId) && featureId.startsWith(egid + "_") ? featureId : egid + "_0";
+    try {
+      const d = await getJSON(`${API}/MapServer/${GWR}/${fid}?returnGeometry=false`);
+      if (d && d.feature) return attrsOf(d.feature);
+    } catch (e) {}
+    const d = await getJSON(findUrl(GWR, "egid", egid, false));
+    return d.results && d.results.length ? attrsOf(d.results[0]) : null;
+  }
+
+  /* ---------- Rendering ---------- */
+  let map, roofLayer, marker;
+
+  function show(label, a, E, N, roofs, g) {
+    const R = roofs.map(r => ({ a: attrsOf(r), geom: r.geometry }));
+    // Doppelte Flächen entfernen
+    const seen = new Set();
+    const surfaces = R.filter(r => { const k = r.a.df_nummer ?? r.a.id ?? Math.random(); if (seen.has(k)) return false; seen.add(k); return true; })
+                      .sort((x, y) => (y.a.stromertrag || 0) - (x.a.stromertrag || 0));
+    const good = surfaces.filter(s => (s.a.klasse || 0) >= GOOD);
+
+    const sum = (arr, k) => arr.reduce((t, s) => t + (Number(s.a[k]) || 0), 0);
+    const yieldGood = sum(good, "stromertrag");
+    const areaGood = sum(good, "flaeche");
+    const sumHalf = sum(good, "stromertrag_sommerhalbjahr");
+    const winHalf = sum(good, "stromertrag_winterhalbjahr");
+    const best = surfaces.reduce((m, s) => Math.max(m, s.a.klasse || 0), 0);
+
+    $("#r-addr").textContent = label;
+    $("#r-sub").textContent = [g && g.ggdename, g && g.gdekt, g && g.egid ? "EGID " + g.egid : null].filter(Boolean).join(" · ");
+
+    $("#k-yield").textContent = fmt(Math.round(yieldGood / 100) * 100);
+    $("#k-kwp").textContent = fmt(areaGood * KWP_PER_M2, 1);
+    $("#k-area").textContent = fmt(areaGood);
+    $("#k-class").innerHTML = best ? chip(best) : "-";
+    $("#k-hh").textContent = yieldGood ? fmt(yieldGood / KWH_PER_HH, 1) : "-";
+
+    const tot = sumHalf + winHalf;
+    const ps = tot ? Math.round(sumHalf / tot * 100) : 0;
+    $("#b-sum").style.width = ps + "%";
+    $("#b-win").style.width = (tot ? 100 - ps : 0) + "%";
+    $("#t-sum").textContent = tot ? `${fmt(sumHalf)} kWh (${ps} %)` : "-";
+    $("#t-win").textContent = tot ? `${fmt(winHalf)} kWh (${100 - ps} %)` : "-";
+
+    // Tabelle
+    $("#t-roofs").innerHTML = surfaces.length ? surfaces.map((s, i) => {
+      const k = s.a.klasse || 0;
+      return `<tr class="${k < GOOD ? "dim" : ""}"><td>${i + 1}</td><td>${dirText(s.a.ausrichtung, s.a.neigung)}</td>` +
+        `<td class="n hide-m">${fmt(s.a.neigung)}°</td><td class="n">${fmt(s.a.flaeche)}</td><td>${k ? chip(k) : "-"}</td>` +
+        `<td class="n">${fmt(s.a.stromertrag)}</td></tr>`;
+    }).join("") : `<tr><td colspan="6" style="color:var(--muted)">Keine Dachflächen gefunden</td></tr>`;
+
+    renderChart(good.length ? good : surfaces, good.length ? yieldGood : sum(surfaces, "stromertrag"));
+    renderFacts(g);
+    renderRecos(g, { yieldGood, areaGood, best, surfaces: surfaces.length });
+    renderMap(surfaces, E, N, a);
+
+    const body = encodeURIComponent(`Guten Tag\n\nIch interessiere mich für eine Solaranlage an folgender Adresse:\n${label}\n\nSolarcheck: ca. ${fmt(yieldGood)} kWh/Jahr, ca. ${fmt(areaGood * KWP_PER_M2, 1)} kWp\n${location.href}\n\nFreundliche Grüsse\n`);
+    $("#cta").href = `mailto:info@biber.solar?subject=${encodeURIComponent("Solarcheck " + label)}&body=${body}`;
+
+    $("#results").classList.add("show");
+    setTimeout(() => { fitMap(); $("#results").scrollIntoView({ behavior: "smooth", block: "start" }); }, 80);
+  }
+
+  function chip(k) {
+    const c = KLASSE[k] || { t: "-", c: "#888", bg: "#eee" };
+    return `<span class="chip" style="color:${c.c};background:${c.bg}">${c.t}</span>`;
+  }
+
+  function parseMonthly(m) {
+    if (m == null) return null;
+    let arr = m;
+    if (typeof m === "string") { try { arr = JSON.parse(m); } catch (e) { arr = m.split(/[;,\s]+/); } }
+    if (!Array.isArray(arr)) return null;
+    arr = arr.map(Number).filter(x => isFinite(x));
+    return arr.length === 12 ? arr : null;
+  }
+
+  function renderChart(surfs, total) {
+    const months = ["Jan","Feb","Mär","Apr","Mai","Jun","Jul","Aug","Sep","Okt","Nov","Dez"];
+    let agg = new Array(12).fill(0), ok = false;
+    surfs.forEach(s => {
+      const m = parseMonthly(s.a.monats_ertrag);
+      if (!m) return;
+      const t = m.reduce((x, y) => x + y, 0);
+      if (!t) return;
+      const w = Number(s.a.stromertrag) || t;
+      m.forEach((v, i) => agg[i] += v / t * w);
+      ok = true;
+    });
+    if (!ok) {
+      // typische Verteilung Mittelland als Fallback
+      const prof = [2.6,4.4,8.0,10.5,12.0,12.6,13.0,11.6,9.0,6.4,3.4,2.2];
+      agg = prof.map(p => p / 99.7 * total);
+      $("#chart-note").textContent = "Typische Verteilung über das Jahr (Mittelland), skaliert auf Ihren Jahresertrag.";
+    } else {
+      $("#chart-note").textContent = "Geschätzte Verteilung über das Jahr gemäss Sonnendach.ch.";
+    }
+    const max = Math.max(...agg, 1);
+    $("#chart").innerHTML = agg.map((v, i) =>
+      `<div class="c ${i < 3 || i > 8 ? "w" : ""}" title="${months[i]}: ${fmt(v)} kWh"><div style="height:${Math.max(2, v / max * 120)}px"></div><span>${months[i]}</span></div>`
+    ).join("");
+  }
+
+  function renderFacts(g) {
+    const el = $("#facts");
+    if (!g) { el.innerHTML = `<dt>Hinweis</dt><dd>Keine Gebäudedaten gefunden</dd>`; return; }
+    const year = g.gbauj || (g.gbaup ? GBAUP[g.gbaup] : null);
+    const heat = [GWAERZH[g.gwaerzh1], GENH[g.genh1]].filter(Boolean);
+    const ww = [GWAERZW[g.gwaerzw1], GENH[g.genw1]].filter(Boolean);
+    const upd = g.gwaerdath1 && g.gwaerdath1 !== "-" ? `Stand ${esc(g.gwaerdath1)}` : "";
+    const rows = [
+      ["Gebäudetyp", GKLAS[g.gklas] || "-"],
+      ["Baujahr", year ? esc(year) : "-"],
+      ["Wohnungen", g.ganzwhg ?? "-"],
+      ["Geschosse", g.gastw ?? "-"],
+      ["Grundfläche", g.garea ? fmt(g.garea) + " m²" : "-"],
+      ["Heizung", heat.length ? esc(heat.join(", ")) + (upd ? `<small>${upd}</small>` : "") : "-"],
+      ["Warmwasser", ww.length ? esc(ww.join(", ")) : "-"],
+      ["Gemeinde", g.ggdename ? `${esc(g.ggdename)} (${esc(g.gdekt || "")})` : "-"]
+    ];
+    el.innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
+  }
+
+  function renderRecos(g, s) {
+    const r = [];
+    const e = g ? Number(g.genh1) : null;
+    const gen = g ? Number(g.gwaerzh1) : null;
+    const fossil = e === 7520 || e === 7530;
+    const elecDirect = gen === 7450 || gen === 7451 || gen === 7452 || (e === 7560 && gen !== 7410 && gen !== 7411);
+    const hasHP = gen === 7410 || gen === 7411 || [7501,7510,7511,7512,7513].includes(e);
+    const district = [7580,7581,7582].includes(e) || gen === 7460 || gen === 7461;
+    const flats = g ? Number(g.ganzwhg) || 0 : 0;
+    const year = g ? Number(g.gbauj) || 0 : 0;
+
+    if (s.yieldGood > 0) {
+      if (s.best >= 4) r.push(["", "Sehr gutes Dach für Photovoltaik", `Ihr Dach kann rund ${fmt(Math.round(s.yieldGood / 100) * 100)} kWh Solarstrom pro Jahr liefern. Das ist eine sehr gute Ausgangslage für eine wirtschaftliche Anlage.`]);
+      else r.push(["", "Ihr Dach eignet sich für Photovoltaik", `Auf den gut geeigneten Flächen sind rund ${fmt(Math.round(s.yieldGood / 100) * 100)} kWh Solarstrom pro Jahr möglich.`]);
+    } else if (s.surfaces) {
+      r.push(["gold", "Eingeschränkte Eignung", "Die Dachflächen haben eher wenig Sonne. Eine Prüfung vor Ort zeigt, ob sich eine Anlage trotzdem lohnt, z.B. mit Fassade oder Ost/West-Belegung."]);
+    }
+    if (fossil) r.push(["gold", `${e === 7530 ? "Ölheizung" : "Gasheizung"}: PV + Wärmepumpe als Paket`, "Mit einer Wärmepumpe nutzen Sie Ihren Solarstrom auch zum Heizen. Zusammen geplant sinken Energiekosten und CO₂ deutlich, und Förderbeiträge sind oft höher."]);
+    if (elecDirect) r.push(["gold", "Elektroheizung ersetzen", "Elektroheizungen verbrauchen viel Strom, gerade im Winter. Eine Wärmepumpe braucht rund dreimal weniger, kombiniert mit PV ist das Sparpotenzial besonders gross."]);
+    if (hasHP) r.push(["blue", "Ideal zu Ihrer Wärmepumpe", "Mit PV und intelligentem Energiemanagement läuft Ihre Wärmepumpe möglichst mit eigenem Solarstrom. Ein Speicher erhöht den Eigenverbrauch zusätzlich."]);
+    if (district) r.push(["blue", "Fernwärme vorhanden", "Ihr Gebäude wird mit Fernwärme beheizt. Der Solarstrom deckt Haushalt, E-Auto und Warmwasser."]);
+    if (flats >= 3) r.push(["blue", "Zusammenschluss zum Eigenverbrauch (ZEV)", `Mit ${flats} Wohnungen lohnt sich ein ZEV: Der Solarstrom wird direkt an die Bewohner verkauft, das steigert den Eigenverbrauch stark.`]);
+    if (year && year < 1990 && !hasHP) r.push(["", "Sanierung clever kombinieren", `Baujahr ${year}: Wenn Dach oder Heizung bald erneuert werden, lohnt sich eine gemeinsame Planung mit der PV-Anlage.`]);
+    r.push(["", "E-Auto und Speicher", "Wer tagsüber lädt oder einen Speicher nutzt, verbraucht mehr eigenen Solarstrom und spart dadurch mehr."]);
+
+    $("#recos").innerHTML = r.slice(0, 4).map(([c, h, p]) => `<div class="reco ${c}"><h4>${esc(h)}</h4><p>${esc(p)}</p></div>`).join("");
+  }
+
+  // Karte erst ausrichten, wenn sie sichtbar ist und ihre Grösse kennt
+  function fitMap() {
+    if (!map) return;
+    map.invalidateSize();
+    const b = roofLayer && roofLayer.getBounds();
+    if (b && b.isValid()) map.fitBounds(b.pad(0.6), { maxZoom: 20, animate: false });
+  }
+
+  function renderMap(surfaces, E, N, a) {
+    if (typeof L === "undefined") { $("#map").innerHTML = '<div style="padding:20px;color:var(--muted)">Karte konnte nicht geladen werden.</div>'; return; }
+    const lat = Number(a.lat), lon = Number(a.lon);
+    if (!map) {
+      map = L.map("map", { zoomControl: true, scrollWheelZoom: false, attributionControl: true });
+      L.tileLayer("https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg", {
+        maxZoom: 21, maxNativeZoom: 20, attribution: '&copy; <a href="https://www.swisstopo.admin.ch" target="_blank">swisstopo</a> · BFE'
+      }).addTo(map);
+    }
+    // Erst eine Ansicht setzen: Leaflet kann Layer nur auf einer Karte mit Zentrum und Zoom zeichnen
+    if (isFinite(lat) && isFinite(lon)) map.setView([lat, lon], 19, { animate: false });
+    else map.setView([46.8, 8.2], 8, { animate: false });
+    if (roofLayer) map.removeLayer(roofLayer);
+    if (marker) map.removeLayer(marker);
+
+    const feats = surfaces.filter(s => s.geom && s.geom.type).map(s => ({ type: "Feature", geometry: s.geom, properties: s.a }));
+    roofLayer = L.geoJSON({ type: "FeatureCollection", features: feats }, {
+      style: f => { const c = (KLASSE[f.properties.klasse] || {}).c || "#888";
+        return { color: "#fff", weight: 1.5, fillColor: c, fillOpacity: .62 }; },
+      onEachFeature: (f, layer) => {
+        const p = f.properties;
+        layer.bindPopup(`<b>${dirText(p.ausrichtung, p.neigung)}</b>, ${fmt(p.neigung)}° Neigung<br>` +
+          `${fmt(p.flaeche)} m² · ${(KLASSE[p.klasse] || {}).t || "-"}<br>${fmt(p.stromertrag)} kWh/Jahr`);
+        layer.on("mouseover", () => layer.setStyle({ fillOpacity: .85 }));
+        layer.on("mouseout", () => layer.setStyle({ fillOpacity: .62 }));
+      }
+    }).addTo(map);
+
+    if (isFinite(lat) && isFinite(lon)) {
+      marker = L.circleMarker([lat, lon], { radius: 6, color: "#fff", weight: 2, fillColor: "#1255A0", fillOpacity: 1 }).addTo(map);
+    }
+    fitMap();
+  }
+
+  /* ---------- Deep link: mypv.biber.solar/#Adresse ---------- */
+  window.addEventListener("load", async () => {
+    const h = decodeURIComponent(location.hash.slice(1));
+    if (h.length > 4) {
+      q.value = h;
+      try {
+        const d = await getJSON(`${API}/SearchServer?searchText=${encodeURIComponent(h)}&type=locations&origins=address&limit=1&sr=2056`);
+        if (d.results && d.results[0]) pick(d.results[0].attrs);
+      } catch (e) {}
+    } else {
+      q.focus();
+    }
+  });
+})();
+</script>
+</body>
+</html>
