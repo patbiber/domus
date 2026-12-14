@@ -736,13 +736,18 @@ Luftbild, Stromertrag, Anlagengrösse (ca.), Gebäudetyp, Baujahr, Heizung, Bauz
   Darum fragt die Seite im Kanton ZH zusätzlich den kantonalen WMS ab: `https://maps.zh.ch/wms/ARPOerebZH`, Layer
   `nutzungsplanung-gemeinden`, GetFeatureInfo `text/plain` (CORS offen) → `typ_gde_bezeichnung` (z. B. «Wohnzone 2/1.9»,
   «Kernzone») und `typ_zh_bezeichnung`. Gefunden über die Themenliste des GIS-Browsers (`https://maps.zh.ch/gb3/v4/topics`).
+- **Orthofoto ZH** (seit 13.12.2026): im Kanton ZH zeigt die Karte das kantonale Orthofoto (`https://maps.zh.ch/wms/AREOrthoBackgroundZH`,
+  Layer `ortho_zh_aktuell`, WMS in EPSG:3857), umschaltbar auf swisstopo; sonst swisstopo SWISSIMAGE.
+- **Eigentümer:** bewusst keine automatische Abfrage (Grundbuch ZH: Captcha, 5 Abfragen pro Tag, Eigentümer können ihre
+  Angaben sperren lassen). Die Anfrage-Mail enthält im Kanton ZH einen Link auf den GIS-Browser an der Adresse
+  (`geo.zh.ch/maps?x=…&y=…&scale=500`); dort die Eigentumsauskunft von Hand.
 - **Elektrizitätswerk und Strompreis** (seit 13.12.2026): die ElCom-API (GraphQL) lässt Browser nicht zu (OPTIONS → 400),
   darum holt `mypv/strompreise.py` jeden Montag 05:20 (User-Timer `mypv-strompreise`) die H4-Preise (Haushalt
   4 500 kWh/Jahr) aller Gemeinden für dieses und nächstes Jahr nach `mypv/www/daten/strompreise.json` (Laufzeit-Datei,
   nicht im Git). Zwei Werte je Werk (zwei Produkte) → der höhere. Die Seite sucht über die BFS-Nr. (GWR `ggdenr`,
   sonst Bauzone) und zeigt Werk, Preis mit Energie/Netz/Abgaben/Messtarif und Veränderung zum Vorjahr.
 - Container `mypv` (nginx, read-only) im Netz `proxy_default`; Proxy `proxy/conf.d/mypv.biber.solar.conf` mit CSP
-  (nur geo.admin.ch, geodienste.ch und maps.zh.ch erlaubt), nur GET/HEAD, `noindex` während der Testphase. DNS über den Wildcard `*.biber.solar`.
+  (nur geo.admin.ch, geodienste.ch und maps.zh.ch erlaubt, auch für Bilder), nur GET/HEAD, `noindex` während der Testphase. DNS über den Wildcard `*.biber.solar`.
 - Ändern: `mypv/www/index.html` bearbeiten und committen – nginx liefert die Datei sofort aus (kein Neustart nötig).
 - Offen: Mailadresse des Buttons (`info@biber.solar`) prüfen, englische Fassung, `noindex` entfernen wenn live.
 

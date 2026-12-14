@@ -275,7 +275,7 @@
       <a class="btn" id="cta" href="mailto:info@biber.solar">Beratung anfragen</a>
     </div>
 
-    <p class="note">Alle Werte sind Richtwerte aus öffentlichen Daten des Bundes und ersetzen keine Planung vor Ort. Stromertrag gemäss Sonnendach.ch (BFE). Anlagengrösse geschätzt mit ca. 70 % Belegung und 0.21 kWp/m². Gebäude- und Heizungsangaben aus dem eidg. Gebäude- und Wohnungsregister (GWR), diese können veraltet sein. Strompreis gemäss ElCom (Kategorie H4: Haushalt mit 4'500 kWh/Jahr). Bauzone aus der kommunalen Nutzungsplanung (geodienste.ch bzw. Kanton Zürich), wo der Kanton sie liefert, sonst aus den harmonisierten Bauzonen Schweiz (ARE) – rechtsverbindlich ist nur der Zonenplan der Gemeinde.</p>
+    <p class="note">Alle Werte sind Richtwerte aus öffentlichen Daten des Bundes und ersetzen keine Planung vor Ort. Stromertrag gemäss Sonnendach.ch (BFE). Luftbild: swisstopo, im Kanton Zürich das kantonale Orthofoto. Anlagengrösse geschätzt mit ca. 70 % Belegung und 0.21 kWp/m². Gebäude- und Heizungsangaben aus dem eidg. Gebäude- und Wohnungsregister (GWR), diese können veraltet sein. Strompreis gemäss ElCom (Kategorie H4: Haushalt mit 4'500 kWh/Jahr). Bauzone aus der kommunalen Nutzungsplanung (geodienste.ch bzw. Kanton Zürich), wo der Kanton sie liefert, sonst aus den harmonisierten Bauzonen Schweiz (ARE) – rechtsverbindlich ist nur der Zonenplan der Gemeinde.</p>
   </div>
 </section>
 
@@ -621,9 +621,10 @@
     renderEW(ew, yieldGood);
     renderZone(zone, g && g.gdekt);
     renderRecos(g, { yieldGood, areaGood, best, surfaces: surfaces.length, zone });
-    renderMap(surfaces, E, N, a);
+    renderMap(surfaces, E, N, a, zone && zone.kanton);
 
-    const body = encodeURIComponent(`Guten Tag\n\nIch interessiere mich für eine Solaranlage an folgender Adresse:\n${label}\n\nSolarcheck: ca. ${fmt(yieldGood)} kWh/Jahr, ca. ${fmt(areaGood * KWP_PER_M2, 1)} kWp\n${location.href}\n\nFreundliche Grüsse\n`);
+    const gisZH = zone && zone.kanton === "ZH" ? `\nGIS-Browser ZH: https://geo.zh.ch/maps?x=${Math.round(E)}&y=${Math.round(N)}&scale=500\n` : "";
+    const body = encodeURIComponent(`Guten Tag\n\nIch interessiere mich für eine Solaranlage an folgender Adresse:\n${label}\n\nSolarcheck: ca. ${fmt(yieldGood)} kWh/Jahr, ca. ${fmt(areaGood * KWP_PER_M2, 1)} kWp\n${location.href}\n${gisZH}\nFreundliche Grüsse\n`);
     $("#cta").href = `mailto:info@biber.solar?subject=${encodeURIComponent("Solarcheck " + label)}&body=${body}`;
 
     $("#results").classList.add("show");
@@ -762,15 +763,27 @@
     if (b && b.isValid()) map.fitBounds(b.pad(0.6), { maxZoom: 20, animate: false });
   }
 
-  function renderMap(surfaces, E, N, a) {
+  let baseSwiss, baseZH, layerCtl;
+  function renderMap(surfaces, E, N, a, kanton) {
     if (typeof L === "undefined") { $("#map").innerHTML = '<div style="padding:20px;color:var(--muted)">Karte konnte nicht geladen werden.</div>'; return; }
     const lat = Number(a.lat), lon = Number(a.lon);
     if (!map) {
       map = L.map("map", { zoomControl: true, scrollWheelZoom: false, attributionControl: true });
-      L.tileLayer("https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg", {
+      baseSwiss = L.tileLayer("https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg", {
         maxZoom: 21, maxNativeZoom: 20, attribution: '&copy; <a href="https://www.swisstopo.admin.ch" target="_blank">swisstopo</a> · BFE'
-      }).addTo(map);
+      });
+      // Kanton Zürich: aktuelles kantonales Orthofoto (GIS-Browser ZH, WMS in EPSG:3857), schärfer und oft neuer
+      baseZH = L.tileLayer.wms("https://maps.zh.ch/wms/AREOrthoBackgroundZH", {
+        layers: "ortho_zh_aktuell", format: "image/jpeg", maxZoom: 21, tileSize: 512,
+        attribution: '&copy; <a href="https://geo.zh.ch/maps" target="_blank">Kanton Zürich</a> · BFE'
+      });
     }
+    // Grundkarte je nach Kanton: in ZH das kantonale Orthofoto, umschaltbar auf swisstopo
+    const zh = kanton === "ZH";
+    [baseSwiss, baseZH].forEach(l => { if (map.hasLayer(l)) map.removeLayer(l); });
+    (zh ? baseZH : baseSwiss).addTo(map);
+    if (layerCtl) { map.removeControl(layerCtl); layerCtl = null; }
+    if (zh) layerCtl = L.control.layers({ "Orthofoto Kanton Zürich": baseZH, "Luftbild swisstopo": baseSwiss }, null, { collapsed: true }).addTo(map);
     // Erst eine Ansicht setzen: Leaflet kann Layer nur auf einer Karte mit Zentrum und Zoom zeichnen
     if (isFinite(lat) && isFinite(lon)) map.setView([lat, lon], 19, { animate: false });
     else map.setView([46.8, 8.2], 8, { animate: false });
