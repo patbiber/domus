@@ -728,7 +728,11 @@ Luftbild, Stromertrag, Anlagengrösse (ca.), Gebäudetyp, Baujahr, Heizung, Bauz
 - **Bauzone** (seit 13.12.2026): zuerst die kommunale Nutzungsplanung von geodienste.ch (WMS `npl_nutzungsplanung_v1_2_0`,
   GetFeatureInfo `grundnutzung` als GML → genauer Name wie «Untere Altstadt / Kernzone städtisch»); nicht alle Kantone
   liefern dorthin (ZH z. B. nicht), dann die harmonisierten Bauzonen `ch.are.bauzonen` (nur Hauptnutzung wie «Wohnzonen»,
-  dazu die BFS-Nr.). Kern-/Dorf-/Altstadt- bzw. Zentrumszonen → Hinweis und Empfehlung «Bewilligung früh klären».
+  dazu die BFS-Nr.). Kern-/Dorf-/Altstadt- bzw. Zentrumszonen → Hinweis aufs **Baugesuch** und Empfehlung «Baugesuch
+  einplanen», mit Link auf die kantonale Richtlinie (`KANTON_SOLAR` in `index.html`: ZH, BL «immer Baugesuch», SO, AG
+  «in der Regel», BE, LU, SG, GR nur Link; Links am 13.12.2026 geprüft) und den Bundes-Leitfaden (EnergieSchweiz 2023).
+  Kennt die Seite nur die harmonisierte Hauptnutzung, sagt sie nicht «Meldung genügt», sondern weist auf Kernzone/
+  Ortsbildschutz hin: Die Zürcher Altstadt steht dort z. B. als «Mischzonen», ZH liefert den BZO-Plan nicht an geodienste.ch.
 - **Elektrizitätswerk und Strompreis** (seit 13.12.2026): die ElCom-API (GraphQL) lässt Browser nicht zu (OPTIONS → 400),
   darum holt `mypv/strompreise.py` jeden Montag 05:20 (User-Timer `mypv-strompreise`) die H4-Preise (Haushalt
   4 500 kWh/Jahr) aller Gemeinden für dieses und nächstes Jahr nach `mypv/www/daten/strompreise.json` (Laufzeit-Datei,

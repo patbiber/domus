@@ -514,6 +514,38 @@
     if (!z && d) z = { name: "Ausserhalb der Bauzone", haupt: "", code: 0, quelle: "are" };
     return [z, bfs];
   }
+  // Kantonale Richtlinien zu Solaranlagen (Links am 13.12.2026 geprüft). pflicht: "alle" = jede Anlage in der Kernzone
+  // braucht ein Baugesuch (so in der kantonalen Vorgabe), "oft" = meistens; sonst Regel unklar → Gemeinde fragen.
+  const BUND_LEITFADEN = { t: "Leitfaden Melde- und Bewilligungsverfahren für Solaranlagen (EnergieSchweiz, 2023)", u: "https://pubdb.bfe.admin.ch/de/publication/download/10403" };
+  const KANTON_SOLAR = {
+    ZH: { pflicht: "alle", t: "Kanton Zürich: Solaranlage melden – Ausnahmen (Kernzonen)", u: "https://www.zh.ch/de/planen-bauen/baubewilligung/baueingabe-verfahren/meldeverfahren-solaranlagen-waermepumpen-eladestationen/solaranlage-melden.html" },
+    BL: { pflicht: "alle", t: "Kanton Basel-Landschaft: Richtlinien und Kriterien Solaranlagen (Denkmalpflege)", u: "https://bl-api.webcloud7.ch/politik-und-behorden/direktionen/bau-und-umweltschutzdirektion/raumplanung/denkmalpflege/merkblaetter-und-wegleitungen-3/richtlinien_kriterien-solaranlagen.pdf" },
+    SO: { pflicht: "oft", t: "Kanton Solothurn: Solaranlagen auf und an Gebäuden – Leitfaden", u: "https://so.ch/fileadmin/internet/bjd/bjd-arp/Projekte/pdf/Solaranlagen/Leitfaden_Solaranlagen_KtSO.pdf" },
+    AG: { pflicht: "oft", t: "Kanton Aargau: Solaranlagen – Grundlagen zur Erstellung (2026)", u: "https://www.ag.ch/media/kanton-aargau/bvu/energie/bauen-energie/vollzugshilfen-und-formulare/solarbroschuere-2026.pdf" },
+    BE: { t: "Kanton Bern: Richtlinien baubewilligungsfreie Anlagen für erneuerbare Energien", u: "https://www.weu.be.ch/content/dam/weu/dokumente/aue/de/energievorschriften-bauen/aue-en-richtlinien-erneuerbare-energien-de.pdf" },
+    LU: { t: "Kanton Luzern: Merkblatt Solaranlagen", u: "https://rawi.lu.ch/-/media/RAWI/Dokumente/Downloads/baubewilligungen/Merkblatt_Solaranlagen.pdf" },
+    SG: { t: "Kanton St.Gallen: Erläuterungen zum Meldeformular Solaranlagen", u: "https://www.sg.ch/content/dam/sgch/umwelt-natur/energie/20260318_Erlaeuterungen_Meldeformular_Solaranlagen.pdf" },
+    GR: { t: "Kanton Graubünden: Leitfaden für Solaranlagen (2026)", u: "https://www.gr.ch/DE/institutionen/verwaltung/diem/aev/dokumenteepv/leitfadensolaranlagenI.pdf" }
+  };
+  const link = d => `<a href="${d.u}" target="_blank" rel="noopener">${esc(d.t)}</a>`;
+  function kernText(kt) {
+    const k = KANTON_SOLAR[kt] || {};
+    const pflicht = k.pflicht === "alle"
+      ? `Im Kanton ${esc(kt)} braucht <b>jede Solaranlage in der Kernzone eine Baubewilligung</b>: Es ist ein ordentliches Baugesuch bei der Gemeinde nötig, eine Meldung genügt nicht.`
+      : k.pflicht === "oft"
+      ? `Im Kanton ${esc(kt)} braucht eine Solaranlage in der Kernzone <b>in der Regel ein Baugesuch</b> bei der Gemeinde, eine Meldung genügt meist nicht.`
+      : `In Kernzonen kann der Kanton für Solaranlagen eine <b>Baubewilligung</b> verlangen. Klären Sie vor der Planung mit der Gemeinde, ob ein Baugesuch nötig ist.`;
+    return `${pflicht} Gemeinde und Denkmalpflege achten auf Farbe, Rahmen und Anordnung der Module.
+      <br><span style="display:block;margin-top:8px">Richtlinien: ${k.u ? link(k) + " · " : ""}${link(BUND_LEITFADEN)}</span>`;
+  }
+  // Nur Hauptnutzung bekannt (harmonisierte Bauzonen): Kernzonen stecken dort teils in «Mischzonen» (z. B. Zürcher Altstadt)
+  function unklarText(kt) {
+    const k = KANTON_SOLAR[kt] || {};
+    return `Meist genügt für eine gut angepasste Solaranlage auf dem Dach eine Meldung bei der Gemeinde (Art. 18a Raumplanungsgesetz).
+      Liegt das Gebäude aber in einer <b>Kernzone</b> oder einem Ortsbild- bzw. Denkmalschutzgebiet, ist ${k.pflicht === "alle" ? `im Kanton ${esc(kt)} immer` : "oft"} ein <b>Baugesuch</b> nötig.
+      Den genauen Zonenplan kennt die Gemeinde.
+      <span style="display:block;margin-top:8px">Richtlinien: ${k.u ? link(k) + " · " : ""}${link(BUND_LEITFADEN)}</span>`;
+  }
   const istKernzone = z => !!z && (z.code === 14 || /kern|dorf|altstadt|zentrum|weiler/i.test(`${z.name} ${z.kant || ""}`));
 
   /* ---------- Strompreis (ElCom, vom NUC wöchentlich als Datei abgelegt: mypv/strompreise.py) ---------- */
@@ -573,7 +605,7 @@
     renderChart(good.length ? good : surfaces, good.length ? yieldGood : sum(surfaces, "stromertrag"));
     renderFacts(g);
     renderEW(ew, yieldGood);
-    renderZone(zone);
+    renderZone(zone, g && g.gdekt);
     renderRecos(g, { yieldGood, areaGood, best, surfaces: surfaces.length, zone });
     renderMap(surfaces, E, N, a);
 
@@ -662,7 +694,8 @@
       ${weitere}`;
   }
 
-  function renderZone(z) {
+  function renderZone(z, kt) {
+    if (z && !z.kanton && kt) z.kanton = kt;
     const el = $("#zone");
     if (!z) { el.innerHTML = `<p class="muted">Die Bauzone konnte nicht abgefragt werden.</p>`; return; }
     const kern = istKernzone(z);
@@ -670,10 +703,11 @@
     el.innerHTML = `<p class="zone-name">${esc(z.name || "-")}</p>
       ${sub.length ? `<p class="muted">${esc(sub.join(" · "))}</p>` : ""}
       <p class="muted" style="margin-top:12px">${kern
-        ? "Kern-, Dorf- und Altstadtzonen schützen das Ortsbild. Hier kann der Kanton für Solaranlagen eine Baubewilligung verlangen, oft mit Auflagen zu Farbe und Anordnung der Module."
+        ? kernText(z.kanton)
         : z.code === 0 ? "Ausserhalb der Bauzone braucht eine Solaranlage auf dem Dach in der Regel trotzdem nur eine Meldung, wenn sie gut angepasst ist."
+        : z.quelle === "are" ? unklarText(z.kanton)
         : "In dieser Zone genügt für eine gut angepasste Solaranlage auf dem Dach in der Regel eine Meldung bei der Gemeinde (Art. 18a Raumplanungsgesetz)."}</p>
-      ${z.quelle === "are" ? `<p class="muted" style="margin-top:8px;font-size:12px">Hauptnutzung aus den harmonisierten Bauzonen; den genauen Zonennamen kennt die Gemeinde.</p>` : ""}`;
+      ${z.quelle === "are" ? `<p class="muted" style="margin-top:8px;font-size:12px">Hauptnutzung aus den harmonisierten Bauzonen Schweiz; der Kanton liefert den kommunalen Zonenplan (noch) nicht zur Abfrage.</p>` : ""}`;
   }
 
   function renderRecos(g, s) {
@@ -693,7 +727,7 @@
     } else if (s.surfaces) {
       r.push(["gold", "Eingeschränkte Eignung", "Die Dachflächen haben eher wenig Sonne. Eine Prüfung vor Ort zeigt, ob sich eine Anlage trotzdem lohnt, z.B. mit Fassade oder Ost/West-Belegung."]);
     }
-    if (istKernzone(s.zone)) r.push(["gold", `${s.zone.name}: Bewilligung früh klären`, "Im Ortsbild-Schutzgebiet achten Gemeinde und Kanton auf Farbe, Rahmen und Anordnung der Module. Wir klären die Anforderungen vor der Offerte mit der Gemeinde ab."]);
+    if (istKernzone(s.zone)) r.push(["gold", `${s.zone.name}: Baugesuch einplanen`, `Kernzone: ${(KANTON_SOLAR[s.zone.kanton] || {}).pflicht === "alle" ? "Eine Solaranlage braucht hier ein Baugesuch" : "Eine Solaranlage braucht hier oft ein Baugesuch"}, und die kantonalen Richtlinien zur Gestaltung gelten (siehe Bauzone unten). Wir klären die Anforderungen vor der Offerte mit der Gemeinde ab.`]);
     if (fossil) r.push(["gold", `${e === 7530 ? "Ölheizung" : "Gasheizung"}: PV + Wärmepumpe als Paket`, "Mit einer Wärmepumpe nutzen Sie Ihren Solarstrom auch zum Heizen. Zusammen geplant sinken Energiekosten und CO₂ deutlich, und Förderbeiträge sind oft höher."]);
     if (elecDirect) r.push(["gold", "Elektroheizung ersetzen", "Elektroheizungen verbrauchen viel Strom, gerade im Winter. Eine Wärmepumpe braucht rund dreimal weniger, kombiniert mit PV ist das Sparpotenzial besonders gross."]);
     if (hasHP) r.push(["blue", "Ideal zu Ihrer Wärmepumpe", "Mit PV und intelligentem Energiemanagement läuft Ihre Wärmepumpe möglichst mit eigenem Solarstrom. Ein Speicher erhöht den Eigenverbrauch zusätzlich."]);
