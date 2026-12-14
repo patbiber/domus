@@ -767,8 +767,10 @@ Luftbild, Stromertrag, Anlagengrösse (ca.), Gebäudetyp, Baujahr, Heizung, Bauz
   Kantone dürfen Energiespar-Abzüge bis 2050 weiterführen; dann `steuerRegel` nachführen.
   Einspeisung (seit 14.12.2026): Abnahmevergütung nach Stromgesetz = Referenz-Marktpreis (RMP) des Quartals, mindestens
   die Minimalvergütung (6 Rp. bis 30 kW, darüber 180/kW Rp. bis 150 kW, Art. 12 Abs. 1bis EnV); die Differenz zahlt
-  das Werk als Minimalvergütungsprämie. Gerechnet mit den RMP des Vorjahres (`RMP`, 2025: 10.38 / 2.76 / 5.73 / 9.51
-  Rp.) je Monat der simulierten Einspeisung – **jedes Jahr im Januar nachführen** (BFE). Link auf das Swissolar-
+  das Werk als Minimalvergütungsprämie. Gerechnet mit den RMP des letzten vollständigen Jahres je Monat der simulierten
+  Einspeisung. Automatisch: `strompreise.py` holt bei jedem Wochenlauf die BFE-Open-Data-Datei
+  https://www.bfe-ogd.ch/ogd60_rmp_quartalspreise.csv (Spalte `Price_pv_CHF_MWh`) und schreibt `www/daten/rmp.json`;
+  sobald Mitte Januar Q4 erscheint, rechnet die Seite mit dem neuen Jahr. Die Werte 2025 in `RMP` sind nur Rückfall. Link auf das Swissolar-
   Faktenblatt «Dynamische Abnahmevergütung» (ab 2027 Börsenpreis je Viertelstunde, Minimalvergütung bleibt).
   Ersetzt die pauschalen 6 Rp.; VESE-pvtarif bräuchte einen Lizenzschlüssel.
   Break-even (`breakEven`): kumulierter Geldfluss über 25 Jahre (Investition nach Förderung und Steuern, Einsparung

@@ -8,8 +8,14 @@ Tumbler, ohne Elektroboiler) – die übliche Vergleichsgrösse der ElCom.
 
 Format: {"stand": "JJJJ-MM-TT", "kategorie": "H4", "jahre": ["2027", "2026"],
          "g": {"<BFS-Nr>": {"2027": [[EW, gesamt, energie, netz, abgaben, netzzuschlag], …], …}}}
-Preise in Rp./kWh wie bei der ElCom; liefert ein EW zwei Werte (zwei Produkte), bleibt der höhere (Standard)."""
+Preise in Rp./kWh wie bei der ElCom; liefert ein EW zwei Werte (zwei Produkte), bleibt der höhere (Standard).
+
+Dazu die Referenz-Marktpreise Photovoltaik je Quartal (BFE, Open Data, Art. 15 EnFV) für die Einspeisevergütung:
+www/daten/rmp.json = {"stand", "jahr": letztes vollständiges Jahr, "q": [Q1..Q4 in Rp./kWh]}. Das BFE veröffentlicht
+ein Quartal bis zum 10. Arbeitstag danach – Q4 also Mitte Januar; der Wochenlauf übernimmt das neue Jahr von selbst."""
+import csv
 import datetime
+import io
 import json
 import os
 import sys
@@ -18,6 +24,30 @@ import urllib.request
 API = "https://www.strompreis.elcom.admin.ch/api/graphql"
 ZIEL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "www", "daten", "strompreise.json")
 FELDER = ("total", "energy", "gridusage", "charge", "aidfee")
+RMP_CSV = "https://www.bfe-ogd.ch/ogd60_rmp_quartalspreise.csv"
+RMP_ZIEL = os.path.join(os.path.dirname(ZIEL), "rmp.json")
+
+
+def rmp():
+    """Letztes Jahr mit allen vier Quartalen; Preis PV in CHF/MWh → Rp./kWh (÷ 10)."""
+    req = urllib.request.Request(RMP_CSV, headers={"User-Agent": "mypv-solarcheck"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        zeilen = list(csv.DictReader(io.TextIOWrapper(r, encoding="utf-8-sig")))
+    jahre = {}
+    for z in zeilen:
+        jahre.setdefault(z["Year"], {})[z["Period"]] = round(float(z["Price_pv_CHF_MWh"]) / 10, 3)
+    voll = sorted(j for j, q in jahre.items() if all(f"Q{i}" in q for i in range(1, 5)))
+    if not voll:
+        raise RuntimeError("keine vollständigen Jahre in der RMP-Datei")
+    j = voll[-1]
+    os.makedirs(os.path.dirname(RMP_ZIEL), exist_ok=True)
+    tmp = RMP_ZIEL + ".neu"
+    with open(tmp, "w") as f:
+        json.dump({"stand": datetime.date.today().isoformat(), "jahr": int(j),
+                   "q": [jahre[j][f"Q{i}"] for i in range(1, 5)], "quelle": RMP_CSV}, f)
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, RMP_ZIEL)
+    print(f"Referenz-Marktpreise PV {j}: {[jahre[j][f'Q{i}'] for i in range(1, 5)]} Rp./kWh → {RMP_ZIEL}")
 
 
 def holen(jahr):
@@ -34,6 +64,10 @@ def holen(jahr):
 
 
 def main():
+    try:
+        rmp()
+    except Exception as e:                      # Einspeisepreise dürfen die Strompreise nicht blockieren
+        print(f"Referenz-Marktpreise nicht aktualisiert: {e}", file=sys.stderr)
     heute = datetime.date.today()
     jahre, g = [], {}
     for jahr in (str(heute.year + 1), str(heute.year), str(heute.year - 1)):
