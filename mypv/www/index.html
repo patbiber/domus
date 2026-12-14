@@ -627,6 +627,13 @@
     return Math.min(kwp, 30) * t.k30 + Math.max(0, Math.min(kwp, 100) - 30) * t.k100 + Math.max(0, kwp - 100) * t.gross;
   }
   const RUECK_MIN = 6;   // Rp./kWh: Mindestvergütung für Anlagen < 30 kW (Energieverordnung, seit 1.1.2026)
+  // Abnahmevergütung (Stromgesetz, seit 2026): Referenz-Marktpreis (RMP) des Quartals; liegt er unter der Minimalvergütung,
+  // zahlt das Werk die Differenz als Minimalvergütungsprämie (ab 2027 auf den Börsenpreis der Viertelstunde, Ausgleich
+  // weiterhin über den Quartals-RMP). Gerechnet mit den RMP des Vorjahres – jedes Jahr nachführen (BFE, Quartalsende).
+  const RMP = { jahr: 2025, q: [10.38, 2.76, 5.73, 9.51] };   // Rp./kWh Q1..Q4 (BFE)
+  const DYNAV_INFO = "https://www.swissolar.ch/01_wissen/wirtschaftlichkeit/abnahmeverguetung/faktenblatt_dynav_de.pdf";
+  const minVerguetung = kwp => kwp < 30 ? RUECK_MIN : kwp < 150 ? 180 / kwp : 0;   // Art. 12 Abs. 1bis EnV: 6 Rp. bis 30 kW, darüber 180/kW
+  const rueckSatz = (kwp, q) => Math.max(RMP.q[q], minVerguetung(kwp));
 
   /* ---------- Strompreis (ElCom, vom NUC wöchentlich als Datei abgelegt: mypv/strompreise.py) ---------- */
   let preise = null;
@@ -813,7 +820,8 @@
     pvFix: 6000, pvProKwp: 1600,     // Investition PV (CHF), grob Schweiz 2026, vor Förderung
     spFix: 2500, spProKwh: 650,      // Investition Speicher (CHF)
     zins: 0.02, jahrePV: 25, jahreSP: 15, betrieb: 0.01,   // Kapitalkosten, Lebensdauer, Unterhalt 1 %/Jahr der PV
-    rueck: RUECK_MIN,                // Rp./kWh Einspeisung (Mindestvergütung, vorsichtig)
+    degradation: 0.005,              // Ertragsverlust pro Jahr (Break-even)
+    spErsatz: 0.6,                   // Speicherersatz nach jahreSP zu 60 % der heutigen Kosten (Break-even)
     preisStd: 30,                    // Rp./kWh, falls die ElCom nichts liefert
     hhEFH: 4500, hhWhg: 2800,        // Haushaltsstrom pro Jahr: Einfamilienhaus / pro Wohnung im MFH
     jazLuft: 3.0, jazSole: 4.0,      // Jahresarbeitszahl Wärmepumpe
@@ -875,7 +883,7 @@
 
   // Stundensimulation mit fünf Tagestypen je Monat (von trüb bis sonnig), Speicher mit 90 % Wirkungsgrad
   function simulieren(pv, vb, kap) {
-    let eigen = 0, ein = 0, bezug = 0;
+    let eigen = 0, ein = 0, bezug = 0; const einMon = new Array(12).fill(0);
     const leistung = Math.max(kap * 0.5, 2.5);
     for (let m = 0; m < 12; m++) {
       const tagPV = pv.mon[m] / TAGE[m], tagHH = vb.hhMon[m] / TAGE[m], tagHz = vb.heizMon[m] / TAGE[m];
@@ -894,10 +902,10 @@
             ti += rest; tb += fehlt;
           }
         }
-        eigen += te * TAGE[m] / 5; ein += ti * TAGE[m] / 5; bezug += tb * TAGE[m] / 5;
+        eigen += te * TAGE[m] / 5; ein += ti * TAGE[m] / 5; bezug += tb * TAGE[m] / 5; einMon[m] += ti * TAGE[m] / 5;
       }
     }
-    return { eigen, ein, bezug };
+    return { eigen, ein, bezug, einMon };
   }
 
   function bewerten(flaechen, vb, kap, preisRp, st) {
@@ -907,7 +915,8 @@
     const heute = new Date().toISOString().slice(0, 10);
     const t = EIV.find(x => x.ab <= heute && (!x.bis || heute <= x.bis)) || EIV[EIV.length - 1];
     const invPV = A.pvFix + A.pvProKwp * pv.kwp, foerder = eiv(pv.kwp, t), invSP = kap ? A.spFix + A.spProKwh * kap : 0;
-    const ertragJahr = sim.eigen * preisRp / 100 + sim.ein * A.rueck / 100 - A.betrieb * invPV;   // CHF/Jahr
+    const einCHF = sim.einMon.reduce((t, kwh, m) => t + kwh * rueckSatz(pv.kwp, Math.floor(m / 3)) / 100, 0);
+    const ertragJahr = sim.eigen * preisRp / 100 + einCHF - A.betrieb * invPV;   // CHF/Jahr
     // Steuerersparnis: (Investition − Einmalvergütung) × Grenzsteuersatz; eine später ausbezahlte EIV ist Einkommen – gleiche Wirkung
     const satz = st ? st.satz : 0;
     const stPV = st && st.pv ? (invPV - foerder) * satz : 0, stSP = st && st.sp ? invSP * satz : 0;
@@ -915,7 +924,31 @@
     const netto = invPV - foerder + invSP - stPV - stSP;
     return { kwp: pv.kwp, ertrag: pv.jahr, kap, eigenQ: sim.eigen / pv.jahr, autarkie: sim.eigen / vb.total,
              netto, steuer: stPV + stSP, ersparnis: ertragJahr, gewinn: ertragJahr - kosten,
-             amort: ertragJahr > 0 ? netto / ertragJahr : Infinity };
+             einSatz: sim.ein ? einCHF / sim.ein * 100 : 0, minSatz: minVerguetung(pv.kwp),
+             ...breakEven(netto, sim.eigen * preisRp / 100 + einCHF, A.betrieb * invPV, kap ? (A.spFix + A.spProKwh * kap) * A.spErsatz : 0) };
+  }
+  // Kumulierter Geldfluss über die Lebensdauer: Jahr 0 = Investition nach Förderung und Steuern; danach Einsparung
+  // (mit Degradation) minus Unterhalt, Speicherersatz nach jahreSP. Break-even = erstes Jahr mit Summe ≥ 0.
+  function breakEven(netto, nutzen, betrieb, ersatz) {
+    const kum = [-netto]; let be = Infinity;
+    for (let j = 1; j <= A.jahrePV; j++) {
+      const v = kum[j - 1] + nutzen * Math.pow(1 - A.degradation, j - 1) - betrieb - (ersatz && j === A.jahreSP ? ersatz : 0);
+      kum.push(v); if (v >= 0 && be === Infinity) be = j;
+    }
+    return { kum, amort: be, bilanz: kum[A.jahrePV] };
+  }
+
+  function breakEvenChart(v) {
+    const W = 640, H = 170, pad = 28, n = v.kum.length, bw = (W - pad) / n;
+    const max = Math.max(...v.kum, 0), min = Math.min(...v.kum, 0), y = x => 8 + (max - x) / (max - min || 1) * (H - 30);
+    const start = new Date().getFullYear() + 1;
+    const bars = v.kum.map((x, j) => `<rect x="${pad + j * bw + 1}" y="${Math.min(y(x), y(0))}" width="${bw - 2}" height="${Math.max(1, Math.abs(y(x) - y(0)))}" fill="${x >= 0 ? "var(--green)" : "#d9534f"}" opacity="${j === v.amort ? 1 : .75}"><title>${start + j}: ${fmt(Math.round(x / 100) * 100)} Fr.</title></rect>`).join("");
+    const lab = [0, 5, 10, 15, 20, 25].filter(j => j < n).map(j => `<text x="${pad + (j + .5) * bw}" y="${H - 4}" font-size="11" text-anchor="middle" fill="var(--muted)">${start + j}</text>`).join("");
+    return `<div style="margin-top:18px"><p style="margin:0 0 6px"><b>Break-even «Wirtschaftlich ideal»:</b> ${isFinite(v.amort) ? `nach ${v.amort} Jahren, also etwa <b>${start + v.amort}</b> (Inbetriebnahme ${start}).` : `nicht innert ${A.jahrePV} Jahren.`} Nach ${A.jahrePV} Jahren bleiben ca. <b>${fmt(Math.round(v.bilanz / 500) * 500)} Fr.</b> ${v.bilanz >= 0 ? "Gewinn" : "Verlust"}.</p>
+      <svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:640px;display:block" role="img" aria-label="Kumulierter Geldfluss pro Jahr">
+        <line x1="${pad}" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="var(--line)"/>${bars}${lab}
+        <text x="2" y="${y(0) + 4}" font-size="11" fill="var(--muted)">0</text></svg>
+      <p class="note" style="margin-top:4px">Kumulierter Geldfluss: rot = Investition noch nicht zurück, grün = Gewinn.</p></div>`;
   }
 
   function renderVarianten(surfaces, g, ew) {
@@ -951,7 +984,8 @@
       ["Nur Südseite", "Flächen Richtung Süd (±45°), ohne Flachdach", sued.length ? bewerten(sued, vb, 0, preis, st) : null],
       ["Wirtschaftlich ideal", "Grösse und Speicher mit dem höchsten Ertrag nach Kosten, beste Flächen zuerst", ideal]
     ];
-    const amort = v => isFinite(v.amort) && v.amort < 40 ? fmt(v.amort, 0) + " J." : "> 40 J.";
+    const amort = v => isFinite(v.amort) ? fmt(v.amort, 0) + " J." : `> ${A.jahrePV} J.`;
+    const ref = ideal || ganz;
     // Speicher-Empfehlung
     const sp = ganzSp && ganzSp.kap && faust ? `Ein Speicher bringt bei den heutigen Annahmen keinen wirtschaftlichen Vorteil. Mit ${fmt(ganzSp.kap, ganzSp.kap % 1 ? 1 : 0)} kWh (Faustregel) steigt die Autarkie von ${fmt(ganz.autarkie * 100)} % auf ${fmt(ganzSp.autarkie * 100)} % – das lohnt sich vor allem für mehr Unabhängigkeit vom Netz.`
       : ganzSp && ganzSp.kap ? `Für das ganze Dach rechnet sich ein Speicher von etwa <b>${fmt(ganzSp.kap, ganzSp.kap % 1 ? 1 : 0)} kWh</b>: der Eigenverbrauch steigt von ${fmt(ganz.eigenQ * 100)} % auf ${fmt(ganzSp.eigenQ * 100)} %.`
@@ -960,21 +994,23 @@
       <dl class="facts" style="margin-bottom:16px">
         <dt>Geschätzter Verbrauch</dt><dd>${fmt(Math.round(vb.total / 100) * 100)} kWh/Jahr
           <small>Haushalt ${fmt(Math.round(vb.haushalt / 100) * 100)} kWh${vb.wp ? ` · Wärmepumpe ${fmt(Math.round(vb.heizStrom / 100) * 100)} kWh (${vb.sole ? "Erdsonde" : "Luft"}, Wärmebedarf ca. ${fmt(Math.round(vb.waerme / 1000))} MWh)` : vb.direkt ? ` · Elektroheizung ${fmt(Math.round(vb.heizStrom / 100) * 100)} kWh` : ""}</small></dd>
-        <dt>Strompreis</dt><dd>${fmt(preis, 1)} Rp./kWh <small>Einspeisung gerechnet mit ${A.rueck} Rp./kWh (Mindestvergütung)</small></dd>
+        <dt>Strompreis</dt><dd>${fmt(preis, 1)} Rp./kWh <small>Bezug ab Netz, ElCom</small></dd>
+        <dt>Einspeisung</dt><dd>${ref ? `Ø ${fmt(ref.einSatz, 1)} Rp./kWh` : "–"} <small>Marktpreis je Quartal ${RMP.jahr} (${RMP.q.map(x => fmt(x, 1)).join(" / ")} Rp.), im Sommer aufgestockt auf die Minimalvergütung von ${ref ? fmt(ref.minSatz, 1) : RUECK_MIN} Rp. – <a href="${DYNAV_INFO}" target="_blank" rel="noopener">so funktioniert die dynamische Abnahmevergütung (Swissolar)</a></small></dd>
         <dt>Steuerabzug</dt><dd>${regel.pv ? `Grenzsteuersatz <select id="steuersatz" aria-label="Grenzsteuersatz">${A.steuerSaetze.map(x => `<option value="${x}"${x === A.steuerSatz ? " selected" : ""}>${x ? Math.round(x * 100) + " %" : "ohne"}</option>`).join("")}</select>
           <small>Die Investition abzüglich Einmalvergütung ist auf bestehenden Gebäuden als Unterhalt vom Einkommen abziehbar${regel.sp ? ", der Speicher im Kanton " + esc(regel.kt) + " ebenfalls" : "; der Speicher ist nicht eingerechnet (nicht in allen Kantonen abziehbar)"}. Den Grenzsteuersatz zeigt der Steuerrechner Ihres Kantons; 25 % ist ein mittlerer Wert.</small>`
           : `<b>nicht eingerechnet</b> <small>Das Gebäude ist ${regel.kt === "ZH" ? "weniger als 1 Jahr" : "weniger als 5 Jahre"} alt und gilt als Neubau; die Investition zählt dann erst beim Verkauf (Grundstückgewinnsteuer).</small>`}</dd>
       </dl>
       <div class="tscroll"><table>
-        <thead><tr><th>Variante</th><th class="n">kWp</th><th class="n">Speicher</th><th class="n hide-m">Ertrag kWh</th><th class="n">Eigen&shy;verbrauch</th><th class="n hide-m">Autarkie</th><th class="n hide-m">Steuer&shy;ersparnis</th><th class="n">Kosten nach Förderung${regel.pv && A.steuerSatz ? " und Steuern" : ""}</th><th class="n hide-m">Ersparnis/Jahr</th><th class="n">Amorti&shy;sation</th></tr></thead>
+        <thead><tr><th>Variante</th><th class="n">kWp</th><th class="n">Speicher</th><th class="n hide-m">Ertrag kWh</th><th class="n">Eigen&shy;verbrauch</th><th class="n hide-m">Autarkie</th><th class="n hide-m">Steuer&shy;ersparnis</th><th class="n">Kosten nach Förderung${regel.pv && A.steuerSatz ? " und Steuern" : ""}</th><th class="n hide-m">Ersparnis/Jahr</th><th class="n">Break-even</th></tr></thead>
         <tbody>${zeilen.map(([t, d, v]) => v ? `<tr${t === "Wirtschaftlich ideal" ? ' style="background:var(--green-l)"' : ""}><td><b>${t}</b><br><small style="color:var(--muted)">${d}</small></td>
           <td class="n">${fmt(v.kwp, 1)}</td><td class="n">${v.kap ? fmt(v.kap, v.kap % 1 ? 1 : 0) + " kWh" : "–"}</td><td class="n hide-m">${fmt(Math.round(v.ertrag / 100) * 100)}</td>
           <td class="n">${fmt(v.eigenQ * 100)} %</td><td class="n hide-m">${fmt(v.autarkie * 100)} %</td><td class="n hide-m">${v.steuer ? fmt(Math.round(v.steuer / 100) * 100) + " Fr." : "–"}</td><td class="n">${fmt(Math.round(v.netto / 500) * 500)} Fr.</td>
           <td class="n hide-m">${fmt(Math.round(v.ersparnis / 10) * 10)} Fr.</td><td class="n">${amort(v)}</td></tr>`
           : `<tr class="dim"><td><b>${t}</b><br><small>${t === "Nur Südseite" ? "keine geeignete Südfläche" : "kein Speicher empfohlen"}</small></td><td colspan="9"></td></tr>`).join("")}</tbody>
       </table></div>
-      <p class="muted" style="margin-top:12px">${sp}${ideal && ideal.gewinn < 0 ? " Mit der Mindestvergütung für eingespeisten Strom rechnet sich eine Anlage hier nur knapp; ein höherer Rückliefertarif des Elektrizitätswerks oder mehr Eigenverbrauch (Wärmepumpe, E-Auto) verbessert die Rechnung deutlich." : ""}</p>
-      <p class="note">Grobe Schätzung, ersetzt keine Offerte: Verbrauch aus Wohnungszahl und Heizung (Gebäuderegister, Wärmebedarf Sonnendach), Stundensimulation mit typischen Tagen je Monat. Kosten ca. ${fmt(A.pvFix)} Fr. + ${fmt(A.pvProKwp)} Fr./kWp für PV und ${fmt(A.spFix)} Fr. + ${A.spProKwh} Fr./kWh für Speicher, abzüglich Einmalvergütung; ${A.zins * 100} % Zins, ${A.jahrePV} Jahre PV, ${A.jahreSP} Jahre Speicher, Unterhalt ${A.betrieb * 100} % pro Jahr. «Wirtschaftlich ideal» = höchster jährlicher Ertrag nach Kapital- und Unterhaltskosten. Steuerabzug nach Swissolar-Merkblatt Nr. 9; die Steuer auf eingespeisten Strom ist nicht eingerechnet. Mit der Abschaffung des Eigenmietwerts entfällt der Abzug ab 2029 bei der Bundessteuer; die Kantone dürfen ihn bis 2050 weiterführen – wer bis Ende 2028 baut und bezahlt, ist auf der sicheren Seite. E-Auto nicht eingerechnet.</p>`;
+      ${ideal ? breakEvenChart(ideal) : ""}
+      <p class="muted" style="margin-top:12px">${sp}${ideal && ideal.gewinn < 0 ? " Weil eingespeister Strom wenig einbringt, rechnet sich eine grosse Anlage hier nur knapp; mehr Eigenverbrauch (Wärmepumpe, E-Auto, Speicher mit Steuerung nach Börsenpreis) verbessert die Rechnung deutlich." : ""}</p>
+      <p class="note">Grobe Schätzung, ersetzt keine Offerte: Verbrauch aus Wohnungszahl und Heizung (Gebäuderegister, Wärmebedarf Sonnendach), Stundensimulation mit typischen Tagen je Monat. Kosten ca. ${fmt(A.pvFix)} Fr. + ${fmt(A.pvProKwp)} Fr./kWp für PV und ${fmt(A.spFix)} Fr. + ${A.spProKwh} Fr./kWh für Speicher, abzüglich Einmalvergütung; ${A.zins * 100} % Zins, ${A.jahrePV} Jahre PV, ${A.jahreSP} Jahre Speicher, Unterhalt ${A.betrieb * 100} % pro Jahr. «Wirtschaftlich ideal» = höchster jährlicher Ertrag nach Kapital- und Unterhaltskosten. Break-even: Jahr, in dem die Einsparungen die Investition nach Förderung und Steuern decken (Strompreise wie heute, ${A.degradation * 100} % Ertragsverlust pro Jahr, Speicherersatz nach ${A.jahreSP} Jahren, ohne Zins). Steuerabzug nach Swissolar-Merkblatt Nr. 9; die Steuer auf eingespeisten Strom ist nicht eingerechnet. Mit der Abschaffung des Eigenmietwerts entfällt der Abzug ab 2029 bei der Bundessteuer; die Kantone dürfen ihn bis 2050 weiterführen – wer bis Ende 2028 baut und bezahlt, ist auf der sicheren Seite. E-Auto nicht eingerechnet.</p>`;
     const sel = $("#steuersatz");
     if (sel) sel.addEventListener("change", () => { A.steuerSatz = Number(sel.value); renderVarianten(surfaces, g, ew); });
   }
@@ -989,7 +1025,7 @@
     el.innerHTML = `<div class="ew-preis">ca. ${fmt(Math.round(eiv(kwp, jetzt) / 100) * 100)}<small>Franken</small></div>
       <p class="muted">Einmalvergütung (Pronovo) für eine Anlage mit ca. ${fmt(kwp, 1)} kWp, angebaut, Inbetriebnahme ${jetzt.bis ? `bis ${d(jetzt.bis)}` : `ab ${d(jetzt.ab)}`}.</p>
       ${neu ? `<p class="muted" style="margin-top:8px">Ab ${d(neu.ab)} steigt der Beitrag für die ersten 30 kW auf ${neu.k30} Fr./kW: dann ca. <b>${fmt(Math.round(eiv(kwp, neu) / 100) * 100)} Franken</b>.</p>` : ""}
-      <p class="muted" style="margin-top:12px"><b>Eingespeister Strom:</b> Das Elektrizitätswerk zahlt für Anlagen unter 30 kW mindestens ${RUECK_MIN} Rp./kWh (Bundesvorgabe seit 2026), viele zahlen mehr. Den genauen Rückliefertarif finden Sie auf <a href="https://www.vese.ch/pvtarif/" target="_blank" rel="noopener">pvtarif.ch</a>.</p>
+      <p class="muted" style="margin-top:12px"><b>Eingespeister Strom:</b> Seit 2026 zahlt das Elektrizitätswerk den Marktpreis des Quartals, für Anlagen unter 30 kW mindestens ${RUECK_MIN} Rp./kWh; ab 2027 gilt der Börsenpreis der Viertelstunde, die Minimalvergütung bleibt als Sicherheitsnetz. <a href="${DYNAV_INFO}" target="_blank" rel="noopener">Erklärung von Swissolar</a> · Tarife der Werke: <a href="https://www.vese.ch/pvtarif/" target="_blank" rel="noopener">pvtarif.ch</a>.</p>
       <p class="muted" style="margin-top:8px;font-size:12px">Leistungsbeitrag nach Energieförderungsverordnung (Anhang 2.1): ${jetzt.k30} Fr./kW bis 30 kW, ${jetzt.k100} Fr./kW bis 100 kW, ${jetzt.gross} Fr./kW darüber. Integrierte Anlagen und Fassaden (Neigungsbonus) erhalten mehr. Verbindlich ist der Entscheid von Pronovo. Dazu kommen je nach Kanton und Gemeinde weitere Förderbeiträge und Steuerabzüge.</p>
       <p class="muted" style="margin-top:12px"><b>Gemeinde, Kanton und Elektrizitätswerk:</b> Viele Gemeinden und Werke zahlen zusätzlich, z.B. einen Anteil der Einmalvergütung oder einen Beitrag an den Speicher. Alle Programme für ${plz ? `PLZ ${esc(plz)}` : "Ihren Ort"}: <a href="https://www.energiefranken.ch/de/${plz ? encodeURIComponent(plz) : ""}" target="_blank" rel="noopener">energiefranken.ch</a>.</p>`;
   }

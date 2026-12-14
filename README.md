@@ -765,6 +765,15 @@ Luftbild, Stromertrag, Anlagengrösse (ca.), Gebäudetyp, Baujahr, Heizung, Bauz
   nur bestehende Gebäude (GWR-Baujahr ≥ 5 Jahre, ZH ≥ 1 Jahr; VS und BE auch Neubau); Speicher nur in AG, BE, ZH, SG,
   SO, OW, SZ eingerechnet. Hinweis: Eigenmietwert-Abschaffung ab 1.1.2029 (Bundesrat 1.4.2026) – Abzug beim Bund weg,
   Kantone dürfen Energiespar-Abzüge bis 2050 weiterführen; dann `steuerRegel` nachführen.
+  Einspeisung (seit 14.12.2026): Abnahmevergütung nach Stromgesetz = Referenz-Marktpreis (RMP) des Quartals, mindestens
+  die Minimalvergütung (6 Rp. bis 30 kW, darüber 180/kW Rp. bis 150 kW, Art. 12 Abs. 1bis EnV); die Differenz zahlt
+  das Werk als Minimalvergütungsprämie. Gerechnet mit den RMP des Vorjahres (`RMP`, 2025: 10.38 / 2.76 / 5.73 / 9.51
+  Rp.) je Monat der simulierten Einspeisung – **jedes Jahr im Januar nachführen** (BFE). Link auf das Swissolar-
+  Faktenblatt «Dynamische Abnahmevergütung» (ab 2027 Börsenpreis je Viertelstunde, Minimalvergütung bleibt).
+  Ersetzt die pauschalen 6 Rp.; VESE-pvtarif bräuchte einen Lizenzschlüssel.
+  Break-even (`breakEven`): kumulierter Geldfluss über 25 Jahre (Investition nach Förderung und Steuern, Einsparung
+  mit 0.5 %/Jahr Degradation, Unterhalt, Speicherersatz nach 15 Jahren zu 60 %, ohne Zins und Preisänderung);
+  Spalte «Break-even» je Variante, Balkendiagramm für «Wirtschaftlich ideal».
 - **Eigentümer:** bewusst keine automatische Abfrage (Grundbuch ZH: Captcha, 5 Abfragen pro Tag, Eigentümer können ihre
   Angaben sperren lassen). Die Anfrage-Mail enthält im Kanton ZH einen Link auf den GIS-Browser an der Adresse
   (`geo.zh.ch/maps?x=…&y=…&scale=500`); dort die Eigentumsauskunft von Hand.
