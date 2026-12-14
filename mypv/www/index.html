@@ -278,6 +278,11 @@
       </div>
     </div>
 
+    <div class="card" style="margin-top:16px">
+      <h3>Varianten und Speicher</h3>
+      <div id="varianten"></div>
+    </div>
+
     <div class="cta">
       <div>
         <h3>Wollen Sie es genau wissen?</h3>
@@ -682,6 +687,7 @@
     renderEW(ew, yieldGood);
     renderZone(zone, g && g.gdekt);
     renderFoerderung(areaGood * KWP_PER_M2);
+    renderVarianten(surfaces, g, ew);
     renderSchutz(schutz, zone && zone.kanton);
     renderRecos(g, { yieldGood, areaGood, best, surfaces: surfaces.length, zone, schutz });
     renderMap(surfaces, E, N, a, zone && zone.kanton);
@@ -699,6 +705,16 @@
     return `<span class="chip" style="color:${c.c};background:${c.bg}">${c.t}</span>`;
   }
 
+  // Sonnendach liefert Monatswerte in der Reihenfolge von «monate» (z. B. 11,10,…,1,12) → nach Jan..Dez sortieren
+  function monthly(a, feld) {
+    const m = parseMonthly(a[feld]);
+    if (!m) return null;
+    const ord = parseMonthly(a.monate);
+    if (!ord) return m;
+    const out = new Array(12).fill(0);
+    ord.forEach((mon, i) => { if (mon >= 1 && mon <= 12) out[mon - 1] = m[i]; });
+    return out;
+  }
   function parseMonthly(m) {
     if (m == null) return null;
     let arr = m;
@@ -712,7 +728,7 @@
     const months = ["Jan","Feb","Mär","Apr","Mai","Jun","Jul","Aug","Sep","Okt","Nov","Dez"];
     let agg = new Array(12).fill(0), ok = false;
     surfs.forEach(s => {
-      const m = parseMonthly(s.a.monats_ertrag);
+      const m = monthly(s.a, "monats_ertrag");
       if (!m) return;
       const t = m.reduce((x, y) => x + y, 0);
       if (!t) return;
@@ -787,6 +803,154 @@
         : "In dieser Zone genügt für eine gut angepasste Solaranlage auf dem Dach in der Regel eine Meldung bei der Gemeinde (Art. 18a Raumplanungsgesetz)." +
           (z.kanton === "ZH" ? ` Ausnahme: Liegt das Gebäude in einem Ortsbild- oder Denkmalschutzinventar, braucht es auch hier ein Baugesuch (${link(KANTON_SOLAR.ZH)}).` : "")}</p>
       ${z.quelle === "are" ? `<p class="muted" style="margin-top:8px;font-size:12px">Hauptnutzung aus den harmonisierten Bauzonen Schweiz; der Kanton liefert den kommunalen Zonenplan (noch) nicht zur Abfrage.</p>` : ""}`;
+  }
+
+  /* ---------- Varianten, Speicher, Verbrauch (Schätzmodell) ---------- */
+  // Annahmen – alle hier, damit sie sichtbar und leicht anzupassen sind:
+  const A = {
+    kwpProM2: KWP_PER_M2,            // belegbare Leistung pro m² Dachfläche
+    sdKwpProM2: 0.20,                // Sonnendach: Ertrag = Strahlung × Fläche × 20 % Wirkungsgrad × 80 % PR (nachgerechnet)
+    pvFix: 6000, pvProKwp: 1600,     // Investition PV (CHF), grob Schweiz 2026, vor Förderung
+    spFix: 2500, spProKwh: 650,      // Investition Speicher (CHF)
+    zins: 0.02, jahrePV: 25, jahreSP: 15, betrieb: 0.01,   // Kapitalkosten, Lebensdauer, Unterhalt 1 %/Jahr der PV
+    rueck: RUECK_MIN,                // Rp./kWh Einspeisung (Mindestvergütung, vorsichtig)
+    preisStd: 30,                    // Rp./kWh, falls die ElCom nichts liefert
+    hhEFH: 4500, hhWhg: 2800,        // Haushaltsstrom pro Jahr: Einfamilienhaus / pro Wohnung im MFH
+    jazLuft: 3.0, jazSole: 4.0,      // Jahresarbeitszahl Wärmepumpe
+    speicher: [0, 5, 7.5, 10, 15, 20, 30, 40]   // kWh nutzbar, die geprüft werden
+  };
+  const TAGE = [31,28,31,30,31,30,31,31,30,31,30,31];
+  const HELL = [8.7,10.1,11.8,13.6,15.2,16,15.6,14.2,12.4,10.6,9.1,8.3];     // Tageslänge Mittelland (h)
+  // Lastprofil Haushalt (Anteil pro Stunde 0–23 Uhr), in Anlehnung an das Standardlastprofil H0
+  const H0 = [2.4,2,1.8,1.7,1.7,2,3,4.3,4.8,4.7,4.6,4.8,5.4,5.1,4.4,4.1,4.3,5,6.2,6.8,6.6,5.9,4.6,3.3];
+  const H0n = H0.map(x => x / H0.reduce((a, b) => a + b, 0));
+  const annuitaet = n => A.zins / (1 - Math.pow(1 + A.zins, -n));
+
+  function verbrauch(g, surfaces) {
+    const whg = g ? Number(g.ganzwhg) || 0 : 0;
+    const haushalt = whg > 1 ? whg * A.hhWhg : A.hhEFH;
+    const e = g ? Number(g.genh1) : null, gen = g ? Number(g.gwaerzh1) : null;
+    const sole = [7510, 7511, 7512, 7513].includes(e);
+    const wp = gen === 7410 || gen === 7411 || sole || e === 7501;
+    const direkt = !wp && (gen === 7450 || gen === 7451 || gen === 7452 || e === 7560);
+    // Wärmebedarf: Sonnendach (Werte in MJ → kWh), sonst grob aus GWR (Fläche × Geschosse × Kennwert nach Baujahr)
+    const sd = surfaces.find(s => s.a.bedarf_heizung);
+    let waerme = sd ? (Number(sd.a.bedarf_heizung) + Number(sd.a.bedarf_warmwasser || 0)) / 3.6 : 0;
+    if (!waerme && g && g.garea) {
+      const j = Number(g.gbauj) || 1970, kenn = j < 1980 ? 130 : j < 2000 ? 90 : j < 2010 ? 60 : 40;
+      waerme = g.garea * (Number(g.gastw) || 2) * 0.85 * kenn + whg * 2500;
+    }
+    const heizStrom = wp ? waerme / (sole ? A.jazSole : A.jazLuft) : direkt ? waerme : 0;
+    // Heizanteil nach Heizgradtagen verteilen (Warmwasser grob 15 %, gleichmässig)
+    const hgt = sd ? monthly(sd.a, "heizgradtage") : null;
+    const hgtSum = hgt ? hgt.reduce((a, b) => a + b, 0) : 0;
+    const heizMon = TAGE.map((t, i) => heizStrom * (0.15 * t / 365 + 0.85 * (hgtSum ? hgt[i] / hgtSum : [16,14,12,8,3,0,0,0,2,8,13,16][i] / 92)));
+    const hhMon = TAGE.map((t, i) => haushalt * t / 365 * (1 + 0.12 * Math.cos((i + 0.5) / 12 * 2 * Math.PI)));
+    return { haushalt, heizStrom, wp, direkt, sole, waerme, hhMon, heizMon, total: haushalt + heizStrom };
+  }
+
+  function pvMonate(flaechen) {           // kWh je Monat für die belegte Leistung
+    const mon = new Array(12).fill(0);
+    let kwp = 0, jahr = 0;
+    flaechen.forEach(s => {
+      const k = s.a.flaeche * A.kwpProM2 * (s.anteil ?? 1), spez = s.a.stromertrag / (s.a.flaeche * A.sdKwpProM2);
+      const e = k * spez, m = monthly(s.a, "monats_ertrag");
+      const ms = m ? m.reduce((a, b) => a + b, 0) : 0;
+      kwp += k; jahr += e;
+      for (let i = 0; i < 12; i++) mon[i] += e * (ms ? m[i] / ms : [2.6,4.4,8,10.5,12,12.6,13,11.6,9,6.4,3.4,2.2][i] / 99.7);
+    });
+    return { kwp, jahr, mon };
+  }
+
+  // Stundensimulation mit fünf Tagestypen je Monat (von trüb bis sonnig), Speicher mit 90 % Wirkungsgrad
+  function simulieren(pv, vb, kap) {
+    let eigen = 0, ein = 0, bezug = 0;
+    const leistung = Math.max(kap * 0.5, 2.5);
+    for (let m = 0; m < 12; m++) {
+      const tagPV = pv.mon[m] / TAGE[m], tagHH = vb.hhMon[m] / TAGE[m], tagHz = vb.heizMon[m] / TAGE[m];
+      const auf = 13 - HELL[m] / 2;
+      const form = []; let fs = 0;
+      for (let h = 0; h < 24; h++) { const x = (h + 0.5 - auf) / HELL[m]; const v = x > 0 && x < 1 ? Math.sin(Math.PI * x) : 0; form.push(v); fs += v; }
+      for (const f of [0.15, 0.55, 1, 1.45, 1.85]) {
+        let soc = kap * 0.3, te = 0, ti = 0, tb = 0;
+        for (let lauf = 0; lauf < 2; lauf++) { te = 0; ti = 0; tb = 0;
+          for (let h = 0; h < 24; h++) {
+            const p = tagPV * f * form[h] / fs, l = tagHH * H0n[h] + tagHz / 24;
+            const direkt = Math.min(p, l); te += direkt;
+            let rest = p - direkt, fehlt = l - direkt;
+            if (rest > 0 && kap) { const lad = Math.min(rest, leistung, (kap - soc) / 0.95); soc += lad * 0.95; rest -= lad; }
+            if (fehlt > 0 && kap) { const ent = Math.min(fehlt, leistung, soc * 0.95); soc -= ent / 0.95; fehlt -= ent; te += ent; }
+            ti += rest; tb += fehlt;
+          }
+        }
+        eigen += te * TAGE[m] / 5; ein += ti * TAGE[m] / 5; bezug += tb * TAGE[m] / 5;
+      }
+    }
+    return { eigen, ein, bezug };
+  }
+
+  function bewerten(flaechen, vb, kap, preisRp) {
+    const pv = pvMonate(flaechen);
+    if (pv.kwp < 2) return null;
+    const sim = simulieren(pv, vb, kap);
+    const heute = new Date().toISOString().slice(0, 10);
+    const t = EIV.find(x => x.ab <= heute && (!x.bis || heute <= x.bis)) || EIV[EIV.length - 1];
+    const invPV = A.pvFix + A.pvProKwp * pv.kwp, foerder = eiv(pv.kwp, t), invSP = kap ? A.spFix + A.spProKwh * kap : 0;
+    const ertragJahr = sim.eigen * preisRp / 100 + sim.ein * A.rueck / 100 - A.betrieb * invPV;   // CHF/Jahr
+    const kosten = (invPV - foerder) * annuitaet(A.jahrePV) + invSP * annuitaet(A.jahreSP);
+    return { kwp: pv.kwp, ertrag: pv.jahr, kap, eigenQ: sim.eigen / pv.jahr, autarkie: sim.eigen / vb.total,
+             netto: invPV - foerder + invSP, ersparnis: ertragJahr, gewinn: ertragJahr - kosten,
+             amort: ertragJahr > 0 ? (invPV - foerder + invSP) / ertragJahr : Infinity };
+  }
+
+  function renderVarianten(surfaces, g, ew) {
+    const el = $("#varianten");
+    const nutzbar = surfaces.filter(s => s.a.flaeche > 0 && s.a.stromertrag > 0);
+    if (!nutzbar.length) { el.innerHTML = `<p class="muted">Keine Dachflächen für eine Berechnung gefunden.</p>`; return; }
+    const vb = verbrauch(g, surfaces);
+    const preis = ew && ew.ews && ew.ews[0] ? ew.ews[0][1] : A.preisStd;
+    const spez = s => s.a.stromertrag / s.a.flaeche;
+    const gut = nutzbar.filter(s => (s.a.klasse || 0) >= GOOD);
+    const sued = nutzbar.filter(s => (s.a.klasse || 0) >= GOOD && Number(s.a.neigung) >= 10 && Math.abs(Number(s.a.ausrichtung)) <= 45);
+    const besterSpeicher = fl => A.speicher.map(k => bewerten(fl, vb, k, preis)).filter(Boolean).sort((a, b) => b.gewinn - a.gewinn)[0];
+    // Wirtschaftlich ideal: Flächen nach spezifischem Ertrag, schrittweise dazu, jeweils mit bestem Speicher
+    // Grösse in Schritten; die letzte Fläche darf teilweise belegt werden
+    const sortiert = nutzbar.slice().sort((a, b) => spez(b) - spez(a));
+    const maxKwp = sortiert.reduce((t, s) => t + s.a.flaeche * A.kwpProM2, 0);
+    const schritte = [3, 5, 7.5, 10, 12.5, 15, 20, 25, 30, 40, 50, 60, 80, 100, 150, 200, 300].filter(k => k < maxKwp).concat([maxKwp]);
+    const belegen = ziel => { const out = []; let rest = ziel;
+      for (const s of sortiert) { if (rest <= 0.01) break; const k = s.a.flaeche * A.kwpProM2, an = Math.min(1, rest / k); out.push({ a: s.a, anteil: an }); rest -= k * an; }
+      return out; };
+    let ideal = null;
+    for (const k of schritte) { const v = besterSpeicher(belegen(k)); if (v && (!ideal || v.gewinn > ideal.gewinn)) ideal = v; }
+    const ganz = gut.length ? bewerten(gut, vb, 0, preis) : null;
+    const ganzSp = gut.length ? besterSpeicher(gut) : null;
+    const zeilen = [
+      ["Ganzes Dach", "alle gut geeigneten Flächen, ohne Speicher", ganz],
+      ["Ganzes Dach + Speicher", "Speichergrösse mit dem besten Ergebnis", ganzSp && ganzSp.kap ? ganzSp : null],
+      ["Nur Südseite", "Flächen Richtung Süd (±45°), ohne Flachdach", sued.length ? bewerten(sued, vb, 0, preis) : null],
+      ["Wirtschaftlich ideal", "Grösse und Speicher mit dem höchsten Ertrag nach Kosten, beste Flächen zuerst", ideal]
+    ];
+    const amort = v => isFinite(v.amort) && v.amort < 40 ? fmt(v.amort, 0) + " J." : "> 40 J.";
+    // Speicher-Empfehlung
+    const sp = ganzSp && ganzSp.kap ? `Für das ganze Dach rechnet sich ein Speicher von etwa <b>${fmt(ganzSp.kap, ganzSp.kap % 1 ? 1 : 0)} kWh</b>: der Eigenverbrauch steigt von ${fmt(ganz.eigenQ * 100)} % auf ${fmt(ganzSp.eigenQ * 100)} %.`
+      : `Ein Speicher bringt bei den heutigen Annahmen keinen wirtschaftlichen Vorteil; er erhöht vor allem die Unabhängigkeit vom Netz.`;
+    el.innerHTML = `
+      <dl class="facts" style="margin-bottom:16px">
+        <dt>Geschätzter Verbrauch</dt><dd>${fmt(Math.round(vb.total / 100) * 100)} kWh/Jahr
+          <small>Haushalt ${fmt(Math.round(vb.haushalt / 100) * 100)} kWh${vb.wp ? ` · Wärmepumpe ${fmt(Math.round(vb.heizStrom / 100) * 100)} kWh (${vb.sole ? "Erdsonde" : "Luft"}, Wärmebedarf ca. ${fmt(Math.round(vb.waerme / 1000))} MWh)` : vb.direkt ? ` · Elektroheizung ${fmt(Math.round(vb.heizStrom / 100) * 100)} kWh` : ""}</small></dd>
+        <dt>Strompreis</dt><dd>${fmt(preis, 1)} Rp./kWh <small>Einspeisung gerechnet mit ${A.rueck} Rp./kWh (Mindestvergütung)</small></dd>
+      </dl>
+      <div class="tscroll"><table>
+        <thead><tr><th>Variante</th><th class="n">kWp</th><th class="n">Speicher</th><th class="n hide-m">Ertrag kWh</th><th class="n">Eigen&shy;verbrauch</th><th class="n hide-m">Autarkie</th><th class="n">Kosten nach Förderung</th><th class="n hide-m">Ersparnis/Jahr</th><th class="n">Amorti&shy;sation</th></tr></thead>
+        <tbody>${zeilen.map(([t, d, v]) => v ? `<tr${t === "Wirtschaftlich ideal" ? ' style="background:var(--green-l)"' : ""}><td><b>${t}</b><br><small style="color:var(--muted)">${d}</small></td>
+          <td class="n">${fmt(v.kwp, 1)}</td><td class="n">${v.kap ? fmt(v.kap, v.kap % 1 ? 1 : 0) + " kWh" : "–"}</td><td class="n hide-m">${fmt(Math.round(v.ertrag / 100) * 100)}</td>
+          <td class="n">${fmt(v.eigenQ * 100)} %</td><td class="n hide-m">${fmt(v.autarkie * 100)} %</td><td class="n">${fmt(Math.round(v.netto / 500) * 500)} Fr.</td>
+          <td class="n hide-m">${fmt(Math.round(v.ersparnis / 10) * 10)} Fr.</td><td class="n">${amort(v)}</td></tr>`
+          : `<tr class="dim"><td><b>${t}</b><br><small>${t === "Nur Südseite" ? "keine geeignete Südfläche" : "kein Speicher empfohlen"}</small></td><td colspan="8"></td></tr>`).join("")}</tbody>
+      </table></div>
+      <p class="muted" style="margin-top:12px">${sp}${ideal && ideal.gewinn < 0 ? " Mit der Mindestvergütung für eingespeisten Strom rechnet sich eine Anlage hier nur knapp; ein höherer Rückliefertarif des Elektrizitätswerks oder mehr Eigenverbrauch (Wärmepumpe, E-Auto) verbessert die Rechnung deutlich." : ""}</p>
+      <p class="note">Grobe Schätzung, ersetzt keine Offerte: Verbrauch aus Wohnungszahl und Heizung (Gebäuderegister, Wärmebedarf Sonnendach), Stundensimulation mit typischen Tagen je Monat. Kosten ca. ${fmt(A.pvFix)} Fr. + ${fmt(A.pvProKwp)} Fr./kWp für PV und ${fmt(A.spFix)} Fr. + ${A.spProKwh} Fr./kWh für Speicher, abzüglich Einmalvergütung; ${A.zins * 100} % Zins, ${A.jahrePV} Jahre PV, ${A.jahreSP} Jahre Speicher, Unterhalt ${A.betrieb * 100} % pro Jahr. «Wirtschaftlich ideal» = höchster jährlicher Ertrag nach Kapital- und Unterhaltskosten. E-Auto nicht eingerechnet.</p>`;
   }
 
   function renderFoerderung(kwp) {

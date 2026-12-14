@@ -747,6 +747,16 @@ Luftbild, Stromertrag, Anlagengrösse (ca.), Gebäudetyp, Baujahr, Heizung, Bauz
   Adresse, ohne Sammlungen); im Kanton ZH zusätzlich der kantonale/regionale Ortsbildschutz (`maps.zh.ch/wms/OrtsbildschutzZH`,
   Layer `ortsbildperimeter-flaeche`). Das Denkmalinventar ZH (`ArchDenkmalZH`) liefert öffentlich keine Daten, der
   ISOS-Perimeter ZH deckt ganze Städte ab (zu grob) – beide nicht verwendet. Treffer → Hinweis Baubewilligung + Empfehlung.
+- **Varianten und Speicher** (seit 13.12.2026): Schätzmodell im Browser (`renderVarianten`, Annahmen gesammelt in `A`).
+  Verbrauch: Haushalt 4 500 kWh (EFH) bzw. 2 800 kWh pro Wohnung, dazu Wärmepumpe (Wärmebedarf aus Sonnendach
+  `bedarf_heizung` + `bedarf_warmwasser`, Werte in MJ → /3.6; JAZ Luft 3.0, Erdsonde 4.0) oder Elektroheizung, nach
+  Heizgradtagen auf die Monate verteilt. PV: Leistung = Fläche × 0.147 kWp/m², spezifischer Ertrag aus Sonnendach
+  (Ertrag = Strahlung × Fläche × 0.16 → 0.20 kWp/m² bei Sonnendach). Stundensimulation mit fünf Tagestypen je Monat,
+  Speicher 90 % Wirkungsgrad. Varianten: ganzes Dach (Klasse ≥ 3), ganzes Dach + bester Speicher, nur Südseite (±45°,
+  Neigung ≥ 10°), «wirtschaftlich ideal» (Grösse in Schritten, beste Flächen zuerst, Speicher 0–40 kWh; Maximum von
+  Ersparnis minus Annuität und Unterhalt). Kosten 6 000 + 1 600 Fr./kWp, Speicher 2 500 + 650 Fr./kWh, 2 % Zins.
+  Einspeisung mit der Mindestvergütung (vorsichtig). Sonnendach-Monatswerte kommen in der Reihenfolge `monate`
+  (11, 10, …, 1, 12) – `monthly()` sortiert sie (das Monatsdiagramm war vorher falsch herum).
 - **Eigentümer:** bewusst keine automatische Abfrage (Grundbuch ZH: Captcha, 5 Abfragen pro Tag, Eigentümer können ihre
   Angaben sperren lassen). Die Anfrage-Mail enthält im Kanton ZH einen Link auf den GIS-Browser an der Adresse
   (`geo.zh.ch/maps?x=…&y=…&scale=500`); dort die Eigentumsauskunft von Hand.
