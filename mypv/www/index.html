@@ -686,7 +686,7 @@
     renderFacts(g);
     renderEW(ew, yieldGood);
     renderZone(zone, g && g.gdekt);
-    renderFoerderung(areaGood * KWP_PER_M2);
+    renderFoerderung(areaGood * KWP_PER_M2, (label.match(/\b(\d{4})\b(?!.*\b\d{4}\b)/) || [])[1]);
     renderVarianten(surfaces, g, ew);
     renderSchutz(schutz, zone && zone.kanton);
     renderRecos(g, { yieldGood, areaGood, best, surfaces: surfaces.length, zone, schutz });
@@ -958,7 +958,7 @@
       <p class="note">Grobe Schätzung, ersetzt keine Offerte: Verbrauch aus Wohnungszahl und Heizung (Gebäuderegister, Wärmebedarf Sonnendach), Stundensimulation mit typischen Tagen je Monat. Kosten ca. ${fmt(A.pvFix)} Fr. + ${fmt(A.pvProKwp)} Fr./kWp für PV und ${fmt(A.spFix)} Fr. + ${A.spProKwh} Fr./kWh für Speicher, abzüglich Einmalvergütung; ${A.zins * 100} % Zins, ${A.jahrePV} Jahre PV, ${A.jahreSP} Jahre Speicher, Unterhalt ${A.betrieb * 100} % pro Jahr. «Wirtschaftlich ideal» = höchster jährlicher Ertrag nach Kapital- und Unterhaltskosten. E-Auto nicht eingerechnet.</p>`;
   }
 
-  function renderFoerderung(kwp) {
+  function renderFoerderung(kwp, plz) {
     const el = $("#foerderung");
     if (!(kwp >= 2)) { el.innerHTML = `<p class="muted">Für eine Einmalvergütung braucht die Anlage mindestens 2 kW Leistung.</p>`; return; }
     const heute = new Date().toISOString().slice(0, 10);
@@ -969,7 +969,8 @@
       <p class="muted">Einmalvergütung (Pronovo) für eine Anlage mit ca. ${fmt(kwp, 1)} kWp, angebaut, Inbetriebnahme ${jetzt.bis ? `bis ${d(jetzt.bis)}` : `ab ${d(jetzt.ab)}`}.</p>
       ${neu ? `<p class="muted" style="margin-top:8px">Ab ${d(neu.ab)} steigt der Beitrag für die ersten 30 kW auf ${neu.k30} Fr./kW: dann ca. <b>${fmt(Math.round(eiv(kwp, neu) / 100) * 100)} Franken</b>.</p>` : ""}
       <p class="muted" style="margin-top:12px"><b>Eingespeister Strom:</b> Das Elektrizitätswerk zahlt für Anlagen unter 30 kW mindestens ${RUECK_MIN} Rp./kWh (Bundesvorgabe seit 2026), viele zahlen mehr. Den genauen Rückliefertarif finden Sie auf <a href="https://www.vese.ch/pvtarif/" target="_blank" rel="noopener">pvtarif.ch</a>.</p>
-      <p class="muted" style="margin-top:8px;font-size:12px">Leistungsbeitrag nach Energieförderungsverordnung (Anhang 2.1): ${jetzt.k30} Fr./kW bis 30 kW, ${jetzt.k100} Fr./kW bis 100 kW, ${jetzt.gross} Fr./kW darüber. Integrierte Anlagen und Fassaden (Neigungsbonus) erhalten mehr. Verbindlich ist der Entscheid von Pronovo. Dazu kommen je nach Kanton und Gemeinde weitere Förderbeiträge und Steuerabzüge.</p>`;
+      <p class="muted" style="margin-top:8px;font-size:12px">Leistungsbeitrag nach Energieförderungsverordnung (Anhang 2.1): ${jetzt.k30} Fr./kW bis 30 kW, ${jetzt.k100} Fr./kW bis 100 kW, ${jetzt.gross} Fr./kW darüber. Integrierte Anlagen und Fassaden (Neigungsbonus) erhalten mehr. Verbindlich ist der Entscheid von Pronovo. Dazu kommen je nach Kanton und Gemeinde weitere Förderbeiträge und Steuerabzüge.</p>
+      <p class="muted" style="margin-top:12px"><b>Gemeinde, Kanton und Elektrizitätswerk:</b> Viele Gemeinden und Werke zahlen zusätzlich, z.B. einen Anteil der Einmalvergütung oder einen Beitrag an den Speicher. Alle Programme für ${plz ? `PLZ ${esc(plz)}` : "Ihren Ort"}: <a href="https://www.energiefranken.ch/de/${plz ? encodeURIComponent(plz) : ""}" target="_blank" rel="noopener">energiefranken.ch</a>.</p>`;
   }
 
   function renderSchutz(s, kanton) {

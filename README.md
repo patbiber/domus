@@ -743,6 +743,9 @@ Luftbild, Stromertrag, Anlagengrösse (ca.), Gebäudetyp, Baujahr, Heizung, Bauz
   und der Änderung vom Nov. 2026 (ab 1.4.2027 < 30 kW: 400 Fr./kW) – Tabelle `EIV` in `index.html`, **bei jeder
   EnFV-Änderung nachführen**. Rücklieferung: Mindestvergütung 6 Rp./kWh für Anlagen < 30 kW (`RUECK_MIN`), Link auf
   pvtarif.ch. Den EW-genauen Rückliefertarif gäbe es über die pvtarif-API des VESE, die braucht aber einen Lizenzschlüssel.
+  Kommunale/kantonale Förderung: Link auf energiefranken.ch mit der PLZ der Adresse. Die Daten dort sind strukturiert
+  (JSON im Seitenquelltext, z. B. Uerikon: Gemeindewerke Stäfa 50 % der EIV, max. 10 000 Fr.), werden aber bewusst nicht
+  übernommen: private Datenbank ohne offene Lizenz – vorher Erlaubnis bzw. Datenzugang bei energiefranken anfragen.
 - **Denkmal und Ortsbild** (seit 13.12.2026): KGS-Inventar des Bundes (`ch.babs.kulturgueter`, Punkt ≤ 12 m oder gleiche
   Adresse, ohne Sammlungen); im Kanton ZH zusätzlich der kantonale/regionale Ortsbildschutz (`maps.zh.ch/wms/OrtsbildschutzZH`,
   Layer `ortsbildperimeter-flaeche`). Das Denkmalinventar ZH (`ArchDenkmalZH`) liefert öffentlich keine Daten, der
