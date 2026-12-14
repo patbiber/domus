@@ -738,6 +738,15 @@ Luftbild, Stromertrag, Anlagengrösse (ca.), Gebäudetyp, Baujahr, Heizung, Bauz
   «Kernzone») und `typ_zh_bezeichnung`. Gefunden über die Themenliste des GIS-Browsers (`https://maps.zh.ch/gb3/v4/topics`).
 - **Orthofoto ZH** (seit 13.12.2026): im Kanton ZH zeigt die Karte das kantonale Orthofoto (`https://maps.zh.ch/wms/AREOrthoBackgroundZH`,
   Layer `ortho_zh_aktuell`, WMS in EPSG:3857), umschaltbar auf swisstopo; sonst swisstopo SWISSIMAGE.
+- **Förderung vom Bund** (seit 13.12.2026): Einmalvergütung (Pronovo) aus der geschätzten Anlagengrösse, Ansätze für
+  angebaute Anlagen aus EnFV Anhang 2.1 Ziff. 2.9 (Stand 1.7.2026: 360/300/250 Fr./kW, anteilsmässig über die Klassen)
+  und der Änderung vom Nov. 2026 (ab 1.4.2027 < 30 kW: 400 Fr./kW) – Tabelle `EIV` in `index.html`, **bei jeder
+  EnFV-Änderung nachführen**. Rücklieferung: Mindestvergütung 6 Rp./kWh für Anlagen < 30 kW (`RUECK_MIN`), Link auf
+  pvtarif.ch. Den EW-genauen Rückliefertarif gäbe es über die pvtarif-API des VESE, die braucht aber einen Lizenzschlüssel.
+- **Denkmal und Ortsbild** (seit 13.12.2026): KGS-Inventar des Bundes (`ch.babs.kulturgueter`, Punkt ≤ 12 m oder gleiche
+  Adresse, ohne Sammlungen); im Kanton ZH zusätzlich der kantonale/regionale Ortsbildschutz (`maps.zh.ch/wms/OrtsbildschutzZH`,
+  Layer `ortsbildperimeter-flaeche`). Das Denkmalinventar ZH (`ArchDenkmalZH`) liefert öffentlich keine Daten, der
+  ISOS-Perimeter ZH deckt ganze Städte ab (zu grob) – beide nicht verwendet. Treffer → Hinweis Baubewilligung + Empfehlung.
 - **Eigentümer:** bewusst keine automatische Abfrage (Grundbuch ZH: Captcha, 5 Abfragen pro Tag, Eigentümer können ihre
   Angaben sperren lassen). Die Anfrage-Mail enthält im Kanton ZH einen Link auf den GIS-Browser an der Adresse
   (`geo.zh.ch/maps?x=…&y=…&scale=500`); dort die Eigentumsauskunft von Hand.

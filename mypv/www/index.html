@@ -267,6 +267,17 @@
       </div>
     </div>
 
+    <div class="grid g-2">
+      <div class="card">
+        <h3>Förderung vom Bund</h3>
+        <div id="foerderung"></div>
+      </div>
+      <div class="card">
+        <h3>Denkmal und Ortsbild</h3>
+        <div id="schutz"></div>
+      </div>
+    </div>
+
     <div class="cta">
       <div>
         <h3>Wollen Sie es genau wissen?</h3>
@@ -275,7 +286,7 @@
       <a class="btn" id="cta" href="mailto:info@biber.solar">Beratung anfragen</a>
     </div>
 
-    <p class="note">Alle Werte sind Richtwerte aus öffentlichen Daten des Bundes und ersetzen keine Planung vor Ort. Stromertrag gemäss Sonnendach.ch (BFE). Luftbild: swisstopo, im Kanton Zürich das kantonale Orthofoto. Anlagengrösse geschätzt mit ca. 70 % Belegung und 0.21 kWp/m². Gebäude- und Heizungsangaben aus dem eidg. Gebäude- und Wohnungsregister (GWR), diese können veraltet sein. Strompreis gemäss ElCom (Kategorie H4: Haushalt mit 4'500 kWh/Jahr). Bauzone aus der kommunalen Nutzungsplanung (geodienste.ch bzw. Kanton Zürich), wo der Kanton sie liefert, sonst aus den harmonisierten Bauzonen Schweiz (ARE) – rechtsverbindlich ist nur der Zonenplan der Gemeinde.</p>
+    <p class="note">Alle Werte sind Richtwerte aus öffentlichen Daten des Bundes und ersetzen keine Planung vor Ort. Stromertrag gemäss Sonnendach.ch (BFE). Luftbild: swisstopo, im Kanton Zürich das kantonale Orthofoto. Anlagengrösse geschätzt mit ca. 70 % Belegung und 0.21 kWp/m². Gebäude- und Heizungsangaben aus dem eidg. Gebäude- und Wohnungsregister (GWR), diese können veraltet sein. Einmalvergütung nach Energieförderungsverordnung (Anhang 2.1), grob geschätzt aus der Anlagengrösse. Schutzobjekte: KGS-Inventar (BABS), im Kanton Zürich zusätzlich Ortsbildschutz (GIS-ZH). Strompreis gemäss ElCom (Kategorie H4: Haushalt mit 4'500 kWh/Jahr). Bauzone aus der kommunalen Nutzungsplanung (geodienste.ch bzw. Kanton Zürich), wo der Kanton sie liefert, sonst aus den harmonisierten Bauzonen Schweiz (ARE) – rechtsverbindlich ist nur der Zonenplan der Gemeinde.</p>
   </div>
 </section>
 
@@ -446,8 +457,9 @@
     const [zone, bfsZone] = await loadZone(E, N).catch(e => { console.warn(e); return [null, null]; });
     const bfs = (gwr && gwr.ggdenr) || bfsZone;
     const ew = await loadEW(bfs).catch(e => { console.warn(e); return null; });
+    const schutz = await loadSchutz(E, N, label, zone && zone.kanton).catch(e => { console.warn(e); return null; });
     step("ort", zone && ew ? "ok" : "warn");
-    show(label, a, E, N, roofs, gwr, zone, ew);
+    show(label, a, E, N, roofs, gwr, zone, ew, schutz);
     setTimeout(() => $("#progress").classList.remove("show"), 600);
   }
 
@@ -562,6 +574,55 @@
   }
   const istKernzone = z => !!z && (z.code === 14 || /kern|dorf|altstadt|zentrum|weiler/i.test(`${z.name} ${z.kant || ""}`));
 
+  /* ---------- Denkmal und Ortsbild ---------- */
+  // 1. KGS-Inventar des Bundes (BABS, Kulturgüter von nationaler A / regionaler B Bedeutung): Punkt am Gebäude
+  //    (gleiche Adresse oder ≤ 12 m); Sammlungen (Archive, Museen) zählen nicht – es geht ums Gebäude.
+  // 2. Kanton Zürich: kantonaler/regionaler Ortsbildschutz-Perimeter (maps.zh.ch, OrtsbildschutzZH).
+  //    Das kantonale Denkmalinventar ZH ist nicht öffentlich abfragbar (Layer leer) – darum nur KGS.
+  async function loadSchutz(E, N, label, kanton) {
+    const out = { kgs: [], ortsbild: null };
+    const ext = `${E-50},${N-50},${E+50},${N+50}`;
+    const d = await getJSON(`${API}/MapServer/identify?geometryType=esriGeometryPoint&geometry=${E},${N}` +
+      `&layers=all:ch.babs.kulturgueter&tolerance=20&mapExtent=${ext}&imageDisplay=100,100,96&returnGeometry=false&sr=2056&lang=de`).catch(() => null);
+    const strasse = (label.match(/^(.*?\d+\w*)\s/) || [])[1] || "";
+    const seen = new Set();
+    for (const r of (d && d.results) || []) {
+      const a = attrsOf(r);
+      if (/^Sammlung/i.test(a.objektart_de_list || "")) continue;
+      const nah = Math.hypot((a.x || 0) - E, (a.y || 0) - N) <= 12;
+      const adr = strasse && (a.adresse_list || "").toLowerCase().includes(strasse.toLowerCase());
+      if ((nah || adr) && !seen.has(a.beschreibung)) { seen.add(a.beschreibung);
+        out.kgs.push({ name: a.beschreibung, kat: String(a.kgs_kategorie || "").charAt(0), art: (a.objektart_de_list || "").split(",")[0] }); }
+    }
+    if (kanton === "ZH") {
+      try {
+        const bb = `${E-2},${N-2},${E+2},${N+2}`;
+        const r = await fetch("https://maps.zh.ch/wms/OrtsbildschutzZH?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetFeatureInfo" +
+          "&LAYERS=ortsbildperimeter-flaeche&QUERY_LAYERS=ortsbildperimeter-flaeche" +
+          `&CRS=EPSG:2056&BBOX=${bb}&WIDTH=5&HEIGHT=5&I=2&J=2&INFO_FORMAT=text/plain&FEATURE_COUNT=1`);
+        const a = {};
+        if (r.ok) (await r.text()).split("\n").forEach(z => { const m = z.match(/^\s*(\w+) = '(.*)'\s*$/); if (m && !(m[1] in a)) a[m[1]] = m[2]; });
+        if (a.ortsbild) out.ortsbild = { name: a.ortsbild, bedeutung: a.bedeutung, doc: /^https:\/\/maps\.zh\.ch\//.test(a.docurl || "") ? a.docurl : null };
+      } catch (e) { console.warn("Ortsbild ZH", e); }
+    }
+    return out;
+  }
+  const geschuetzt = s => !!s && (s.kgs.length > 0 || !!s.ortsbild);
+
+  /* ---------- Einmalvergütung (Pronovo) ---------- */
+  // Ansätze angebaute/freistehende Anlagen nach EnFV Anhang 2.1 Ziff. 2.9 (Stand 1.7.2026) und Änderung vom Nov. 2026
+  // (ab 1.4.2027: < 30 kW +40 Fr./kW). Leistungsbeitrag anteilsmässig über die Klassen (Ziff. 2.5), kein Grundbeitrag.
+  // Bei Änderungen der EnFV hier nachführen.
+  const EIV = [
+    { ab: "2025-04-01", bis: "2027-03-31", k30: 360, k100: 300, gross: 250 },
+    { ab: "2027-04-01", bis: null,         k30: 400, k100: 300, gross: 250 }
+  ];
+  function eiv(kwp, t) {
+    if (!(kwp >= 2)) return 0;
+    return Math.min(kwp, 30) * t.k30 + Math.max(0, Math.min(kwp, 100) - 30) * t.k100 + Math.max(0, kwp - 100) * t.gross;
+  }
+  const RUECK_MIN = 6;   // Rp./kWh: Mindestvergütung für Anlagen < 30 kW (Energieverordnung, seit 1.1.2026)
+
   /* ---------- Strompreis (ElCom, vom NUC wöchentlich als Datei abgelegt: mypv/strompreise.py) ---------- */
   let preise = null;
   async function loadEW(bfs) {
@@ -577,7 +638,7 @@
   /* ---------- Rendering ---------- */
   let map, roofLayer, marker;
 
-  function show(label, a, E, N, roofs, g, zone, ew) {
+  function show(label, a, E, N, roofs, g, zone, ew, schutz) {
     const R = roofs.map(r => ({ a: attrsOf(r), geom: r.geometry }));
     // Doppelte Flächen entfernen
     const seen = new Set();
@@ -620,7 +681,9 @@
     renderFacts(g);
     renderEW(ew, yieldGood);
     renderZone(zone, g && g.gdekt);
-    renderRecos(g, { yieldGood, areaGood, best, surfaces: surfaces.length, zone });
+    renderFoerderung(areaGood * KWP_PER_M2);
+    renderSchutz(schutz, zone && zone.kanton);
+    renderRecos(g, { yieldGood, areaGood, best, surfaces: surfaces.length, zone, schutz });
     renderMap(surfaces, E, N, a, zone && zone.kanton);
 
     const gisZH = zone && zone.kanton === "ZH" ? `\nGIS-Browser ZH: https://geo.zh.ch/maps?x=${Math.round(E)}&y=${Math.round(N)}&scale=500\n` : "";
@@ -726,6 +789,38 @@
       ${z.quelle === "are" ? `<p class="muted" style="margin-top:8px;font-size:12px">Hauptnutzung aus den harmonisierten Bauzonen Schweiz; der Kanton liefert den kommunalen Zonenplan (noch) nicht zur Abfrage.</p>` : ""}`;
   }
 
+  function renderFoerderung(kwp) {
+    const el = $("#foerderung");
+    if (!(kwp >= 2)) { el.innerHTML = `<p class="muted">Für eine Einmalvergütung braucht die Anlage mindestens 2 kW Leistung.</p>`; return; }
+    const heute = new Date().toISOString().slice(0, 10);
+    const jetzt = EIV.find(t => t.ab <= heute && (!t.bis || heute <= t.bis)) || EIV[EIV.length - 1];
+    const neu = EIV.find(t => t.ab > heute);
+    const d = t => t.split("-").reverse().map(Number).join(".");
+    el.innerHTML = `<div class="ew-preis">ca. ${fmt(Math.round(eiv(kwp, jetzt) / 100) * 100)}<small>Franken</small></div>
+      <p class="muted">Einmalvergütung (Pronovo) für eine Anlage mit ca. ${fmt(kwp, 1)} kWp, angebaut, Inbetriebnahme ${jetzt.bis ? `bis ${d(jetzt.bis)}` : `ab ${d(jetzt.ab)}`}.</p>
+      ${neu ? `<p class="muted" style="margin-top:8px">Ab ${d(neu.ab)} steigt der Beitrag für die ersten 30 kW auf ${neu.k30} Fr./kW: dann ca. <b>${fmt(Math.round(eiv(kwp, neu) / 100) * 100)} Franken</b>.</p>` : ""}
+      <p class="muted" style="margin-top:12px"><b>Eingespeister Strom:</b> Das Elektrizitätswerk zahlt für Anlagen unter 30 kW mindestens ${RUECK_MIN} Rp./kWh (Bundesvorgabe seit 2026), viele zahlen mehr. Den genauen Rückliefertarif finden Sie auf <a href="https://www.vese.ch/pvtarif/" target="_blank" rel="noopener">pvtarif.ch</a>.</p>
+      <p class="muted" style="margin-top:8px;font-size:12px">Leistungsbeitrag nach Energieförderungsverordnung (Anhang 2.1): ${jetzt.k30} Fr./kW bis 30 kW, ${jetzt.k100} Fr./kW bis 100 kW, ${jetzt.gross} Fr./kW darüber. Integrierte Anlagen und Fassaden (Neigungsbonus) erhalten mehr. Verbindlich ist der Entscheid von Pronovo. Dazu kommen je nach Kanton und Gemeinde weitere Förderbeiträge und Steuerabzüge.</p>`;
+  }
+
+  function renderSchutz(s, kanton) {
+    const el = $("#schutz");
+    if (!s) { el.innerHTML = `<p class="muted">Die Schutzinventare konnten nicht abgefragt werden.</p>`; return; }
+    const teile = [];
+    s.kgs.forEach(k => teile.push(`<p class="zone-name" style="font-size:17px">${esc(k.name)}</p>
+      <p class="muted">Kulturgut von ${k.kat === "A" ? "nationaler" : k.kat === "B" ? "regionaler" : ""} Bedeutung (KGS-Inventar des Bundes)${k.art ? " · " + esc(k.art) : ""}</p>`));
+    if (s.ortsbild) teile.push(`<p class="zone-name" style="font-size:17px">Ortsbild ${esc(s.ortsbild.name)}</p>
+      <p class="muted">Ortsbildschutz${s.ortsbild.bedeutung ? ` von ${esc(s.ortsbild.bedeutung.replace(/e$/, "er"))} Bedeutung` : ""} (Kanton Zürich)${s.ortsbild.doc ? ` · <a href="${esc(s.ortsbild.doc)}" target="_blank" rel="noopener">Schutzverordnung</a>` : ""}</p>`);
+    if (!teile.length) {
+      el.innerHTML = `<p class="zone-name" style="font-size:17px">Kein Eintrag gefunden</p>
+        <p class="muted">Das Gebäude steht nicht im Kulturgüter-Inventar des Bundes${kanton === "ZH" ? " und nicht in einem kantonalen oder regionalen Ortsbild des Kantons Zürich" : ""}. Kommunale Inventare und das kantonale Denkmalinventar kennt die Gemeinde.</p>`;
+      return;
+    }
+    const k = KANTON_SOLAR[kanton] || {};
+    el.innerHTML = teile.join(`<div style="height:10px"></div>`) + `<p class="muted" style="margin-top:12px">Auf Kultur- und Ortsbild-Schutzobjekten braucht eine Solaranlage eine <b>Baubewilligung</b>; Denkmalpflege und Gemeinde stellen Anforderungen an Farbe, Anordnung und Sichtbarkeit der Module.
+      <span style="display:block;margin-top:8px">Richtlinien: ${k.u ? link(k) + " · " : ""}${link(BUND_LEITFADEN)}</span></p>`;
+  }
+
   function renderRecos(g, s) {
     const r = [];
     const e = g ? Number(g.genh1) : null;
@@ -744,6 +839,7 @@
       r.push(["gold", "Eingeschränkte Eignung", "Die Dachflächen haben eher wenig Sonne. Eine Prüfung vor Ort zeigt, ob sich eine Anlage trotzdem lohnt, z.B. mit Fassade oder Ost/West-Belegung."]);
     }
     if (istKernzone(s.zone)) r.push(["gold", `${s.zone.name}: Baugesuch einplanen`, `Kernzone: ${(KANTON_SOLAR[s.zone.kanton] || {}).pflicht === "alle" ? "Eine Solaranlage braucht hier ein Baugesuch" : "Eine Solaranlage braucht hier oft ein Baugesuch"}, und die kantonalen Richtlinien zur Gestaltung gelten (siehe Bauzone unten). Wir klären die Anforderungen vor der Offerte mit der Gemeinde ab.`]);
+    if (geschuetzt(s.schutz) && !istKernzone(s.zone)) r.push(["gold", "Schutzobjekt: Baugesuch einplanen", "Das Gebäude ist als Kulturgut oder Teil eines geschützten Ortsbilds verzeichnet. Eine Solaranlage braucht hier eine Baubewilligung mit Auflagen der Denkmalpflege. Wir klären die Anforderungen vor der Offerte ab."]);
     if (fossil) r.push(["gold", `${e === 7530 ? "Ölheizung" : "Gasheizung"}: PV + Wärmepumpe als Paket`, "Mit einer Wärmepumpe nutzen Sie Ihren Solarstrom auch zum Heizen. Zusammen geplant sinken Energiekosten und CO₂ deutlich, und Förderbeiträge sind oft höher."]);
     if (elecDirect) r.push(["gold", "Elektroheizung ersetzen", "Elektroheizungen verbrauchen viel Strom, gerade im Winter. Eine Wärmepumpe braucht rund dreimal weniger, kombiniert mit PV ist das Sparpotenzial besonders gross."]);
     if (hasHP) r.push(["blue", "Ideal zu Ihrer Wärmepumpe", "Mit PV und intelligentem Energiemanagement läuft Ihre Wärmepumpe möglichst mit eigenem Solarstrom. Ein Speicher erhöht den Eigenverbrauch zusätzlich."]);
