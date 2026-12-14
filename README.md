@@ -760,6 +760,11 @@ Luftbild, Stromertrag, Anlagengrösse (ca.), Gebäudetyp, Baujahr, Heizung, Bauz
   Ersparnis minus Annuität und Unterhalt). Kosten 6 000 + 1 600 Fr./kWp, Speicher 2 500 + 650 Fr./kWh, 2 % Zins.
   Einspeisung mit der Mindestvergütung (vorsichtig). Sonnendach-Monatswerte kommen in der Reihenfolge `monate`
   (11, 10, …, 1, 12) – `monthly()` sortiert sie (das Monatsdiagramm war vorher falsch herum).
+  Steuerabzug (seit 14.12.2026): (Investition − Einmalvergütung) × Grenzsteuersatz (Auswahl 0–35 %, Standard 25 %),
+  reduziert Kosten, Annuität und Amortisation. Regeln nach Swissolar-Merkblatt Nr. 9 (`steuerRegel`): alle Kantone,
+  nur bestehende Gebäude (GWR-Baujahr ≥ 5 Jahre, ZH ≥ 1 Jahr; VS und BE auch Neubau); Speicher nur in AG, BE, ZH, SG,
+  SO, OW, SZ eingerechnet. Hinweis: Eigenmietwert-Abschaffung ab 1.1.2029 (Bundesrat 1.4.2026) – Abzug beim Bund weg,
+  Kantone dürfen Energiespar-Abzüge bis 2050 weiterführen; dann `steuerRegel` nachführen.
 - **Eigentümer:** bewusst keine automatische Abfrage (Grundbuch ZH: Captcha, 5 Abfragen pro Tag, Eigentümer können ihre
   Angaben sperren lassen). Die Anfrage-Mail enthält im Kanton ZH einen Link auf den GIS-Browser an der Adresse
   (`geo.zh.ch/maps?x=…&y=…&scale=500`); dort die Eigentumsauskunft von Hand.
