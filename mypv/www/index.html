@@ -132,6 +132,16 @@
   .btn{display:inline-block;background:var(--gold);color:var(--ink);font-weight:700;padding:14px 22px;border-radius:12px;text-decoration:none;white-space:nowrap;transition:transform .1s}
   .btn:hover{transform:translateY(-1px)}
 
+  .ew-name{font-size:18px;font-weight:700;letter-spacing:-.01em;margin:0 0 4px}
+  .ew-preis{font-size:34px;font-weight:700;letter-spacing:-.02em;line-height:1.1;margin:10px 0 2px}
+  .ew-preis small{font-size:15px;font-weight:600;color:var(--muted);margin-left:4px}
+  .ew-teile{display:flex;height:10px;border-radius:6px;overflow:hidden;background:var(--line);margin:14px 0 8px}
+  .ew-teile span:nth-child(1){background:var(--gold)} .ew-teile span:nth-child(2){background:var(--blue)}
+  .ew-teile span:nth-child(3){background:#8a97ab} .ew-teile span:nth-child(4){background:var(--line)}
+  .ew-leg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--muted)}
+  .ew-leg b{color:var(--ink)}
+  .zone-name{font-size:20px;font-weight:700;letter-spacing:-.01em;margin:0 0 4px}
+  .muted{color:var(--muted);font-size:14px;margin:0}
   .note{font-size:12px;color:var(--muted);margin-top:18px}
   .err{background:#fdecec;border:1px solid #f5c2c2;color:#8a1f1f;border-radius:12px;padding:14px 16px;margin-top:18px;max-width:640px;display:none}
   .err.show{display:block}
@@ -189,6 +199,7 @@
       <div class="step" data-s="geo"><i></i>Adresse lokalisieren</div>
       <div class="step" data-s="roof"><i></i>Dachflächen analysieren</div>
       <div class="step" data-s="gwr"><i></i>Gebäudedaten abrufen</div>
+      <div class="step" data-s="ort"><i></i>Bauzone und Strompreis nachschlagen</div>
     </div>
     <div class="err" id="err"></div>
   </div>
@@ -245,6 +256,17 @@
       </div>
     </div>
 
+    <div class="grid g-2">
+      <div class="card">
+        <h3>Ihr Elektrizitätswerk</h3>
+        <div id="ew"></div>
+      </div>
+      <div class="card">
+        <h3>Bauzone</h3>
+        <div id="zone"></div>
+      </div>
+    </div>
+
     <div class="cta">
       <div>
         <h3>Wollen Sie es genau wissen?</h3>
@@ -253,14 +275,14 @@
       <a class="btn" id="cta" href="mailto:info@biber.solar">Beratung anfragen</a>
     </div>
 
-    <p class="note">Alle Werte sind Richtwerte aus öffentlichen Daten des Bundes und ersetzen keine Planung vor Ort. Stromertrag gemäss Sonnendach.ch (BFE). Anlagengrösse geschätzt mit ca. 70 % Belegung und 0.21 kWp/m². Gebäude- und Heizungsangaben aus dem eidg. Gebäude- und Wohnungsregister (GWR), diese können veraltet sein.</p>
+    <p class="note">Alle Werte sind Richtwerte aus öffentlichen Daten des Bundes und ersetzen keine Planung vor Ort. Stromertrag gemäss Sonnendach.ch (BFE). Anlagengrösse geschätzt mit ca. 70 % Belegung und 0.21 kWp/m². Gebäude- und Heizungsangaben aus dem eidg. Gebäude- und Wohnungsregister (GWR), diese können veraltet sein. Strompreis gemäss ElCom (Kategorie H4: Haushalt mit 4'500 kWh/Jahr). Bauzone aus der kommunalen Nutzungsplanung (geodienste.ch), wo der Kanton sie liefert, sonst aus den harmonisierten Bauzonen Schweiz (ARE) – rechtsverbindlich ist nur der Zonenplan der Gemeinde.</p>
   </div>
 </section>
 
 <footer>
   <div class="wrap">
     <span>© Biber Energy Network · <a href="https://biber.solar">biber.solar</a></span>
-    <span>Daten: BFE Sonnendach.ch · BFS GWR · swisstopo</span>
+    <span>Daten: BFE Sonnendach.ch · BFS GWR · ElCom · ARE · geodienste.ch · swisstopo</span>
   </div>
 </footer>
 
@@ -397,7 +419,7 @@
     showErr("");
     $("#results").classList.remove("show");
     $("#progress").classList.add("show");
-    ["geo","roof","gwr"].forEach(s => step(s, ""));
+    ["geo","roof","gwr","ort"].forEach(s => step(s, ""));
     try { history.replaceState(null, "", "#" + encodeURIComponent(label)); } catch (e) {}
 
     step("geo", "run");
@@ -419,7 +441,13 @@
     step("gwr", gwr ? "ok" : "warn");
 
     if (!roofs.length && !gwr) { showErr("Für diese Adresse sind leider keine Dach- oder Gebäudedaten verfügbar."); return; }
-    show(label, a, E, N, roofs, gwr);
+
+    step("ort", "run");
+    const [zone, bfsZone] = await loadZone(E, N).catch(e => { console.warn(e); return [null, null]; });
+    const bfs = (gwr && gwr.ggdenr) || bfsZone;
+    const ew = await loadEW(bfs).catch(e => { console.warn(e); return null; });
+    step("ort", zone && ew ? "ok" : "warn");
+    show(label, a, E, N, roofs, gwr, zone, ew);
     setTimeout(() => $("#progress").classList.remove("show"), 600);
   }
 
@@ -456,10 +484,54 @@
     return d.results && d.results.length ? attrsOf(d.results[0]) : null;
   }
 
+  /* ---------- Bauzone ---------- */
+  // 1. Kommunale Nutzungsplanung (geodienste.ch, genauer Name wie «Kernzone K2») – nicht alle Kantone liefern
+  // 2. Harmonisierte Bauzonen Schweiz (ARE) – nur Hauptnutzung (Wohnzonen, Zentrumszonen …), aber überall
+  // Rückgabe: [{name, haupt, code, kanton, quelle}, BFS-Nr.]
+  const NPL = "https://geodienste.ch/db/npl_nutzungsplanung_v1_2_0/deu";
+  async function loadZone(E, N) {
+    let z = null, bfs = null;
+    try {
+      const bb = `${E-2},${N-2},${E+2},${N+2}`;
+      const r = await fetch(`${NPL}?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetFeatureInfo&LAYERS=grundnutzung&QUERY_LAYERS=grundnutzung` +
+        `&CRS=EPSG:2056&BBOX=${bb}&WIDTH=5&HEIGHT=5&I=2&J=2&INFO_FORMAT=application/vnd.ogc.gml&FEATURE_COUNT=1`);
+      if (r.ok) {
+        const x = new DOMParser().parseFromString(await r.text(), "text/xml");
+        const t = n => { const el = x.getElementsByTagName(n)[0]; return el ? el.textContent.trim() : ""; };
+        const kom = t("Bezeichnung_Typ_kommunal"), kant = t("Bezeichnung_Typ_kantonal");
+        if (kom || kant) z = { name: kom.split(",")[0].trim() || kant, kant: kant, haupt: t("Bezeichnung_Hauptnutzung"),
+                               code: Number(t("Code_Hauptnutzung")) || null, kanton: t("Kanton"), quelle: "npl" };
+      }
+    } catch (e) { console.warn("Nutzungsplanung", e); }
+    const ext = `${E-50},${N-50},${E+50},${N+50}`;
+    const d = await getJSON(`${API}/MapServer/identify?geometryType=esriGeometryPoint&geometry=${E},${N}` +
+      `&layers=all:ch.are.bauzonen&tolerance=0&mapExtent=${ext}&imageDisplay=100,100,96&returnGeometry=false&sr=2056&lang=de`).catch(() => null);
+    const h = d && d.results && d.results[0] ? attrsOf(d.results[0]) : null;
+    if (h) {
+      bfs = h.bfs_no || null;
+      if (!z) z = { name: h.ch_bez_d, haupt: h.ch_bez_d, code: Number(h.ch_code_hn) || null, kanton: h.kt_kz, quelle: "are" };
+    }
+    if (!z && d) z = { name: "Ausserhalb der Bauzone", haupt: "", code: 0, quelle: "are" };
+    return [z, bfs];
+  }
+  const istKernzone = z => !!z && (z.code === 14 || /kern|dorf|altstadt|zentrum|weiler/i.test(`${z.name} ${z.kant || ""}`));
+
+  /* ---------- Strompreis (ElCom, vom NUC wöchentlich als Datei abgelegt: mypv/strompreise.py) ---------- */
+  let preise = null;
+  async function loadEW(bfs) {
+    if (!bfs) return null;
+    if (!preise) preise = await getJSON("daten/strompreise.json");
+    const gem = preise.g[String(bfs)];
+    if (!gem) return null;
+    const jahr = preise.jahre.find(j => gem[j]);
+    const vorjahr = preise.jahre.find(j => j < jahr && gem[j]);
+    return { jahr, vorjahr, ews: gem[jahr], vor: vorjahr ? gem[vorjahr] : null, stand: preise.stand };
+  }
+
   /* ---------- Rendering ---------- */
   let map, roofLayer, marker;
 
-  function show(label, a, E, N, roofs, g) {
+  function show(label, a, E, N, roofs, g, zone, ew) {
     const R = roofs.map(r => ({ a: attrsOf(r), geom: r.geometry }));
     // Doppelte Flächen entfernen
     const seen = new Set();
@@ -500,7 +572,9 @@
 
     renderChart(good.length ? good : surfaces, good.length ? yieldGood : sum(surfaces, "stromertrag"));
     renderFacts(g);
-    renderRecos(g, { yieldGood, areaGood, best, surfaces: surfaces.length });
+    renderEW(ew, yieldGood);
+    renderZone(zone);
+    renderRecos(g, { yieldGood, areaGood, best, surfaces: surfaces.length, zone });
     renderMap(surfaces, E, N, a);
 
     const body = encodeURIComponent(`Guten Tag\n\nIch interessiere mich für eine Solaranlage an folgender Adresse:\n${label}\n\nSolarcheck: ca. ${fmt(yieldGood)} kWh/Jahr, ca. ${fmt(areaGood * KWP_PER_M2, 1)} kWp\n${location.href}\n\nFreundliche Grüsse\n`);
@@ -570,6 +644,38 @@
     el.innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
   }
 
+  function renderEW(ew, yieldGood) {
+    const el = $("#ew");
+    if (!ew || !ew.ews || !ew.ews.length) { el.innerHTML = `<p class="muted">Für diese Gemeinde liegen keine Strompreise der ElCom vor.</p>`; return; }
+    const [name, total, energie, netz, abgaben, kev] = ew.ews[0];
+    const rest = Math.max(0, total - (energie || 0) - (netz || 0) - (abgaben || 0) - (kev || 0));
+    const teile = [[energie, "Energie"], [netz, "Netz"], [(abgaben || 0) + (kev || 0), "Abgaben"], [rest, "Messung"]];
+    const vor = ew.vor && ew.vor.find(r => r[0] === name);
+    const diff = vor ? total - vor[1] : null;
+    const weitere = ew.ews.length > 1 ? `<p class="muted">In Ihrer Gemeinde liefern mehrere Werke: ${ew.ews.slice(1).map(r => `${esc(r[0])} (${fmt(r[1], 1)} Rp.)`).join(", ")}.</p>` : "";
+    el.innerHTML = `<p class="ew-name">${esc(name)}</p>
+      <div class="ew-preis">${fmt(total, 1)}<small>Rp./kWh</small></div>
+      <p class="muted">Strompreis ${esc(ew.jahr)} für einen typischen Haushalt${diff != null && Math.abs(diff) >= 0.05 ? ` · ${diff < 0 ? "−" : "+"}${fmt(Math.abs(diff), 1)} Rp. gegenüber ${esc(ew.vorjahr)}` : ""}</p>
+      <div class="ew-teile">${teile.map(([v]) => `<span style="width:${(v || 0) / total * 100}%"></span>`).join("")}</div>
+      <div class="ew-leg">${teile.filter(([v]) => v > 0.05).map(([v, t]) => `<span>${t} <b>${fmt(v, 1)}</b></span>`).join("")}</div>
+      ${yieldGood ? `<p class="muted" style="margin-top:12px">Jede selbst verbrauchte Kilowattstunde Solarstrom spart Ihnen rund <b>${fmt(total, 1)} Rappen</b>. Verbrauchen Sie z.B. 4'000 kWh selbst, sind das etwa <b>${fmt(Math.round(4000 * total / 100 / 10) * 10)} Franken</b> pro Jahr.</p>` : ""}
+      ${weitere}`;
+  }
+
+  function renderZone(z) {
+    const el = $("#zone");
+    if (!z) { el.innerHTML = `<p class="muted">Die Bauzone konnte nicht abgefragt werden.</p>`; return; }
+    const kern = istKernzone(z);
+    const sub = [z.haupt && z.haupt !== z.name ? z.haupt : "", z.kant && z.kant !== z.name ? z.kant : "", z.kanton ? `Kanton ${z.kanton}` : ""].filter(Boolean);
+    el.innerHTML = `<p class="zone-name">${esc(z.name || "-")}</p>
+      ${sub.length ? `<p class="muted">${esc(sub.join(" · "))}</p>` : ""}
+      <p class="muted" style="margin-top:12px">${kern
+        ? "Kern-, Dorf- und Altstadtzonen schützen das Ortsbild. Hier kann der Kanton für Solaranlagen eine Baubewilligung verlangen, oft mit Auflagen zu Farbe und Anordnung der Module."
+        : z.code === 0 ? "Ausserhalb der Bauzone braucht eine Solaranlage auf dem Dach in der Regel trotzdem nur eine Meldung, wenn sie gut angepasst ist."
+        : "In dieser Zone genügt für eine gut angepasste Solaranlage auf dem Dach in der Regel eine Meldung bei der Gemeinde (Art. 18a Raumplanungsgesetz)."}</p>
+      ${z.quelle === "are" ? `<p class="muted" style="margin-top:8px;font-size:12px">Hauptnutzung aus den harmonisierten Bauzonen; den genauen Zonennamen kennt die Gemeinde.</p>` : ""}`;
+  }
+
   function renderRecos(g, s) {
     const r = [];
     const e = g ? Number(g.genh1) : null;
@@ -587,6 +693,7 @@
     } else if (s.surfaces) {
       r.push(["gold", "Eingeschränkte Eignung", "Die Dachflächen haben eher wenig Sonne. Eine Prüfung vor Ort zeigt, ob sich eine Anlage trotzdem lohnt, z.B. mit Fassade oder Ost/West-Belegung."]);
     }
+    if (istKernzone(s.zone)) r.push(["gold", `${s.zone.name}: Bewilligung früh klären`, "Im Ortsbild-Schutzgebiet achten Gemeinde und Kanton auf Farbe, Rahmen und Anordnung der Module. Wir klären die Anforderungen vor der Offerte mit der Gemeinde ab."]);
     if (fossil) r.push(["gold", `${e === 7530 ? "Ölheizung" : "Gasheizung"}: PV + Wärmepumpe als Paket`, "Mit einer Wärmepumpe nutzen Sie Ihren Solarstrom auch zum Heizen. Zusammen geplant sinken Energiekosten und CO₂ deutlich, und Förderbeiträge sind oft höher."]);
     if (elecDirect) r.push(["gold", "Elektroheizung ersetzen", "Elektroheizungen verbrauchen viel Strom, gerade im Winter. Eine Wärmepumpe braucht rund dreimal weniger, kombiniert mit PV ist das Sparpotenzial besonders gross."]);
     if (hasHP) r.push(["blue", "Ideal zu Ihrer Wärmepumpe", "Mit PV und intelligentem Energiemanagement läuft Ihre Wärmepumpe möglichst mit eigenem Solarstrom. Ein Speicher erhöht den Eigenverbrauch zusätzlich."]);

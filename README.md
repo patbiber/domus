@@ -718,15 +718,24 @@ systemctl --user daemon-reload && systemctl --user enable --now training.timer
 ### Solarcheck mypv.biber.solar (`mypv/`)
 
 Testseite für Leads (13.12.2026): Adresse mit Autocomplete eingeben, danach zeigt die Seite Dachflächen auf dem
-Luftbild, Stromertrag, Anlagengrösse (ca.), Gebäudetyp, Baujahr, Heizung und passende Empfehlungen
+Luftbild, Stromertrag, Anlagengrösse (ca.), Gebäudetyp, Baujahr, Heizung, Bauzone, Elektrizitätswerk mit Strompreis und passende Empfehlungen
 (z. B. Öl/Gas → PV + Wärmepumpe, ZEV ab 3 Wohnungen). Button «Beratung anfragen» öffnet ein vorausgefülltes Mail.
 - Rein statisch: `mypv/www/index.html` (eine Datei, kein Build) + Leaflet 1.9.4 selbst gehostet unter `www/vendor/leaflet/`.
 - Daten holt der **Browser** direkt beim Bund (api3.geo.admin.ch, CORS offen, kein Key): `SearchServer` (Adresse →
   LV95, EGID aus `featureId`), Sonnendach-Layer `ch.bfe.solarenergie-eignung-daecher` (`find` über `gwr_egid`, sonst
   `identify` → `building_id` → `find`), GWR-Layer `ch.bfs.gebaeude_wohnungs_register` (Feature `<egid>_<edid>`).
   Luftbild von wmts.geo.admin.ch. Der NUC speichert nichts, kein Umami.
+- **Bauzone** (seit 13.12.2026): zuerst die kommunale Nutzungsplanung von geodienste.ch (WMS `npl_nutzungsplanung_v1_2_0`,
+  GetFeatureInfo `grundnutzung` als GML → genauer Name wie «Untere Altstadt / Kernzone städtisch»); nicht alle Kantone
+  liefern dorthin (ZH z. B. nicht), dann die harmonisierten Bauzonen `ch.are.bauzonen` (nur Hauptnutzung wie «Wohnzonen»,
+  dazu die BFS-Nr.). Kern-/Dorf-/Altstadt- bzw. Zentrumszonen → Hinweis und Empfehlung «Bewilligung früh klären».
+- **Elektrizitätswerk und Strompreis** (seit 13.12.2026): die ElCom-API (GraphQL) lässt Browser nicht zu (OPTIONS → 400),
+  darum holt `mypv/strompreise.py` jeden Montag 05:20 (User-Timer `mypv-strompreise`) die H4-Preise (Haushalt
+  4 500 kWh/Jahr) aller Gemeinden für dieses und nächstes Jahr nach `mypv/www/daten/strompreise.json` (Laufzeit-Datei,
+  nicht im Git). Zwei Werte je Werk (zwei Produkte) → der höhere. Die Seite sucht über die BFS-Nr. (GWR `ggdenr`,
+  sonst Bauzone) und zeigt Werk, Preis mit Energie/Netz/Abgaben/Messtarif und Veränderung zum Vorjahr.
 - Container `mypv` (nginx, read-only) im Netz `proxy_default`; Proxy `proxy/conf.d/mypv.biber.solar.conf` mit CSP
-  (nur geo.admin.ch erlaubt), nur GET/HEAD, `noindex` während der Testphase. DNS über den Wildcard `*.biber.solar`.
+  (nur geo.admin.ch und geodienste.ch erlaubt), nur GET/HEAD, `noindex` während der Testphase. DNS über den Wildcard `*.biber.solar`.
 - Ändern: `mypv/www/index.html` bearbeiten und committen – nginx liefert die Datei sofort aus (kein Neustart nötig).
 - Offen: Mailadresse des Buttons (`info@biber.solar`) prüfen, englische Fassung, `noindex` entfernen wenn live.
 
@@ -735,6 +744,8 @@ docker exec certbot certbot certonly --webroot -w /var/www/certbot -d mypv.biber
   --email "$(grep -E '^LETSENCRYPT_EMAIL=' ~/domus/.env | cut -d= -f2-)" --agree-tos --no-eff-email -n
 cd ~/domus/mypv && docker compose up -d
 docker exec nginx nginx -t && docker exec nginx nginx -s reload
+ln -sf ~/domus/mypv/mypv-strompreise.{service,timer} ~/.config/systemd/user/
+systemctl --user daemon-reload && systemctl --user enable --now mypv-strompreise.timer && python3 ~/domus/mypv/strompreise.py
 ```
 
 ### Kurzfilm «Ein Tag mit homi» (`film/`)

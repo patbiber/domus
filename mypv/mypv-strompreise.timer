@@ -1,0 +1,10 @@
+# Jeden Montag 05:20 (die ElCom veröffentlicht die Tarife fürs Folgejahr Anfang September; verpasste Läufe nachholen)
+[Unit]
+Description=mypv: Strompreise wöchentlich
+
+[Timer]
+OnCalendar=Mon *-*-* 05:20:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

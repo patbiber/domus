@@ -70,3 +70,6 @@ academy/live/
 academy-test/data/
 academy/data/
 projekte/data/
+
+# Solarcheck: Strompreise je Gemeinde (mypv/strompreise.py, wöchentlich neu)
+mypv/www/daten/

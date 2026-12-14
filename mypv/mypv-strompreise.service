@@ -1,0 +1,9 @@
+# Strompreise aller Gemeinden (ElCom, H4) für den Solarcheck mypv.biber.solar holen; siehe strompreise.py
+[Unit]
+Description=mypv: Strompreise von der ElCom holen
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 %h/domus/mypv/strompreise.py
