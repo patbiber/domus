@@ -733,13 +733,16 @@ Luftbild, Stromertrag, Anlagengrösse (ca.), Gebäudetyp, Baujahr, Heizung, Bauz
   «in der Regel», BE, LU, SG, GR nur Link; Links am 13.12.2026 geprüft) und den Bundes-Leitfaden (EnergieSchweiz 2023).
   Kennt die Seite nur die harmonisierte Hauptnutzung, sagt sie nicht «Meldung genügt», sondern weist auf Kernzone/
   Ortsbildschutz hin: Die Zürcher Altstadt steht dort z. B. als «Mischzonen», ZH liefert den BZO-Plan nicht an geodienste.ch.
+  Darum fragt die Seite im Kanton ZH zusätzlich den kantonalen WMS ab: `https://maps.zh.ch/wms/ARPOerebZH`, Layer
+  `nutzungsplanung-gemeinden`, GetFeatureInfo `text/plain` (CORS offen) → `typ_gde_bezeichnung` (z. B. «Wohnzone 2/1.9»,
+  «Kernzone») und `typ_zh_bezeichnung`. Gefunden über die Themenliste des GIS-Browsers (`https://maps.zh.ch/gb3/v4/topics`).
 - **Elektrizitätswerk und Strompreis** (seit 13.12.2026): die ElCom-API (GraphQL) lässt Browser nicht zu (OPTIONS → 400),
   darum holt `mypv/strompreise.py` jeden Montag 05:20 (User-Timer `mypv-strompreise`) die H4-Preise (Haushalt
   4 500 kWh/Jahr) aller Gemeinden für dieses und nächstes Jahr nach `mypv/www/daten/strompreise.json` (Laufzeit-Datei,
   nicht im Git). Zwei Werte je Werk (zwei Produkte) → der höhere. Die Seite sucht über die BFS-Nr. (GWR `ggdenr`,
   sonst Bauzone) und zeigt Werk, Preis mit Energie/Netz/Abgaben/Messtarif und Veränderung zum Vorjahr.
 - Container `mypv` (nginx, read-only) im Netz `proxy_default`; Proxy `proxy/conf.d/mypv.biber.solar.conf` mit CSP
-  (nur geo.admin.ch und geodienste.ch erlaubt), nur GET/HEAD, `noindex` während der Testphase. DNS über den Wildcard `*.biber.solar`.
+  (nur geo.admin.ch, geodienste.ch und maps.zh.ch erlaubt), nur GET/HEAD, `noindex` während der Testphase. DNS über den Wildcard `*.biber.solar`.
 - Ändern: `mypv/www/index.html` bearbeiten und committen – nginx liefert die Datei sofort aus (kein Neustart nötig).
 - Offen: Mailadresse des Buttons (`info@biber.solar`) prüfen, englische Fassung, `noindex` entfernen wenn live.
 

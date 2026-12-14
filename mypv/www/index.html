@@ -275,14 +275,14 @@
       <a class="btn" id="cta" href="mailto:info@biber.solar">Beratung anfragen</a>
     </div>
 
-    <p class="note">Alle Werte sind Richtwerte aus öffentlichen Daten des Bundes und ersetzen keine Planung vor Ort. Stromertrag gemäss Sonnendach.ch (BFE). Anlagengrösse geschätzt mit ca. 70 % Belegung und 0.21 kWp/m². Gebäude- und Heizungsangaben aus dem eidg. Gebäude- und Wohnungsregister (GWR), diese können veraltet sein. Strompreis gemäss ElCom (Kategorie H4: Haushalt mit 4'500 kWh/Jahr). Bauzone aus der kommunalen Nutzungsplanung (geodienste.ch), wo der Kanton sie liefert, sonst aus den harmonisierten Bauzonen Schweiz (ARE) – rechtsverbindlich ist nur der Zonenplan der Gemeinde.</p>
+    <p class="note">Alle Werte sind Richtwerte aus öffentlichen Daten des Bundes und ersetzen keine Planung vor Ort. Stromertrag gemäss Sonnendach.ch (BFE). Anlagengrösse geschätzt mit ca. 70 % Belegung und 0.21 kWp/m². Gebäude- und Heizungsangaben aus dem eidg. Gebäude- und Wohnungsregister (GWR), diese können veraltet sein. Strompreis gemäss ElCom (Kategorie H4: Haushalt mit 4'500 kWh/Jahr). Bauzone aus der kommunalen Nutzungsplanung (geodienste.ch bzw. Kanton Zürich), wo der Kanton sie liefert, sonst aus den harmonisierten Bauzonen Schweiz (ARE) – rechtsverbindlich ist nur der Zonenplan der Gemeinde.</p>
   </div>
 </section>
 
 <footer>
   <div class="wrap">
     <span>© Biber Energy Network · <a href="https://biber.solar">biber.solar</a></span>
-    <span>Daten: BFE Sonnendach.ch · BFS GWR · ElCom · ARE · geodienste.ch · swisstopo</span>
+    <span>Daten: BFE Sonnendach.ch · BFS GWR · ElCom · ARE · geodienste.ch · GIS-ZH · swisstopo</span>
   </div>
 </footer>
 
@@ -512,7 +512,21 @@
       if (!z) z = { name: h.ch_bez_d, haupt: h.ch_bez_d, code: Number(h.ch_code_hn) || null, kanton: h.kt_kz, quelle: "are" };
     }
     if (!z && d) z = { name: "Ausserhalb der Bauzone", haupt: "", code: 0, quelle: "are" };
+    // Kanton Zürich liefert nicht an geodienste.ch, hat aber einen eigenen WMS mit der kommunalen Grundnutzung
+    if (z && z.quelle === "are" && z.kanton === "ZH") z = await loadZoneZH(E, N).catch(e => { console.warn("ZH", e); return null; }) || z;
     return [z, bfs];
+  }
+  async function loadZoneZH(E, N) {
+    const bb = `${E-2},${N-2},${E+2},${N+2}`;
+    const r = await fetch("https://maps.zh.ch/wms/ARPOerebZH?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetFeatureInfo" +
+      "&LAYERS=nutzungsplanung-gemeinden&QUERY_LAYERS=nutzungsplanung-gemeinden" +
+      `&CRS=EPSG:2056&BBOX=${bb}&WIDTH=5&HEIGHT=5&I=2&J=2&INFO_FORMAT=text/plain&FEATURE_COUNT=1`);
+    if (!r.ok) return null;
+    const a = {};                                      // Antwort: Zeilen «schluessel = 'wert'»
+    (await r.text()).split("\n").forEach(z => { const m = z.match(/^\s*(\w+) = '(.*)'\s*$/); if (m && !(m[1] in a)) a[m[1]] = m[2]; });
+    if (!a.typ_gde_bezeichnung && !a.typ_zh_bezeichnung) return null;
+    return { name: a.typ_gde_bezeichnung || a.typ_zh_bezeichnung, kant: a.typ_zh_bezeichnung, haupt: "",
+             code: /^kern/i.test(a.typ_zh_bezeichnung || "") ? 14 : null, kanton: "ZH", quelle: "zh" };
   }
   // Kantonale Richtlinien zu Solaranlagen (Links am 13.12.2026 geprüft). pflicht: "alle" = jede Anlage in der Kernzone
   // braucht ein Baugesuch (so in der kantonalen Vorgabe), "oft" = meistens; sonst Regel unklar → Gemeinde fragen.
@@ -706,7 +720,8 @@
         ? kernText(z.kanton)
         : z.code === 0 ? "Ausserhalb der Bauzone braucht eine Solaranlage auf dem Dach in der Regel trotzdem nur eine Meldung, wenn sie gut angepasst ist."
         : z.quelle === "are" ? unklarText(z.kanton)
-        : "In dieser Zone genügt für eine gut angepasste Solaranlage auf dem Dach in der Regel eine Meldung bei der Gemeinde (Art. 18a Raumplanungsgesetz)."}</p>
+        : "In dieser Zone genügt für eine gut angepasste Solaranlage auf dem Dach in der Regel eine Meldung bei der Gemeinde (Art. 18a Raumplanungsgesetz)." +
+          (z.kanton === "ZH" ? ` Ausnahme: Liegt das Gebäude in einem Ortsbild- oder Denkmalschutzinventar, braucht es auch hier ein Baugesuch (${link(KANTON_SOLAR.ZH)}).` : "")}</p>
       ${z.quelle === "are" ? `<p class="muted" style="margin-top:8px;font-size:12px">Hauptnutzung aus den harmonisierten Bauzonen Schweiz; der Kanton liefert den kommunalen Zonenplan (noch) nicht zur Abfrage.</p>` : ""}`;
   }
 
