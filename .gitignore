@@ -73,3 +73,5 @@ projekte/data/
 
 # Solarcheck: Strompreise je Gemeinde (mypv/strompreise.py, wöchentlich neu)
 mypv/www/daten/
+mypv/sb3d/zip/
+mypv/sb3d/lauf.log

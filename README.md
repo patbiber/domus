@@ -782,6 +782,18 @@ Luftbild, Stromertrag, Anlagengrösse (ca.), Gebäudetyp, Baujahr, Heizung, Bauz
   Ausrichtung selbst weicht oft 10–20° ab). Module 1.13 × 1.72 m, 0.5 m Randabstand, hochkant oder quer (was mehr
   passt), Anzahl aus der Variante «Wirtschaftlich ideal» (0.43 kWp/Modul); Flachdach 10° aufgeständert mit
   Reihenabstand. Wände nur an Aussenkanten. Ansicht von der besten Fläche aus, 30° seitlich, 35° von oben, drehbar.
+- **Echte 3D-Gebäude** (seit 14.12.2026, Region 30 km um Bubikon): `mypv/sb3d/aufbereiten.sh` holt über die
+  STAC-API von swisstopo die neueste swissBUILDINGS3D-3.0-Kachel jedes Kartenblatts im Umkreis (248 Blätter, ca.
+  2.8 GB ZIP in `sb3d/zip/`, nicht im Git; nur Fehlendes wird nachgeladen), liest im GDAL-Container die Dächer (Layer
+  `Roof`, Dreiecke) mit Geländehöhe (`Building_solid`, über `GEBAEUDEEINHEIT`) und schreibt 1-km-Kacheln
+  `www/daten/3d/<E_km>_<N_km>.json` (dm-Koordinaten, ca. 550 MB, nginx liefert gzip). Die Seite (`lade3D`,
+  `render3DEcht`) lädt die Kacheln um die Adresse, nimmt das Gebäude über die EGID, fasst die Dreiecke nach Ebene
+  zu Dachflächen zusammen (Normale < 12°, flächengewichtet), ordnet die Flächen der idealen Variante zu und legt
+  die Module parallel zur Traufe (= senkrecht zur Ebenen-Normale); Wände = Dachrand bis Gelände, Nachbarn grau.
+  Module werden zuletzt gezeichnet, abgewandte weggelassen. Ausserhalb der Region (`REGION3D`, muss zu
+  `aufbereiten.py` passen) bleibt der geschätzte Entwurf mit dem Hinweis, dass 3D-Modelle im Moment nur 30 km um
+  Bubikon verfügbar sind. Erweitern: `RADIUS_KM=… sb3d/aufbereiten.sh` und `REGION3D` anpassen; neue
+  swisstopo-Stände gelegentlich mit demselben Skript nachziehen (Daten sind jederzeit neu erzeugbar, darum kein Backup).
 - **Luftbild vom Dach** (seit 14.12.2026, `renderOrtho`): statisches WMS-Bild 800 px (Druck 1600 px) in EPSG:3857,
   Ausschnitt = alle Dachflächen + 35 % Rand, mind. ca. 30 m; in ZH Orthofoto `AREOrthoBackgroundZH`, sonst
   SWISSIMAGE über `wms.geo.admin.ch` (darum in der CSP `img-src`). Dachflächen gestrichelt darüber, Hinweis
