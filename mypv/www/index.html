@@ -140,6 +140,13 @@
   .ew-teile span:nth-child(3){background:#8a97ab} .ew-teile span:nth-child(4){background:var(--line)}
   .ew-leg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--muted)}
   .ew-leg b{color:var(--ink)}
+  .ortho{display:grid;grid-template-columns:minmax(0,420px) 1fr;gap:20px;align-items:start}
+  @media (max-width:760px){.ortho{grid-template-columns:1fr}}
+  .ortho-bild{position:relative;border-radius:12px;overflow:hidden;background:var(--bg);aspect-ratio:1}
+  .ortho-bild img,.ortho-bild svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .ortho-links{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+  .btn-sek{display:inline-block;padding:9px 14px;border:1.5px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font:inherit;font-size:14px;font-weight:600;text-decoration:none;cursor:pointer}
+  .btn-sek:hover{border-color:var(--blue)}
   .zone-name{font-size:20px;font-weight:700;letter-spacing:-.01em;margin:0 0 4px}
   .muted{color:var(--muted);font-size:14px;margin:0}
   .note{font-size:12px;color:var(--muted);margin-top:18px}
@@ -226,6 +233,18 @@
         <div class="season">
           <div class="bar"><span id="b-sum"></span><span id="b-win"></span></div>
           <div class="leg"><span><i class="dot" style="background:var(--gold)"></i>Sommerhalbjahr <b id="t-sum"></b></span><span><i class="dot" style="background:var(--blue)"></i>Winterhalbjahr <b id="t-win"></b></span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <h3>Luftbild vom Dach</h3>
+      <div class="ortho">
+        <div class="ortho-bild"><img id="ortho-img" alt="Luftbild des Dachs aus der Nähe" width="800" height="800"><svg id="ortho-umriss" viewBox="0 0 800 800" preserveAspectRatio="none" aria-hidden="true"></svg></div>
+        <div>
+          <p><b>Entscheidend ist die Dachlandschaft.</b> Kamine, Dachfenster, Lukarnen, Lüftungsrohre, Schneefänger, eine bestehende Anlage oder Schatten von Bäumen und Nachbarhäusern bestimmen, wie viel Fläche sich wirklich belegen lässt. Die Berechnung oben stützt sich auf das 3D-Modell des Bundes und kennt diese Details nur teilweise – schauen Sie das Dach im Luftbild genau an.</p>
+          <p class="muted" id="ortho-quelle"></p>
+          <div class="ortho-links"><a id="ortho-gis" class="btn-sek" target="_blank" rel="noopener">Im GIS öffnen ↗</a><button type="button" id="ortho-druck" class="btn-sek">Luftbild drucken</button></div>
         </div>
       </div>
     </div>
@@ -701,6 +720,7 @@
     renderSchutz(schutz, zone && zone.kanton);
     renderRecos(g, { yieldGood, areaGood, best, surfaces: surfaces.length, zone, schutz });
     renderMap(surfaces, E, N, a, zone && zone.kanton);
+    renderOrtho(surfaces, E, N, a, zone && zone.kanton, label);
 
     const gisZH = zone && zone.kanton === "ZH" ? `\nGIS-Browser ZH: https://geo.zh.ch/maps?x=${Math.round(E)}&y=${Math.round(N)}&scale=500\n` : "";
     const body = encodeURIComponent(`Guten Tag\n\nIch interessiere mich für eine Solaranlage an folgender Adresse:\n${label}\n\nSolarcheck: ca. ${fmt(yieldGood)} kWh/Jahr, ca. ${fmt(areaGood * KWP_PER_M2, 1)} kWp\n${location.href}\n${gisZH}\nFreundliche Grüsse\n`);
@@ -1090,6 +1110,62 @@
   }
 
   let baseSwiss, baseZH, layerCtl;
+  /* ---------- Luftbild vom Dach (statisches WMS-Bild, nah) ---------- */
+  const merc = (lon, lat) => [lon * 20037508.34 / 180, Math.log(Math.tan((90 + lat) * Math.PI / 360)) * 6378137];
+  function orthoUrl(bbox, px, zh) {
+    const b = bbox.map(v => v.toFixed(1)).join(",");
+    return zh
+      ? `https://maps.zh.ch/wms/AREOrthoBackgroundZH?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=ortho_zh_aktuell&STYLES=&CRS=EPSG:3857&BBOX=${b}&WIDTH=${px}&HEIGHT=${px}&FORMAT=image/jpeg`
+      : `https://wms.geo.admin.ch/?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=ch.swisstopo.swissimage&STYLES=&CRS=EPSG:3857&BBOX=${b}&WIDTH=${px}&HEIGHT=${px}&FORMAT=image/jpeg`;
+  }
+  function renderOrtho(surfaces, E, N, a, kanton, label) {
+    const zh = kanton === "ZH";
+    // Ausschnitt: alle Dachflächen des Gebäudes + 35 % Rand, quadratisch, mindestens ca. 30 m
+    const pts = [];
+    surfaces.forEach(s => { const g = s.geom; if (!g) return;
+      const polys = g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : [];
+      polys.forEach(p => p[0].forEach(([lon, lat]) => pts.push(merc(lon, lat)))); });
+    if (!pts.length && isFinite(Number(a.lon))) pts.push(merc(Number(a.lon), Number(a.lat)));
+    if (!pts.length) return;
+    const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+    const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+    const half = Math.max(22, (Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) / 2) * 1.35);
+    const bbox = [cx - half, cy - half, cx + half, cy + half];
+    const img = $("#ortho-img");
+    img.src = orthoUrl(bbox, 800, zh);
+    // Umriss der Dachflächen dünn darüber, damit klar ist, welches Gebäude gemeint ist
+    const toPx = ([x, y]) => `${((x - bbox[0]) / (2 * half) * 800).toFixed(1)},${((bbox[3] - y) / (2 * half) * 800).toFixed(1)}`;
+    const umriss = [];
+    surfaces.forEach(s => { const g = s.geom; if (!g) return;
+      const polys = g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : [];
+      polys.forEach(p => umriss.push(`<polygon points="${p[0].map(([lon, lat]) => toPx(merc(lon, lat))).join(" ")}" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="6 4" opacity=".85"/>`)); });
+    $("#ortho-umriss").innerHTML = umriss.join("");
+    const breite = Math.round(2 * half * Math.cos(Number(a.lat || 47) * Math.PI / 180));
+    const quelle = zh ? "Orthofoto Kanton Zürich (GIS-ZH)" : "Luftbild SWISSIMAGE, swisstopo";
+    $("#ortho-quelle").textContent = `${quelle} · Ausschnitt ca. ${breite} × ${breite} m · gestrichelt: Dachflächen laut Sonnendach.ch`;
+    const gis = $("#ortho-gis");
+    gis.href = zh ? `https://geo.zh.ch/maps?x=${Math.round(E)}&y=${Math.round(N)}&scale=250`
+      : `https://map.geo.admin.ch/#/map?lang=de&center=${Math.round(E)},${Math.round(N)}&z=13&bgLayer=ch.swisstopo.swissimage&layers=ch.bfe.solarenergie-eignung-daecher`;
+    gis.textContent = zh ? "Im GIS-Browser Zürich öffnen ↗" : "Im Kartenviewer des Bundes öffnen ↗";
+    $("#ortho-druck").onclick = () => {
+      const w = window.open("", "_blank");
+      if (!w) return;
+      const svg = `<svg viewBox="0 0 800 800" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%">${umriss.join("")}</svg>`;
+      w.document.write(`<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>Luftbild – ${esc(label)}</title>
+        <style>body{font:14px/1.45 system-ui,sans-serif;margin:24px;color:#14213a}h1{font-size:20px;margin:0 0 4px}
+        .b{position:relative;width:100%;max-width:17cm;aspect-ratio:1;margin:12px 0}.b img{width:100%;height:100%;display:block}
+        small{color:#5d6b82}@page{size:A4;margin:12mm}</style></head><body>
+        <h1>${esc(label)}</h1><small>Solarcheck mypv.biber.solar · ${new Date().toLocaleDateString("de-CH")}</small>
+        <div class="b"><img src="${orthoUrl(bbox, 1600, zh)}" alt="">${svg}</div>
+        <p><b>Entscheidend ist die Dachlandschaft:</b> Kamine, Dachfenster, Lukarnen, Lüftungsrohre, Schneefänger, bestehende Anlagen und Schatten bestimmen die belegbare Fläche.</p>
+        <small>${esc(quelle)} · Ausschnitt ca. ${breite} × ${breite} m · gestrichelt: Dachflächen laut Sonnendach.ch (BFE)</small></body></html>`);
+      w.document.close();
+      const bild = w.document.querySelector("img");
+      const los = () => { w.focus(); w.print(); };
+      if (bild.complete) los(); else bild.addEventListener("load", los);
+    };
+  }
+
   function renderMap(surfaces, E, N, a, kanton) {
     if (typeof L === "undefined") { $("#map").innerHTML = '<div style="padding:20px;color:var(--muted)">Karte konnte nicht geladen werden.</div>'; return; }
     const lat = Number(a.lat), lon = Number(a.lon);

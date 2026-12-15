@@ -776,6 +776,11 @@ Luftbild, Stromertrag, Anlagengrösse (ca.), Gebäudetyp, Baujahr, Heizung, Bauz
   Break-even (`breakEven`): kumulierter Geldfluss über 25 Jahre (Investition nach Förderung und Steuern, Einsparung
   mit 0.5 %/Jahr Degradation, Unterhalt, Speicherersatz nach 15 Jahren zu 60 %, ohne Zins und Preisänderung);
   Spalte «Break-even» je Variante, Balkendiagramm für «Wirtschaftlich ideal».
+- **Luftbild vom Dach** (seit 14.12.2026, `renderOrtho`): statisches WMS-Bild 800 px (Druck 1600 px) in EPSG:3857,
+  Ausschnitt = alle Dachflächen + 35 % Rand, mind. ca. 30 m; in ZH Orthofoto `AREOrthoBackgroundZH`, sonst
+  SWISSIMAGE über `wms.geo.admin.ch` (darum in der CSP `img-src`). Dachflächen gestrichelt darüber, Hinweis
+  «Entscheidend ist die Dachlandschaft», Links GIS-Browser ZH bzw. map.geo.admin.ch (mit Sonnendach-Layer) und
+  «Luftbild drucken» (eigenes Fenster, A4, ruft `print()`).
 - **Eigentümer:** bewusst keine automatische Abfrage (Grundbuch ZH: Captcha, 5 Abfragen pro Tag, Eigentümer können ihre
   Angaben sperren lassen). Die Anfrage-Mail enthält im Kanton ZH einen Link auf den GIS-Browser an der Adresse
   (`geo.zh.ch/maps?x=…&y=…&scale=500`); dort die Eigentumsauskunft von Hand.
