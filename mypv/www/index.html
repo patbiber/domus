@@ -1812,20 +1812,34 @@
     const liste = (masse || []).slice().sort((a, b) => b.grund - a.grund);
     if (modellMasse && liste.length) {
       const xy = p => { const r = rot(p); return [r[0] * sk + ox, r[1] * sk + oy]; }, schon = new Set(), belegtL = [];
-      const frei = (x, y, b) => !belegtL.some(([a, c, d]) => Math.abs(a - x) < (b + d) / 2 + 4 && Math.abs(c - y) < 18);
+      // Beschriftungen dürfen sich nie überlappen: jede belegt ein Rechteck (wie es label() zeichnet, plus 3 px Luft);
+      // setzen() probiert die Kandidaten der Reihe nach und lässt die Beschriftung weg, wenn keiner frei ist
+      const kasten = (x, y, t, gross) => { const w = t.length * (gross ? 8.4 : 6.8) + 8, h = gross ? 20 : 16; return [x - w / 2 - 3, y - h / 2 - 3, x + w / 2 + 3, y + h / 2 + 3]; };
+      const frei = (x, y, t, gross) => { const [a0, b0, a1, b1] = kasten(x, y, t, gross);
+        return a0 >= 0 && a1 <= W && b0 >= 0 && b1 <= H && !belegtL.some(([c0, d0, c1, d1]) => a0 < c1 && c0 < a1 && b0 < d1 && d0 < b1); };
+      const setzen = (kand, t, gross) => { const p = kand.find(([x, y]) => frei(x, y, t, gross)); if (p) belegtL.push(kasten(p[0], p[1], t, gross)); return p; };
+      const entlang = (A, B, fs = [0.5, 0.35, 0.65, 0.2, 0.8]) => fs.map(f => [A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f]);
       const label = (x, y, t, gross, blass, gruen, braun, blau) => `<g${blass ? ' opacity=".45"' : ""}><rect x="${(x - t.length * (gross ? 4.2 : 3.4) - 4).toFixed(1)}" y="${(y - (gross ? 10 : 8)).toFixed(1)}" width="${(t.length * (gross ? 8.4 : 6.8) + 8).toFixed(1)}" height="${gross ? 20 : 16}" rx="${gross ? 10 : 4}" fill="${gross ? "#14213a" : gruen ? "#eef7f1" : "#fff"}" stroke="${gruen ? "#2f6f4f" : braun ? "#8a4b12" : blau ? "#1d5f8a" : "#14213a"}" stroke-width=".8" opacity=".92"/><text x="${x.toFixed(1)}" y="${(y + (gross ? 4.5 : 4)).toFixed(1)}" font-size="${gross ? 13 : 11}" font-weight="${gross ? 700 : 600}" text-anchor="middle" fill="${gross ? "#fff" : gruen ? "#1f4d36" : braun ? "#6b3a0e" : blau ? "#154766" : "#14213a"}">${t}</text></g>`;
-      liste.forEach(m => { const c = xy(m.mitte); belegtL.push([c[0], c[1], 30]); belegtL.push([c[0], c[1] + 17, 50]); });   // Nummern haben Vorrang
       // Traufhöhe: senkrechte Masslinie vom Boden zum tiefsten Punkt der grössten sichtbaren Schrägfläche
       liste.forEach(m => { const pts = m.kanten.flat(); m.tief = pts.reduce((x, p) => p[2] < x[2] ? p : x);
         m.sicht = m.n[0] * vd[0] + m.n[1] * vd[1] + m.n[2] * Math.tan(el) > 0.05;
         m.traufe = m.tief[2] - masse.z0; m.first = Math.max(...pts.map(p => p[2])) - masse.z0; });
+      belegtL.push([0, 0, 90, 40]);   // Titel «Entwurf»
+      // Nummern (mit m² darunter) haben Vorrang; liegen zwei Flächen nah beieinander, weicht die kleinere aus
+      const nummern = [];
+      liste.forEach((m, i) => { m.nr = i + 1; const c = xy(m.mitte), nr = String(m.nr), qm = m.sicht ? `${fmt(m.grund, 0)} m²` : "";
+        const p = [[0, 0], [0, -24], [0, 24], [-34, 0], [34, 0], [0, -44], [0, 44]].map(([dx, dy]) => [c[0] + dx, c[1] + dy])
+          .find(([x, y]) => frei(x, y, nr, true) && (!qm || frei(x, y + 19, qm)));
+        if (!p) return; belegtL.push(kasten(p[0], p[1], nr, true)); if (qm) belegtL.push(kasten(p[0], p[1] + 19, qm));
+        nummern.push(label(p[0], p[1], nr, true, !m.sicht) + (qm ? label(p[0], p[1] + 19, qm, false, false, true) : "")); });
       const vorne = m => m.sicht && m.neig >= 8 && (m.n[0] * vd[0] + m.n[1] * vd[1]) / (Math.hypot(m.n[0], m.n[1]) || 1) > 0.3;
       const tm = liste.find(vorne) || liste.find(m => m.sicht);
       if (tm) { const p = tm.tief, pu = xy([p[0], p[1], masse.z0]), po = xy(p);
         mass += `<g stroke="#8a4b12" stroke-width="1.3"><line x1="${pu[0].toFixed(1)}" y1="${pu[1].toFixed(1)}" x2="${po[0].toFixed(1)}" y2="${po[1].toFixed(1)}" stroke-dasharray="6 3"/>
           <line x1="${(pu[0] - 6).toFixed(1)}" y1="${pu[1].toFixed(1)}" x2="${(pu[0] + 6).toFixed(1)}" y2="${pu[1].toFixed(1)}"/><line x1="${(po[0] - 6).toFixed(1)}" y1="${po[1].toFixed(1)}" x2="${(po[0] + 6).toFixed(1)}" y2="${po[1].toFixed(1)}"/></g>`;
-        const t = `Traufe ${fmt(tm.traufe, 1)} m`, x = pu[0] + (po[0] - pu[0]) * 0.3, y = pu[1] + (po[1] - pu[1]) * 0.3;
-        belegtL.push([x, y, t.length * 6.8 + 8]); masz.push(label(x, y, t, false, false, false, true)); }
+        const t = `Traufe ${fmt(tm.traufe, 1)} m`, br = t.length * 3.4 + 10;
+        const lp = setzen(entlang(pu, po, [0.3, 0.5, 0.15, 0.7]).flatMap(([x, y]) => [[x, y], [x - br, y], [x + br, y]]), t);
+        if (lp) masz.push(label(lp[0], lp[1], t, false, false, false, true)); }
       // Waagrechtes Mass Traufe–First je Schrägfläche: zweite Masskette 3.4 m vor der Giebelseite, die zur Kamera zeigt
       liste.forEach(m => { const h = Math.hypot(m.n[0], m.n[1]); if (m.neig < 8 || h < 1e-3) return;
         const d = [m.n[0] / h, m.n[1] / h], q = [-d[1], d[0]], pts = m.kanten.flat();
@@ -1841,9 +1855,9 @@
         const A = xy(pkt(s0, ue + sg * 3.4)), B = xy(pkt(s1, ue + sg * 3.4)), A0 = xy(pkt(s0, ue + sg * 0.3)), B0 = xy(pkt(s1, ue + sg * 0.3));
         const A1 = xy(pkt(s0, ue + sg * 3.8)), B1 = xy(pkt(s1, ue + sg * 3.8));
         if (Math.hypot(B[0] - A[0], B[1] - A[1]) < 30) return;
-        const t = `${fmt(m.tiefe, 1)} m`, br = t.length * 6.8 + 8;
-        const pos = [0.5, 0.3, 0.7, 0.15, 0.85].map(f => [A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f]).find(([x, y]) => frei(x, y, br));
-        if (!pos) return; const [x, y] = pos; belegtL.push([x, y, br]);
+        const t = `${fmt(m.tiefe, 1)} m`;
+        const pos = setzen(entlang(A, B, [0.5, 0.3, 0.7, 0.15, 0.85]), t);
+        if (!pos) return; const [x, y] = pos;
         mass += `<g stroke="#1d5f8a" stroke-width="1"><line x1="${A[0].toFixed(1)}" y1="${A[1].toFixed(1)}" x2="${B[0].toFixed(1)}" y2="${B[1].toFixed(1)}"/>
           <line x1="${A0[0].toFixed(1)}" y1="${A0[1].toFixed(1)}" x2="${A1[0].toFixed(1)}" y2="${A1[1].toFixed(1)}" stroke-dasharray="3 2"/><line x1="${B0[0].toFixed(1)}" y1="${B0[1].toFixed(1)}" x2="${B1[0].toFixed(1)}" y2="${B1[1].toFixed(1)}" stroke-dasharray="3 2"/></g>`;
         masz.push(label(x, y, t, false, false, false, false, true)); });
@@ -1857,21 +1871,20 @@
         if (Math.hypot(qb[0] - qa[0], qb[1] - qa[1]) < 34) return;
         mass += `<g stroke="#2f6f4f" stroke-width="1"><line x1="${qa[0].toFixed(1)}" y1="${qa[1].toFixed(1)}" x2="${qb[0].toFixed(1)}" y2="${qb[1].toFixed(1)}"/>
           <line x1="${pa[0].toFixed(1)}" y1="${pa[1].toFixed(1)}" x2="${t1[0].toFixed(1)}" y2="${t1[1].toFixed(1)}"/><line x1="${pb[0].toFixed(1)}" y1="${pb[1].toFixed(1)}" x2="${t2[0].toFixed(1)}" y2="${t2[1].toFixed(1)}"/></g>`;
-        const t = `${fmt(l, 1)} m`, x = (qa[0] + qb[0]) / 2, y = (qa[1] + qb[1]) / 2, br = t.length * 6.8 + 8;
-        belegtL.push([x, y, br]); masz.push(label(x, y, t, false, false, true));
+        const t = `${fmt(l, 1)} m`, p = setzen(entlang(qa, qb), t);
+        if (p) masz.push(label(p[0], p[1], t, false, false, true));
       });
-      liste.forEach((m, i) => { m.nr = i + 1;
+      liste.forEach(m => {
         const sicht = m.sicht;
         m.kanten.forEach(([a, b]) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
           const pa = xy(a), pb = xy(b);
           mass += `<line x1="${pa[0].toFixed(1)}" y1="${pa[1].toFixed(1)}" x2="${pb[0].toFixed(1)}" y2="${pb[1].toFixed(1)}" stroke="#14213a" stroke-width="${sicht ? 1.6 : .8}" stroke-dasharray="${sicht ? "" : "4 3"}" opacity="${sicht ? .9 : .5}"/>`;
           const k = [a, b].map(p => p.map(x => Math.round(x * 2)).join(",")).sort().join("|");
           if (!sicht || l < 1.5 || schon.has(k) || Math.hypot(pb[0] - pa[0], pb[1] - pa[1]) < 34) return; schon.add(k);
-          const t = `${fmt(l, 1)} m`, x = (pa[0] + pb[0]) / 2, y = (pa[1] + pb[1]) / 2, br = t.length * 6.8 + 8;
-          if (!frei(x, y, br)) return; belegtL.push([x, y, br]); masz.push(label(x, y, t, false)); });
+          const t = `${fmt(l, 1)} m`, p = setzen(entlang(pa, pb, [0.5, 0.35, 0.65]), t);
+          if (p) masz.push(label(p[0], p[1], t, false)); });
       });
-      liste.forEach(m => { const c = xy(m.mitte); mass += label(c[0], c[1], String(m.nr), true, !m.sicht) + (m.sicht ? label(c[0], c[1] + 19, `${fmt(m.grund, 0)} m²`, false, false, true) : ""); });
-      mass += masz.join("");
+      mass += masz.join("") + nummern.join("");
     }
     $("#modell").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="3D-Entwurf des Gebäudes mit Solarmodulen">${boden}${svg}${mass}
       <text x="16" y="26" font-size="13" font-weight="700" fill="#14213a">Entwurf</text></svg>`;

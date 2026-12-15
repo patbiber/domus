@@ -824,7 +824,9 @@ Luftbild, Stromertrag, Anlagengrösse (ca.), Gebäudetyp, Baujahr, Heizung, Bauz
   Belegung (seit 15.12.2026): die Seite mit dem höchsten spezifischen Ertrag zuerst ganz, der Rest auf die
   nächstbeste (nur gewählte Flächen). Modulraster `modulRaster`: Reihen in
   mehreren Versätzen, jede Reihe von links lückenlos aufgefüllt (schiefe Giebel, Kehlen). Knopf «📐 Masse» blendet
-  je Dachfläche Umriss, Kantenlängen (wahre Länge, nur sichtbare Flächen, ohne Überlappung) und Nummer ein, darunter
+  je Dachfläche Umriss, Kantenlängen (wahre Länge, nur sichtbare Flächen) und Nummer ein. Beschriftungen
+  überlappen nie (seit 15.12.2026, `setzen`: echte Rechtecke, Kandidaten entlang der Masslinie, Vorrang Nummern →
+  Traufe → blau → grün → schwarz; ohne freien Platz entfällt die Beschriftung, der Wert steht in der Tabelle); darunter
   eine Tabelle mit Richtung, Neigung, Traufhöhe, Grundfläche (waagrecht) und Dachfläche (schräg), Total und Firsthöhe.
   Grün eingezeichnet: Grundriss des Dachs am Boden (`grundriss`: Aussenkanten der waagrechten Projektion, mit
   Vordach) mit Masslinien 1.2 m ausserhalb an den sichtbaren Seiten, dazu die Grundfläche in m² je sichtbarer Fläche.
