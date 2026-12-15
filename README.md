@@ -732,6 +732,14 @@ Luftbild, Stromertrag, Anlagengrösse (ca.), Gebäudetyp, Baujahr, Heizung, Bauz
   für Neubauten > 300 m², Netzanschluss (TAG ab 3.7 kVA, 40 A ≈ 27.6 kVA), dazu die Checkliste Dachaufnahme → Baugesuch
   → TAG → IA → Apparatebestellung → Montage → MPP/SiNa → Abnahmekontrolle → Pronovo → Steuern.
   Haushaltsverbrauch nach BFE-Typwerten: EFH mit Auswahl 1–5+ Personen (`A.hhBFE`, Standard 3), MFH 2'750 kWh pro Wohnung.
+  **Wärmepumpe – Richtwerte** (`wpAuslegung`, Konstanten `WP`): EBF aus GWR `gebf`, sonst Grundfläche × Geschosse × 0.85;
+  Heizlast = EBF × Kontrollwert (< 1980: 65, bis 1999: 50, bis 2009: 40, danach 35 W/m²) + Warmwasser 250 W/Person
+  (MFH 2.2 Pers./Wohnung); WP-Leistung × 24/22 (EW-Sperrzeit); Wärmebedarf = (Heizlast + WW) / 28 K × 16 h × HGT
+  (Heizgradtage aus Sonnendach, sonst 3300) – Leistung und Energie aus derselben Quelle, Sonnendach-Wärmebedarf nur
+  als Vergleich (Hinweis bei > 35 % Abweichung); ohne Fläche Rückrechnung aus dem Sonnendach-Wärmebedarf. Strom =
+  Wärme / JAZ (Luft 3, Sole 4). Erdsonde: max(Q·(1 − 1/JAZ) / 70 kWh/m, Entzugsleistung / 35 W/m), > 250 m auf mehrere
+  Sonden verteilt; Abstände ZH 6 m / 3 m Grenze / 2 m Gebäude. Die Wirtschaftlichkeit rechnet weiter mit dem
+  Sonnendach-Wärmebedarf (nur bei bestehender WP/Elektroheizung).
 - **Mein Standort** (seit 15.12.2026, Knopf im Suchfeld): Browser-Geolocation (nur nach Freigabe, HTTPS) → LV95 →
   Gebäude, auf dessen Dach der Punkt liegt (Sonnendach-`identify`, EGID), sonst nächster GWR-Eingang im Umkreis 50 m,
   dann 200 m (mit Hinweis «bitte prüfen»); danach normaler Ablauf wie bei einer eingetippten Adresse. Die Koordinate
