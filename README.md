@@ -724,6 +724,10 @@ Luftbild, Stromertrag, Anlagengrösse (ca.), Gebäudetyp, Baujahr, Heizung, Bauz
 - Daten holt der **Browser** direkt beim Bund (api3.geo.admin.ch, CORS offen, kein Key): `SearchServer` (Adresse →
   LV95, EGID aus `featureId`), Sonnendach-Layer `ch.bfe.solarenergie-eignung-daecher` (`find` über `gwr_egid`, sonst
   `identify` → `building_id` → `find`), GWR-Layer `ch.bfs.gebaeude_wohnungs_register` (Feature `<egid>_<edid>`).
+- **Mein Standort** (seit 15.12.2026, Knopf im Suchfeld): Browser-Geolocation (nur nach Freigabe, HTTPS) → LV95 →
+  Gebäude, auf dessen Dach der Punkt liegt (Sonnendach-`identify`, EGID), sonst nächster GWR-Eingang im Umkreis 50 m,
+  dann 200 m (mit Hinweis «bitte prüfen»); danach normaler Ablauf wie bei einer eingetippten Adresse. Die Koordinate
+  geht nur an api3.geo.admin.ch, gespeichert wird nichts. Bei Genauigkeit > 100 m Hinweis.
   Luftbild von wmts.geo.admin.ch. Der NUC speichert nichts, kein Umami.
 - **Bauzone** (seit 13.12.2026): zuerst die kommunale Nutzungsplanung von geodienste.ch (WMS `npl_nutzungsplanung_v1_2_0`,
   GetFeatureInfo `grundnutzung` als GML → genauer Name wie «Untere Altstadt / Kernzone städtisch»); nicht alle Kantone

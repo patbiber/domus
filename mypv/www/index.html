@@ -41,6 +41,11 @@
   .search-box input{flex:1;border:0;outline:0;font:inherit;font-size:17px;padding:17px 14px;background:transparent;color:var(--ink);min-width:0}
   .search-box .spin{width:18px;height:18px;margin-right:16px;border:2px solid var(--line);border-top-color:var(--blue);border-radius:50%;animation:rot .7s linear infinite;display:none}
   .search-box.loading .spin{display:block}
+  .search-box .ort-knopf{flex:none;display:flex;align-items:center;gap:6px;margin:6px 6px 6px 0;padding:8px 12px;border:0;border-left:1px solid var(--line);background:none;color:var(--blue);font:inherit;font-size:14px;font-weight:600;cursor:pointer;border-radius:0 10px 10px 0}
+  .search-box .ort-knopf svg{margin:0;color:var(--blue)}
+  .search-box .ort-knopf:hover{background:rgba(18,85,160,.06)}
+  .search-box .ort-knopf[disabled]{opacity:.5;cursor:wait}
+  @media (max-width:520px){.search-box .ort-knopf span{display:none}}
   @keyframes rot{to{transform:rotate(360deg)}}
   .suggest{position:absolute;left:0;right:0;top:calc(100% + 6px);background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(20,33,58,.14);list-style:none;margin:0;padding:6px;z-index:1000;display:none;max-height:340px;overflow:auto}
   .suggest.open{display:block}
@@ -207,6 +212,7 @@
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         <input id="q" type="text" placeholder="z.B. Seestrasse 1, 8713 Uerikon" autocomplete="off" spellcheck="false" aria-label="Adresse" aria-autocomplete="list" aria-controls="suggest">
         <div class="spin"></div>
+        <button type="button" class="ort-knopf" id="ort" title="Meinen Standort verwenden" aria-label="Meinen Standort verwenden"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7.5"/></svg><span>Mein Standort</span></button>
       </div>
       <ul class="suggest" id="suggest" role="listbox"></ul>
     </div>
@@ -426,6 +432,36 @@
     else if (e.key === "Escape") closeList();
   });
   document.addEventListener("click", e => { if (!e.target.closest(".search")) closeList(); });
+
+  // Standort: GPS → Gebäude, auf dessen Dach der Punkt liegt (Sonnendach) → sonst nächster Gebäudeeingang (GWR, 50 m, dann 200 m)
+  const ortKnopf = $("#ort");
+  if (!navigator.geolocation) ortKnopf.hidden = true;
+  ortKnopf.addEventListener("click", () => {
+    showErr(""); closeList(); ortKnopf.disabled = true; sbox.classList.add("loading");
+    const fertig = () => { ortKnopf.disabled = false; sbox.classList.remove("loading"); };
+    navigator.geolocation.getCurrentPosition(async p => {
+      try {
+        const [E, N] = wgsZuLv95(p.coords.longitude, p.coords.latitude), gen = p.coords.accuracy || 0;
+        const ext = (r) => `&mapExtent=${E - r},${N - r},${E + r},${N + r}&imageDisplay=100,100,96&sr=2056`;
+        let egid = null;
+        const dach = await getJSON(`${API}/MapServer/identify?geometryType=esriGeometryPoint&geometry=${E},${N}&layers=all:${ROOF}&tolerance=0&returnGeometry=false` + ext(50)).catch(() => null);
+        if (dach && dach.results && dach.results.length) egid = attrsOf(dach.results[0]).gwr_egid || null;
+        const suche = async m => { const r = await getJSON(`${API}/MapServer/identify?geometryType=esriGeometryPoint&geometry=${E},${N}&layers=all:${GWR}&tolerance=50&returnGeometry=true` + ext(m));
+          return (r.results || []).map(x => ({ a: attrsOf(x), g: x.geometry })).filter(x => x.a.strname_deinr); };
+        let treffer = await suche(50), weit = false;
+        if (!treffer.length) { treffer = await suche(200); weit = true; }
+        if (!treffer.length) { fertig(); showErr("Am Standort wurde keine Adresse gefunden – bitte Adresse eintippen."); return; }
+        const ab = x => { const c = x.g && (x.g.coordinates || [x.g.x, x.g.y]); return c ? Math.hypot(c[0] - E, c[1] - N) : 1e9; };
+        const t = treffer.find(x => egid && String(x.a.egid) === String(egid)) || treffer.sort((a, b) => ab(a) - ab(b))[0];
+        const a = t.a, plz = String(a.plz_plz6 || "").split("/")[0];
+        fertig();
+        await pick({ label: `${a.strname_deinr}, ${plz} ${a.ggdename}`, y: a.gkode, x: a.gkodn, featureId: `${a.egid}_${a.edid || 0}` });
+        if (weit) showErr(`Am Standort selbst ist keine Adresse; nächste gefunden: ${a.strname_deinr} – bitte prüfen.`);
+        else if (gen > 100) showErr(`Standort ungenau (± ${Math.round(gen)} m) – bitte prüfen, ob die Adresse stimmt.`);
+      } catch (e) { fertig(); showErr("Standort konnte nicht in eine Adresse umgewandelt werden – bitte Adresse eintippen."); }
+    }, e => { fertig(); showErr(e.code === 1 ? "Standort nicht freigegeben – bitte im Browser erlauben oder Adresse eintippen." : "Standort nicht verfügbar – bitte Adresse eintippen."); },
+    { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+  });
 
   async function suggest(v) {
     const my = ++seq;
