@@ -781,18 +781,22 @@ Luftbild, Stromertrag, Anlagengrösse (ca.), Gebäudetyp, Baujahr, Heizung, Bauz
   tan(Neigung)). Gefälle und Module immer parallel zum Dachrand (längste Kante quer zur Sonnendach-Ausrichtung; die
   Ausrichtung selbst weicht oft 10–20° ab). Module 1.13 × 1.72 m, 0.5 m Randabstand, hochkant oder quer (was mehr
   passt), Anzahl aus der Variante «Wirtschaftlich ideal» (0.43 kWp/Modul); Flachdach 10° aufgeständert mit
-  Reihenabstand. Wände nur an Aussenkanten. Ansicht von der besten Fläche aus, 30° seitlich, 35° von oben, drehbar.
+  Reihenabstand. Belegung (seit 15.12.2026): die Seite mit dem höchsten spezifischen Ertrag zuerst ganz, der Rest auf
+  die nächstbeste (nur gut geeignete Flächen oder Flächen der idealen Variante). Modulraster `modulRaster`: Reihen in
+  mehreren Versätzen, jede Reihe von links lückenlos aufgefüllt (schiefe Giebel, Kehlen). Knopf «📐 Masse» blendet
+  je Dachfläche Umriss, Kantenlängen (wahre Länge, nur sichtbare Flächen, ohne Überlappung) und Nummer ein, darunter
+  eine Tabelle mit Richtung, Neigung, Grundfläche (waagrecht) und Dachfläche (schräg). Wände nur an Aussenkanten. Ansicht von der besten Fläche aus, 30° seitlich, 35° von oben, drehbar.
 - **Echte 3D-Gebäude** (seit 14.12.2026, Region 30 km um Bubikon): `mypv/sb3d/aufbereiten.sh` holt über die
   STAC-API von swisstopo die neueste swissBUILDINGS3D-3.0-Kachel jedes Kartenblatts im Umkreis (248 Blätter, ca.
   2.8 GB ZIP in `sb3d/zip/`, nicht im Git; nur Fehlendes wird nachgeladen), liest im GDAL-Container die Dächer (Layer
   `Roof`, Dreiecke) mit Geländehöhe (`Building_solid`, über `GEBAEUDEEINHEIT`) und schreibt 1-km-Kacheln
   `www/daten/3d/<E_km>_<N_km>.json` (dm-Koordinaten, ca. 550 MB, nginx liefert gzip). Die Seite (`lade3D`,
   `render3DEcht`) lädt die Kacheln um die Adresse, nimmt das Gebäude über die EGID, fasst die Dreiecke nach Ebene
-  zu Dachflächen zusammen (Normale < 12°, flächengewichtet), ordnet die Flächen der idealen Variante zu und legt
-  die Module parallel zur Traufe (= senkrecht zur Ebenen-Normale); Wände = Dachrand bis Gelände, Nachbarn grau.
+  zu Dachflächen zusammen (Normale < 12°, flächengewichtet), gibt jeder den spezifischen Ertrag der passenden
+  Sonnendach-Fläche (Ausrichtung, Neigung, nächste Lage) und legt die Module parallel zur Traufe (= senkrecht zur Ebenen-Normale); Wände = Dachrand bis Gelände, Nachbarn grau.
   Zielgebäude = gleiche EGID plus alle 3D-Teile unter den Sonnendach-Flächen der Adresse (swissBUILDINGS3D teilt
-  Gebäude oft in Teile mit eigener EGID). Modulbedarf je Sonnendach-Fläche wird auf alle 3D-Teilflächen gleicher
-  Ausrichtung/Neigung verteilt (Kapazität je Fläche, nächstgelegene zuerst).
+  Gebäude oft in Teile mit eigener EGID). Gesamtzahl Module der idealen Variante, beste 3D-Fläche zuerst voll.
+  Masse: Umriss = Dreieckskanten ohne Partner, gerade Fortsetzungen zusammengefasst (`umrissKanten`).
   Module werden zuletzt gezeichnet, abgewandte weggelassen. Ausserhalb der Region (`REGION3D`, muss zu
   `aufbereiten.py` passen) bleibt der geschätzte Entwurf mit dem Hinweis, dass 3D-Modelle im Moment nur 30 km um
   Bubikon verfügbar sind. Erweitern: `RADIUS_KM=… sb3d/aufbereiten.sh` und `REGION3D` anpassen; neue

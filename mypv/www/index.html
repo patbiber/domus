@@ -145,6 +145,11 @@
   .modell-fuss{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 18px}
   .modell-fuss p{margin:0;font-size:14px;color:var(--muted)}
   .modell-knoepfe{display:flex;gap:8px;flex:none}
+  .modell-knoepfe button[aria-pressed="true"]{background:var(--green-l)}
+  #modell-masse{padding:0 18px 14px;overflow-x:auto}
+  #modell-masse table{border-collapse:collapse;font-size:14px;min-width:420px}
+  #modell-masse th,#modell-masse td{padding:4px 10px;text-align:right;border-bottom:1px solid #e5e7eb}
+  #modell-masse th:first-child,#modell-masse td:first-child{text-align:center}
   .ortho{display:grid;grid-template-columns:minmax(0,420px) 1fr;gap:20px;align-items:start}
   @media (max-width:760px){.ortho{grid-template-columns:1fr}}
   .ortho-bild{position:relative;border-radius:12px;overflow:hidden;background:var(--bg);aspect-ratio:1}
@@ -228,8 +233,9 @@
       <div id="modell"></div>
       <div class="modell-fuss">
         <p id="modell-text"></p>
-        <div class="modell-knoepfe"><button type="button" class="btn-sek" id="modell-links" aria-label="Ansicht nach links drehen">⟲</button><button type="button" class="btn-sek" id="modell-rechts" aria-label="Ansicht nach rechts drehen">⟳</button></div>
+        <div class="modell-knoepfe"><button type="button" class="btn-sek" id="modell-masse-knopf" aria-pressed="false" title="Dachflächen vermassen: Kantenlängen, Grundfläche und Neigung">📐 Masse</button><button type="button" class="btn-sek" id="modell-links" aria-label="Ansicht nach links drehen">⟲</button><button type="button" class="btn-sek" id="modell-rechts" aria-label="Ansicht nach rechts drehen">⟳</button></div>
       </div>
+      <div id="modell-masse" hidden></div>
     </div>
 
     <div class="grid g-main">
@@ -1192,6 +1198,39 @@
       return { ...F, neig, cx: cx / (F.T.length * 3), cy: cy / (F.T.length * 3) }; });
   }
 
+  // Umriss einer Dachfläche aus Dreiecken: Kanten, die nur ein Dreieck hat; gerade Fortsetzungen zusammengefasst
+  function umrissKanten(T) {
+    const key = p => `${Math.round(p[0] * 10)},${Math.round(p[1] * 10)},${Math.round(p[2] * 10)}`, z = new Map();
+    T.forEach(t => [[0, 1], [1, 2], [2, 0]].forEach(([i, j]) => { const k = [key(t[i]), key(t[j])].sort().join("|");
+      z.set(k, z.has(k) ? null : [t[i], t[j]]); }));
+    let K = [...z.values()].filter(Boolean);
+    const richt = ([a, b]) => { const v = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...v) || 1; return v.map(x => x / l); };
+    for (let weiter = true; weiter; ) { weiter = false;
+      const an = new Map(); K.forEach((e, i) => e.forEach(p => { const k = key(p); an.set(k, (an.get(k) || []).concat(i)); }));
+      for (const [k, ix] of an) { if (ix.length !== 2) continue;
+        const [e, f] = ix.map(i => K[i]), r1 = richt(e), r2 = richt(f);
+        if (Math.abs(r1[0] * r2[0] + r1[1] * r2[1] + r1[2] * r2[2]) < 0.995) continue;
+        const enden = [...e, ...f].filter(p => key(p) !== k);
+        K = K.filter((_, i) => !ix.includes(i)).concat([enden]); weiter = true; break; }
+    }
+    return K;
+  }
+  // flächengewichteter Schwerpunkt einer Dreiecksmenge (3D)
+  function schwerpunkt(T) { let A = 0; const c = [0, 0, 0];
+    T.forEach(([a, b, d]) => { const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
+      const w = Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) / 2; A += w;
+      for (let i = 0; i < 3; i++) c[i] += w * (a[i] + b[i] + d[i]) / 3; });
+    const m = c.map(x => x / (A || 1));
+    // liegt der Schwerpunkt nicht auf der Fläche (U- oder L-Form), Mitte des grössten Dreiecks nehmen
+    const auf = T.some(([a, b, d]) => { const k = (u, v, w) => (u[0] - w[0]) * (v[1] - w[1]) - (v[0] - w[0]) * (u[1] - w[1]);
+      const d1 = k(m, a, b), d2 = k(m, b, d), d3 = k(m, d, a); return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0)); });
+    if (auf) return m;
+    const flaeche = ([a, b, d]) => Math.abs((b[0] - a[0]) * (d[1] - a[1]) - (d[0] - a[0]) * (b[1] - a[1]));
+    const g = T.reduce((x, t) => flaeche(t) > flaeche(x) ? t : x);
+    return [0, 1, 2].map(i => (g[0][i] + g[1][i] + g[2][i]) / 3); }
+  // Himmelsrichtung aus Sonnendach-Azimut (0 = Süd, + = West)
+  const himmel = az => ["S", "SW", "W", "NW", "N", "NO", "O", "SO"][Math.round(((az % 360) + 360) % 360 / 45) % 8];
+
   function render3DEcht(surfaces, ideal, M) {
     const karte = $("#modell-karte");
     // swissBUILDINGS3D teilt Gebäude oft in Teile mit eigener EGID; alles, was unter den Sonnendach-Flächen
@@ -1204,23 +1243,21 @@
     M.geb.forEach(b => { if (!b.ziel && sdPolys.some(P => imPoly([b.cx, b.cy], P))) b.ziel = true; });
     const ziel = M.geb.filter(b => b.ziel);
     const flaechen = ziel.flatMap(b => dachFlaechen(b.tri).map(f => ({ ...f, b })));
-    // Sonnendach-Flächen der idealen Variante den 3D-Flächen zuordnen (Ausrichtung, Neigung, Lage)
-    const soll = new Map();
-    if (ideal) ideal.fl.forEach(f => {
-      const s = surfaces.find(x => x.a === f.a); let pos = null;
-      if (s && s.geom) { const pts = (s.geom.type === "Polygon" ? [s.geom.coordinates] : s.geom.coordinates).flatMap(p => p[0]);
-        const c = pts.reduce((a, p) => [a[0] + p[0] / pts.length, a[1] + p[1] / pts.length], [0, 0]); pos = wgsZuLv95(c[0], c[1]); }
-      const az = Number(f.a.ausrichtung) * Math.PI / 180, nh = [-Math.sin(az), -Math.cos(az)];
-      // Kandidaten: gleiche Ausrichtung und Neigung (Teilflächen eines Dachs), die nächstgelegene zuerst
-      const kand = flaechen.map(F => {
-        const h = Math.hypot(F.n[0], F.n[1]), flachBeide = F.neig < 8 && Number(f.a.neigung) < 8;
-        const dirOk = flachBeide ? 1 : F.neig < 8 || Number(f.a.neigung) < 8 ? 0 : (F.n[0] * nh[0] + F.n[1] * nh[1]) / (h || 1);
-        return { F, ok: dirOk > 0.85 && Math.abs(F.neig - Number(f.a.neigung)) < 12,
-                 wert: dirOk * 2 - Math.abs(F.neig - Number(f.a.neigung)) / 30 - (pos ? Math.hypot(F.cx - (pos[0] - M.E), F.cy - (pos[1] - M.N)) / 15 : 0) }; })
-        .sort((a, b) => b.wert - a.wert);
-      const liste = kand.filter(k => k.ok); if (!liste.length && kand.length) liste.push(kand[0]);
-      soll.set(f, { n: Math.round(f.a.flaeche * A.kwpProM2 * (f.anteil ?? 1) / MODUL.kwp), liste: liste.map(k => k.F) });
-    });
+    // Jede 3D-Fläche bekommt den spezifischen Ertrag der passenden Sonnendach-Fläche (Ausrichtung, Neigung, Lage);
+    // belegt wird später die beste Seite zuerst bis sie voll ist, dann die nächstbeste
+    const erlaubt = surfaces.filter(s => s.geom && s.a.flaeche > 0 && s.a.stromertrag > 0 &&
+      ((s.a.klasse || 0) >= GOOD || (ideal && ideal.fl.some(f => f.a === s.a))));
+    const sdInfo = erlaubt.map(s => { const pts = (s.geom.type === "Polygon" ? [s.geom.coordinates] : s.geom.coordinates).flatMap(p => p[0]);
+      const c = pts.reduce((a, p) => [a[0] + p[0] / pts.length, a[1] + p[1] / pts.length], [0, 0]), pos = wgsZuLv95(c[0], c[1]);
+      const az = Number(s.a.ausrichtung) * Math.PI / 180;
+      return { s, x: pos[0] - M.E, y: pos[1] - M.N, nh: [-Math.sin(az), -Math.cos(az)], neig: Number(s.a.neigung) || 0, rang: s.a.stromertrag / s.a.flaeche }; });
+    const rangFlaeche = F => { let best = null;
+      sdInfo.forEach(S => { const h = Math.hypot(F.n[0], F.n[1]), flachBeide = F.neig < 8 && S.neig < 8;
+        const dirOk = flachBeide ? 1 : F.neig < 8 || S.neig < 8 ? 0 : (F.n[0] * S.nh[0] + F.n[1] * S.nh[1]) / (h || 1);
+        if (dirOk <= 0.85 || Math.abs(F.neig - S.neig) >= 12) return;
+        const ab = Math.hypot(F.cx - S.x, F.cy - S.y); if (!best || ab < best.ab) best = { ab, rang: S.rang }; });
+      return best ? best.rang : 0; };
+    const soll = ideal ? Math.round(ideal.kwp / MODUL.kwp) : 0;
     const polys = [];
     // Wände: Randkanten aller Dächer bis zum Boden; Dächer als Dreiecke
     M.geb.forEach(b => {
@@ -1238,13 +1275,32 @@
     // Randabstand: Punkt und acht Nachbarpunkte im Abstand MODUL.rand müssen auf der Fläche liegen
     const randOk = (p, F) => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [.7, .7], [.7, -.7], [-.7, .7], [-.7, -.7]]
       .every(([a, b]) => innen([p[0] + a * MODUL.rand, p[1] + b * MODUL.rand], F));
-    const kap = new Map(), belegt = new Map();
-    const kapazitaet = F => { if (!kap.has(F)) kap.set(F, felder(F, Infinity, randOk)); return kap.get(F); };
-    soll.forEach(({ n, liste }) => { for (const F of liste) { if (n <= 0) break;
-      const frei = kapazitaet(F).length - (belegt.get(F) || 0), take = Math.min(n, frei);
-      if (take > 0) { belegt.set(F, (belegt.get(F) || 0) + take); n -= take; } } });
-    belegt.forEach((anz, F) => kap.get(F).slice(0, anz).forEach(m => { polys.push(m); module++; }));
-    zeichne3D(polys, ziel, ideal, module, true);
+    let rest = soll;
+    flaechen.map(F => ({ F, rang: rangFlaeche(F) })).filter(x => x.rang > 0).sort((a, b) => b.rang - a.rang || b.F.fl - a.F.fl)
+      .forEach(({ F }) => { if (rest <= 0) return;
+        felder(F, rest, randOk).forEach(m => { polys.push(m); module++; rest--; }); });
+    const masse = flaechen.filter(F => F.fl >= 3).map(F => ({ kanten: umrissKanten(F.T), n: F.n, neig: F.neig,
+      dach: F.fl, grund: F.fl * F.n[2], mitte: schwerpunkt(F.T) }));
+    zeichne3D(polys, ziel, ideal, module, true, null, masse);
+  }
+
+  // Modulfeld in Dachkoordinaten (u entlang der Traufe, v hangaufwärts): Reihen in mehreren Versätzen probieren,
+  // in jeder Reihe von links lückenlos auffüllen (schiefe Giebel, Kehlen) – der Versatz mit den meisten Modulen gewinnt
+  function modulRaster(u0, u1, v0, v1, mb, lv, abstand, ziel, zurueck, ok) {
+    const fein = 0.1, schritt = lv + abstand;
+    let best = [];
+    for (let o = 0; o < schritt - 1e-6; o += 0.15) {
+      const out = [];
+      for (let v = v0 + MODUL.rand - 0.3 + o; v + lv <= v1 + 1e-6 && out.length < ziel; v += schritt) {
+        for (let u = u0; u + mb <= u1 + 1e-6 && out.length < ziel; ) {
+          const ecken = [[u, v], [u + mb, v], [u + mb, v + lv], [u, v + lv]].map(([a, b]) => zurueck(a, b));
+          if (ecken.every(ok)) { out.push({ ecken, lv }); u += mb + 0.02; } else u += fein;
+        }
+      }
+      if (out.length > best.length) best = out;
+      if (best.length >= ziel) break;
+    }
+    return best;
   }
 
   // Modulfeld einer echten Dachfläche: parallel zur Traufe, hochkant oder quer (was mehr passt), 0.5 m Randabstand
@@ -1266,13 +1322,7 @@
       const u0 = Math.min(...pr.map(p => p[0])), u1 = Math.max(...pr.map(p => p[0])), v0 = Math.min(...pr.map(p => p[1])), v1 = Math.max(...pr.map(p => p[1]));
       const zurueck = (u, v) => [u * q[0] - v * d[0], u * q[1] - v * d[1]];
       const cosT = Math.cos((flach ? 10 : F.neig) * Math.PI / 180);
-      const legen = (mb, ml) => { const out = [], lv = ml * cosT, schritt = flach ? lv + 0.7 : lv + 0.02;
-        for (let v = v0 + MODUL.rand; v + lv <= v1 - MODUL.rand + 1e-6 && out.length < ziel; v += schritt)
-          for (let u = u0 + MODUL.rand; u + mb <= u1 - MODUL.rand + 1e-6 && out.length < ziel; u += mb + 0.02) {
-            const ecken = [[u, v], [u + mb, v], [u + mb, v + lv], [u, v + lv]].map(([a, b]) => zurueck(a, b));
-            if (ecken.every(e => randOk(e, F))) out.push({ ecken, lv });
-          }
-        return out; };
+      const legen = (mb, ml) => modulRaster(u0, u1, v0, v1, mb, ml * cosT, flach ? 0.7 : 0.02, ziel, zurueck, e => randOk(e, F));
       const hoch = legen(MODUL.b, MODUL.l), quer = legen(MODUL.l, MODUL.b);
       return (quer.length > hoch.length ? quer : hoch).map(({ ecken, lv }) => {
         const auf = i => flach && i >= 2 ? Math.tan(10 * Math.PI / 180) * lv : 0;
@@ -1296,8 +1346,8 @@
     const kx = 111320 * Math.cos(lat0 * Math.PI / 180), ky = 110540;
     const m = ([lo, la]) => [(lo - lon0) * kx, (la - lat0) * ky];
     const traufe = Math.max(1, Number(g && g.gastw) || 2) * 2.9;
-    // belegte Anteile der idealen Variante je Fläche
-    const anteil = new Map(); if (ideal) ideal.fl.forEach(f => anteil.set(f.a, f.anteil ?? 1));
+    // belegbar: gut geeignete Flächen und alle Flächen der idealen Variante
+    const erlaubt = a => a.flaeche > 0 && a.stromertrag > 0 && ((a.klasse || 0) >= GOOD || (ideal && ideal.fl.some(f => f.a === a)));
     const polys = [];   // {pts:[[x,y,z]], farbe, typ}
     const alleKanten = [];
     const daecher = flaechen.map(s => {
@@ -1344,34 +1394,38 @@
       return Math.hypot(a[0] + u * vx - pt[0], a[1] + u * vy - pt[1]); }));
     daecher.forEach(D => {
       polys.push({ pts: D.p3, typ: "dach", flach: D.flach });
-      const an = anteil.get(D.s.a); if (!an) return;
-      let ziel = Math.round(D.s.a.flaeche * A.kwpProM2 * an / MODUL.kwp);
+      if (!erlaubt(D.s.a)) return;
+      const ziel = Infinity;
       const d = D.d, q = [-d[1], d[0]];                                // d = hangabwärts, q = entlang der Traufe (parallel zum Dachrand)
       const cosT = Math.cos((D.flach ? 10 : D.tilt) * Math.PI / 180);
       const pr = D.pts.map(p => [p[0] * q[0] + p[1] * q[1], -(p[0] * d[0] + p[1] * d[1])]);   // (entlang, hangaufwärts)
       const u0 = Math.min(...pr.map(p => p[0])), u1 = Math.max(...pr.map(p => p[0])), v0 = Math.min(...pr.map(p => p[1])), v1 = Math.max(...pr.map(p => p[1]));
       const zurueck = (u, v) => [u * q[0] - v * d[0], u * q[1] - v * d[1]];
       // hochkant und quer probieren, das Feld mit mehr Modulen gewinnt
-      const legen = (mb, ml) => { const out = [], lv = ml * cosT, schritt = D.flach ? lv + 0.7 : lv + 0.02;
-        for (let v = v0 + MODUL.rand; v + lv <= v1 - MODUL.rand + 1e-6 && out.length < ziel; v += schritt)
-          for (let u = u0 + MODUL.rand; u + mb <= u1 - MODUL.rand + 1e-6 && out.length < ziel; u += mb + 0.02) {
-            const ecken = [[u, v], [u + mb, v], [u + mb, v + lv], [u, v + lv]].map(([a, b]) => zurueck(a, b));
-            if (ecken.every(e => innen(e, D.pts) && randAb(e, D.pts) >= MODUL.rand - 0.05)) out.push({ ecken, lv });
-          }
-        return out; };
+      const legen = (mb, ml) => modulRaster(u0, u1, v0, v1, mb, ml * cosT, D.flach ? 0.7 : 0.02, ziel, zurueck,
+        e => innen(e, D.pts) && randAb(e, D.pts) >= MODUL.rand - 0.05);
       const hoch = legen(MODUL.b, MODUL.l), quer = legen(MODUL.l, MODUL.b);
-      (quer.length > hoch.length ? quer : hoch).forEach(({ ecken, lv }) => {
+      D.feld = (quer.length > hoch.length ? quer : hoch).map(({ ecken, lv }) => {
         const auf = i => D.flach && i >= 2 ? Math.tan(10 * Math.PI / 180) * lv : 0;
-        polys.push({ pts: ecken.map((e, i) => [e[0], e[1], D.z(e) + 0.08 + auf(i)]), typ: "modul" });
-        module++;
+        return { pts: ecken.map((e, i) => [e[0], e[1], D.z(e) + 0.08 + auf(i)]), typ: "modul" };
       });
     });
-    zeichne3D(polys, null, ideal, module, false, daecher);
+    // beste Seite (höchster spezifischer Ertrag) zuerst ganz belegen, Rest auf die nächstbeste
+    let rest = ideal ? Math.round(ideal.kwp / MODUL.kwp) : 0;
+    daecher.filter(D => D.feld).sort((a, b) => b.s.a.stromertrag / b.s.a.flaeche - a.s.a.stromertrag / a.s.a.flaeche)
+      .forEach(D => D.feld.slice(0, Math.max(0, rest)).forEach(m => { polys.push(m); module++; rest--; }));
+    const masse = daecher.map(D => { const tr = D.tilt * Math.PI / 180, sn = D.flach ? 0 : Math.sin(tr);
+      const grund = Math.abs(D.pts.reduce((t, p, i) => { const q = D.pts[(i + 1) % D.pts.length]; return t + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
+      const c = D.p3.reduce((a, p) => a.map((x, i) => x + p[i] / D.p3.length), [0, 0, 0]);
+      return { kanten: D.p3.map((p, i) => [p, D.p3[(i + 1) % D.p3.length]]), n: [D.d[0] * sn, D.d[1] * sn, D.flach ? 1 : Math.cos(tr)],
+        neig: D.tilt, dach: grund / Math.cos(tr), grund, mitte: c }; }).filter(m => m.grund >= 3);
+    zeichne3D(polys, null, ideal, module, false, daecher, masse);
     $("#modell-links").onclick = () => { modellDreh -= 45; render3D(surfaces, g, ideal); };
     $("#modell-rechts").onclick = () => { modellDreh += 45; render3D(surfaces, g, ideal); };
   }
 
-  function zeichne3D(polys, ziel, ideal, module, echt, daecher) {
+  let modellMasse = false;
+  function zeichne3D(polys, ziel, ideal, module, echt, daecher, masse) {
     const karte = $("#modell-karte");
     // Ansicht: von der Seite der besten belegten Fläche, 35° von oben
     const beste = ideal && ideal.fl[0] ? Number(ideal.fl[0].a.ausrichtung) || 0 : 0;
@@ -1405,8 +1459,40 @@
     const svg = proj.map(P => { const f = farbe(P);
       const st = P.typ === "modul" ? `stroke="#8fa8c8" stroke-width=".6"` : echt && P.typ === "dach" ? `stroke="${f}" stroke-width=".7"` : `stroke="rgba(0,0,0,.22)" stroke-width=".7"`;
       return `<polygon points="${P.r.map(p => `${(p[0] * sk + ox).toFixed(1)},${(p[1] * sk + oy).toFixed(1)}`).join(" ")}" fill="${f}" ${st} stroke-linejoin="round"${P.nb ? ' opacity=".9"' : ""}/>`; }).join("");
-    $("#modell").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="3D-Entwurf des Gebäudes mit Solarmodulen">${boden}${svg}
+    // Vermassung: Flächen nach Grösse nummeriert, Kantenlängen (wahre Länge auf dem Dach) nur auf sichtbaren Flächen
+    let mass = ""; const masz = [];
+    const liste = (masse || []).slice().sort((a, b) => b.grund - a.grund);
+    if (modellMasse && liste.length) {
+      const xy = p => { const r = rot(p); return [r[0] * sk + ox, r[1] * sk + oy]; }, schon = new Set(), belegtL = [];
+      const frei = (x, y, b) => !belegtL.some(([a, c, d]) => Math.abs(a - x) < (b + d) / 2 + 4 && Math.abs(c - y) < 18);
+      const label = (x, y, t, gross, blass) => `<g${blass ? ' opacity=".45"' : ""}><rect x="${(x - t.length * (gross ? 4.2 : 3.4) - 4).toFixed(1)}" y="${(y - (gross ? 10 : 8)).toFixed(1)}" width="${(t.length * (gross ? 8.4 : 6.8) + 8).toFixed(1)}" height="${gross ? 20 : 16}" rx="${gross ? 10 : 4}" fill="${gross ? "#14213a" : "#fff"}" stroke="#14213a" stroke-width=".8" opacity=".92"/><text x="${x.toFixed(1)}" y="${(y + (gross ? 4.5 : 4)).toFixed(1)}" font-size="${gross ? 13 : 11}" font-weight="${gross ? 700 : 600}" text-anchor="middle" fill="${gross ? "#fff" : "#14213a"}">${t}</text></g>`;
+      liste.forEach(m => { const c = xy(m.mitte); belegtL.push([c[0], c[1], 22]); });   // Nummern haben Vorrang
+      liste.forEach((m, i) => { m.nr = i + 1;
+        const sicht = m.sicht = m.n[0] * vd[0] + m.n[1] * vd[1] + m.n[2] * Math.tan(el) > 0.05;
+        m.kanten.forEach(([a, b]) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+          const pa = xy(a), pb = xy(b);
+          mass += `<line x1="${pa[0].toFixed(1)}" y1="${pa[1].toFixed(1)}" x2="${pb[0].toFixed(1)}" y2="${pb[1].toFixed(1)}" stroke="#14213a" stroke-width="${sicht ? 1.6 : .8}" stroke-dasharray="${sicht ? "" : "4 3"}" opacity="${sicht ? .9 : .5}"/>`;
+          const k = [a, b].map(p => p.map(x => Math.round(x * 2)).join(",")).sort().join("|");
+          if (!sicht || l < 1.5 || schon.has(k) || Math.hypot(pb[0] - pa[0], pb[1] - pa[1]) < 34) return; schon.add(k);
+          const t = `${fmt(l, 1)} m`, x = (pa[0] + pb[0]) / 2, y = (pa[1] + pb[1]) / 2, br = t.length * 6.8 + 8;
+          if (!frei(x, y, br)) return; belegtL.push([x, y, br]); masz.push(label(x, y, t, false)); });
+      });
+      liste.forEach(m => { const c = xy(m.mitte); mass += label(c[0], c[1], String(m.nr), true, !m.sicht); });
+      mass += masz.join("");
+    }
+    $("#modell").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="3D-Entwurf des Gebäudes mit Solarmodulen">${boden}${svg}${mass}
       <text x="16" y="26" font-size="13" font-weight="700" fill="#14213a">Entwurf</text></svg>`;
+    const tab = $("#modell-masse"), knopf = $("#modell-masse-knopf");
+    knopf.hidden = !liste.length; knopf.setAttribute("aria-pressed", String(modellMasse));
+    tab.hidden = !(modellMasse && liste.length);
+    if (!tab.hidden) {
+      const az = m => Math.hypot(m.n[0], m.n[1]) < 0.02 ? null : Math.atan2(-m.n[0], -m.n[1]) * 180 / Math.PI;
+      tab.innerHTML = `<table><thead><tr><th>Fläche</th><th>Richtung</th><th>Neigung</th><th>Grundfläche</th><th>Dachfläche (schräg)</th></tr></thead><tbody>${liste.map(m => {
+        const a = az(m), flach = m.neig < 5;
+        return `<tr><td><b>${m.nr}</b></td><td style="text-align:left">${flach || a === null ? "Flachdach" : `${himmel(a)} (${fmt(Math.round(a))}°)`}</td><td>${fmt(Math.round(m.neig))}°</td><td>${fmt(m.grund, 1)} m²</td><td>${fmt(m.dach, 1)} m²</td></tr>`; }).join("")}</tbody></table>
+        <p class="muted" style="margin:8px 0 0;font-size:13px">${echt ? "Aus swissBUILDINGS3D (swisstopo)" : "Aus den Dachflächen von Sonnendach.ch, Gebäudeform geschätzt"}: Kantenlängen sind wahre Längen auf dem Dach, Grundfläche = waagrechte Projektion, Richtung 0° = Süd. Genauigkeit etwa ±0.5 m – für die Offerte vor Ort nachmessen.</p>`;
+    }
+    knopf.onclick = () => { modellMasse = !modellMasse; render3D(LETZT3D[0], LETZT3D[1], LETZT3D[2]); };
     $("#modell-text").innerHTML = ideal && module
       ? `<b>Entwurf «Wirtschaftlich ideal»:</b> ${module} Module, ca. ${fmt(module * MODUL.kwp, 1)} kWp${ideal.kap ? `, Speicher ${fmt(ideal.kap, ideal.kap % 1 ? 1 : 0)} kWh` : ""}.${module * MODUL.kwp < ideal.kwp * 0.85 ? ` Die Rechnung geht von ${fmt(ideal.kwp, 1)} kWp aus; im Entwurf mit Randabstand passen nicht alle Module aufs Dach.` : ""} Gebäudehöhe und Modulfelder geschätzt – Kamine, Fenster und Abstände klärt die Planung vor Ort.`
       : `<b>Entwurf:</b> Gebäude aus den Dachflächen von Sonnendach.ch, Höhe geschätzt.`;
