@@ -140,6 +140,11 @@
   .ew-teile span:nth-child(3){background:#8a97ab} .ew-teile span:nth-child(4){background:var(--line)}
   .ew-leg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--muted)}
   .ew-leg b{color:var(--ink)}
+  .modell{margin-bottom:16px;padding:0;overflow:hidden}
+  #modell svg{display:block;width:100%;height:auto;background:linear-gradient(#eaf2fb,#f6f8fb 70%)}
+  .modell-fuss{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 18px}
+  .modell-fuss p{margin:0;font-size:14px;color:var(--muted)}
+  .modell-knoepfe{display:flex;gap:8px;flex:none}
   .ortho{display:grid;grid-template-columns:minmax(0,420px) 1fr;gap:20px;align-items:start}
   @media (max-width:760px){.ortho{grid-template-columns:1fr}}
   .ortho-bild{position:relative;border-radius:12px;overflow:hidden;background:var(--bg);aspect-ratio:1}
@@ -217,6 +222,14 @@
     <div class="addr-head">
       <h2 id="r-addr"></h2>
       <div class="sub" id="r-sub"></div>
+    </div>
+
+    <div class="card modell" id="modell-karte" hidden>
+      <div id="modell"></div>
+      <div class="modell-fuss">
+        <p id="modell-text"></p>
+        <div class="modell-knoepfe"><button type="button" class="btn-sek" id="modell-links" aria-label="Ansicht nach links drehen">⟲</button><button type="button" class="btn-sek" id="modell-rechts" aria-label="Ansicht nach rechts drehen">⟳</button></div>
+      </div>
     </div>
 
     <div class="grid g-main">
@@ -945,7 +958,7 @@
     const stPV = st && st.pv ? (invPV - foerder) * satz : 0, stSP = st && st.sp ? invSP * satz : 0;
     const kosten = (invPV - foerder - stPV) * annuitaet(A.jahrePV) + (invSP - stSP) * annuitaet(A.jahreSP);
     const netto = invPV - foerder + invSP - stPV - stSP;
-    return { kwp: pv.kwp, ertrag: pv.jahr, kap, eigenQ: sim.eigen / pv.jahr, autarkie: sim.eigen / vb.total,
+    return { fl: flaechen, kwp: pv.kwp, ertrag: pv.jahr, kap, eigenQ: sim.eigen / pv.jahr, autarkie: sim.eigen / vb.total,
              netto, steuer: stPV + stSP, ersparnis: ertragJahr, gewinn: ertragJahr - kosten,
              einSatz: sim.ein ? einCHF / sim.ein * 100 : 0, minSatz: minVerguetung(pv.kwp),
              ...breakEven(netto, sim.eigen * preisRp / 100 + einCHF, A.betrieb * invPV, kap ? (A.spFix + A.spProKwh * kap) * A.spErsatz : 0) };
@@ -1036,6 +1049,7 @@
       <p class="note">Grobe Schätzung, ersetzt keine Offerte: Verbrauch aus Wohnungszahl und Heizung (Gebäuderegister, Wärmebedarf Sonnendach), Stundensimulation mit typischen Tagen je Monat. Kosten ca. ${fmt(A.pvFix)} Fr. + ${fmt(A.pvProKwp)} Fr./kWp für PV und ${fmt(A.spFix)} Fr. + ${A.spProKwh} Fr./kWh für Speicher, abzüglich Einmalvergütung; ${A.zins * 100} % Zins, ${A.jahrePV} Jahre PV, ${A.jahreSP} Jahre Speicher, Unterhalt ${A.betrieb * 100} % pro Jahr. «Wirtschaftlich ideal» = höchster jährlicher Ertrag nach Kapital- und Unterhaltskosten. Break-even: Jahr, in dem die Einsparungen die Investition nach Förderung und Steuern decken (Strompreise wie heute, ${A.degradation * 100} % Ertragsverlust pro Jahr, Speicherersatz nach ${A.jahreSP} Jahren, ohne Zins). Steuerabzug nach Swissolar-Merkblatt Nr. 9; die Steuer auf eingespeisten Strom ist nicht eingerechnet. Mit der Abschaffung des Eigenmietwerts entfällt der Abzug ab 2029 bei der Bundessteuer; die Kantone dürfen ihn bis 2050 weiterführen – wer bis Ende 2028 baut und bezahlt, ist auf der sicheren Seite. E-Auto nicht eingerechnet.</p>`;
     const sel = $("#steuersatz");
     if (sel) sel.addEventListener("change", () => { A.steuerSatz = Number(sel.value); renderVarianten(surfaces, g, ew); });
+    try { render3D(surfaces, g, ideal); } catch (e) { console.warn("3D-Entwurf", e); $("#modell-karte").hidden = true; }
   }
 
   function renderFoerderung(kwp, plz) {
@@ -1110,6 +1124,129 @@
   }
 
   let baseSwiss, baseZH, layerCtl;
+  /* ---------- 3D-Entwurf: Gebäude mit Modulen der Variante «Wirtschaftlich ideal» ----------
+     Sonnendach liefert nur Grundriss-Polygone (2D) mit Neigung und Ausrichtung. Höhen werden geschätzt:
+     Traufe = Geschosse (GWR) × 2.9 m, jede Dachfläche steigt von ihrer unteren Kante mit tan(Neigung) an.
+     Module 1.13 × 1.72 m hochkant, 0.5 m Randabstand, Anzahl = Leistung der Variante / 0.43 kWp.
+     Darstellung: eigene Axonometrie in SVG (Maleralgorithmus), keine Bibliothek. */
+  const MODUL = { b: 1.13, l: 1.72, kwp: 0.43, rand: 0.5 };
+  let modellDreh = 0;
+  function render3D(surfaces, g, ideal) {
+    const karte = $("#modell-karte");
+    const flaechen = surfaces.filter(s => s.geom);
+    if (!flaechen.length) { karte.hidden = true; return; }
+    // lokale Meter-Koordinaten
+    let lat0 = 0, lon0 = 0, n = 0;
+    const ringe = s => (s.geom.type === "Polygon" ? [s.geom.coordinates] : s.geom.type === "MultiPolygon" ? s.geom.coordinates : []).map(p => p[0]);
+    flaechen.forEach(s => ringe(s).forEach(r => r.forEach(([lo, la]) => { lon0 += lo; lat0 += la; n++; })));
+    lon0 /= n; lat0 /= n;
+    const kx = 111320 * Math.cos(lat0 * Math.PI / 180), ky = 110540;
+    const m = ([lo, la]) => [(lo - lon0) * kx, (la - lat0) * ky];
+    const traufe = Math.max(1, Number(g && g.gastw) || 2) * 2.9;
+    // belegte Anteile der idealen Variante je Fläche
+    const anteil = new Map(); if (ideal) ideal.fl.forEach(f => anteil.set(f.a, f.anteil ?? 1));
+    const polys = [];   // {pts:[[x,y,z]], farbe, typ}
+    const alleKanten = [];
+    const daecher = flaechen.map(s => {
+      const tilt = Number(s.a.neigung) || 0, az = (Number(s.a.ausrichtung) || 0) * Math.PI / 180;
+      const flach = tilt < 8;
+      const dAz = [-Math.sin(az), -Math.cos(az)];               // Blickrichtung laut Sonnendach (0° = Süd)
+      const t = Math.tan(tilt * Math.PI / 180);
+      return ringe(s).map(r => {
+        const pts = r.map(m); if (pts.length > 1 && pts[0][0] === pts[pts.length - 1][0] && pts[0][1] === pts[pts.length - 1][1]) pts.pop();
+        // Module und Gefälle immer parallel zum Dachrand: längste Kante, die ungefähr quer zur Ausrichtung liegt
+        // (Flachdach: längste Kante überhaupt); hangabwärts = senkrecht dazu, auf der Seite der Sonnendach-Ausrichtung
+        let best = null;
+        pts.forEach((a, i) => { const b = pts[(i + 1) % pts.length], ex = b[0] - a[0], ey = b[1] - a[1], l = Math.hypot(ex, ey);
+          if (l < 0.5) return;
+          const quer = Math.abs((ex * dAz[0] + ey * dAz[1]) / l);              // 0 = genau quer zur Ausrichtung
+          const wert = flach ? l : (quer < 0.5 ? l * (1 - quer) : 0);
+          if (!best || wert > best.wert) best = { wert, e: [ex / l, ey / l] }; });
+        let d = dAz;
+        if (best && best.wert > 0) { d = [best.e[1], -best.e[0]]; if (d[0] * dAz[0] + d[1] * dAz[1] < 0) d = [-d[0], -d[1]]; }
+        const projMax = Math.max(...pts.map(p => p[0] * d[0] + p[1] * d[1]));
+        const z = p => traufe + (flach ? 0 : (projMax - (p[0] * d[0] + p[1] * d[1])) * t);
+        const p3 = pts.map(p => [p[0], p[1], z(p)]);
+        p3.forEach((p, i) => alleKanten.push([p, p3[(i + 1) % p3.length]]));
+        return { s, pts, p3, d, t, z, flach, tilt };
+      });
+    }).flat();
+    // Wände: Kanten, die keine andere Fläche teilt (Mittelpunkt nicht nahe an einer fremden Kante)
+    const nahe = (p, a, b) => { const vx = b[0] - a[0], vy = b[1] - a[1], l2 = vx * vx + vy * vy || 1;
+      const u = Math.max(0, Math.min(1, ((p[0] - a[0]) * vx + (p[1] - a[1]) * vy) / l2));
+      return Math.hypot(a[0] + u * vx - p[0], a[1] + u * vy - p[1]) < 0.35; };
+    daecher.forEach(D => D.p3.forEach((a, i) => {
+      const b = D.p3[(i + 1) % D.p3.length], mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.2) return;
+      const geteilt = daecher.some(E => E !== D && E.p3.some((c, j) => nahe(mid, c, E.p3[(j + 1) % E.p3.length])));
+      if (!geteilt) polys.push({ pts: [[a[0], a[1], 0], [b[0], b[1], 0], [b[0], b[1], a[2] === b[2] ? b[2] : b[2]], [a[0], a[1], a[2]]], typ: "wand" });
+    }));
+    // Dächer und Module
+    let module = 0;
+    const innen = (pt, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const [xi, yi] = poly[i], [xj, yj] = poly[j];
+      if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < (xj - xi) * (pt[1] - yi) / (yj - yi) + xi) c = !c; } return c; };
+    const randAb = (pt, poly) => Math.min(...poly.map((a, i) => { const b = poly[(i + 1) % poly.length];
+      const vx = b[0] - a[0], vy = b[1] - a[1], l2 = vx * vx + vy * vy || 1, u = Math.max(0, Math.min(1, ((pt[0] - a[0]) * vx + (pt[1] - a[1]) * vy) / l2));
+      return Math.hypot(a[0] + u * vx - pt[0], a[1] + u * vy - pt[1]); }));
+    daecher.forEach(D => {
+      polys.push({ pts: D.p3, typ: "dach", flach: D.flach });
+      const an = anteil.get(D.s.a); if (!an) return;
+      let ziel = Math.round(D.s.a.flaeche * A.kwpProM2 * an / MODUL.kwp);
+      const d = D.d, q = [-d[1], d[0]];                                // d = hangabwärts, q = entlang der Traufe (parallel zum Dachrand)
+      const cosT = Math.cos((D.flach ? 10 : D.tilt) * Math.PI / 180);
+      const pr = D.pts.map(p => [p[0] * q[0] + p[1] * q[1], -(p[0] * d[0] + p[1] * d[1])]);   // (entlang, hangaufwärts)
+      const u0 = Math.min(...pr.map(p => p[0])), u1 = Math.max(...pr.map(p => p[0])), v0 = Math.min(...pr.map(p => p[1])), v1 = Math.max(...pr.map(p => p[1]));
+      const zurueck = (u, v) => [u * q[0] - v * d[0], u * q[1] - v * d[1]];
+      // hochkant und quer probieren, das Feld mit mehr Modulen gewinnt
+      const legen = (mb, ml) => { const out = [], lv = ml * cosT, schritt = D.flach ? lv + 0.7 : lv + 0.02;
+        for (let v = v0 + MODUL.rand; v + lv <= v1 - MODUL.rand + 1e-6 && out.length < ziel; v += schritt)
+          for (let u = u0 + MODUL.rand; u + mb <= u1 - MODUL.rand + 1e-6 && out.length < ziel; u += mb + 0.02) {
+            const ecken = [[u, v], [u + mb, v], [u + mb, v + lv], [u, v + lv]].map(([a, b]) => zurueck(a, b));
+            if (ecken.every(e => innen(e, D.pts) && randAb(e, D.pts) >= MODUL.rand - 0.05)) out.push({ ecken, lv });
+          }
+        return out; };
+      const hoch = legen(MODUL.b, MODUL.l), quer = legen(MODUL.l, MODUL.b);
+      (quer.length > hoch.length ? quer : hoch).forEach(({ ecken, lv }) => {
+        const auf = i => D.flach && i >= 2 ? Math.tan(10 * Math.PI / 180) * lv : 0;
+        polys.push({ pts: ecken.map((e, i) => [e[0], e[1], D.z(e) + 0.08 + auf(i)]), typ: "modul" });
+        module++;
+      });
+    });
+    // Ansicht: von der Seite der besten belegten Fläche, 35° von oben
+    const beste = ideal && ideal.fl[0] ? Number(ideal.fl[0].a.ausrichtung) || 0 : 0;
+    const blick = (beste + 30 + modellDreh) * Math.PI / 180, el = 35 * Math.PI / 180;
+    const vd = [-Math.sin(blick), -Math.cos(blick)];                 // Richtung, aus der wir schauen (zur Kamera)
+    const rot = ([x, y, z]) => { const tiefe = -(x * vd[0] + y * vd[1]), quer = x * vd[1] - y * vd[0];
+      return [quer, -(z * Math.cos(el)) + tiefe * Math.sin(el) * -1, tiefe]; };
+    const licht = (() => { const l = [-0.4, -0.6, 0.7], n0 = Math.hypot(...l); return l.map(x => x / n0); })();
+    const normale = pts => { const [a, b, c] = pts; const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+      const nn = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...nn) || 1; return nn.map(x => x / l); };
+    const proj = polys.map(P => { const r = P.pts.map(rot);
+      const tiefe = r.reduce((t, p) => t + p[2], 0) / r.length - (P.typ === "modul" ? 0.3 : P.typ === "dach" ? 0.1 : 0);
+      return { ...P, r, tiefe }; });
+    const xs = proj.flatMap(P => P.r.map(p => p[0])), ys = proj.flatMap(P => P.r.map(p => p[1]));
+    const W = 800, H = 420, rand = 40;
+    const sk = Math.min((W - 2 * rand) / (Math.max(...xs) - Math.min(...xs) || 1), (H - 2 * rand) / (Math.max(...ys) - Math.min(...ys) || 1));
+    const ox = (W - (Math.max(...xs) + Math.min(...xs)) * sk) / 2, oy = (H - (Math.max(...ys) + Math.min(...ys)) * sk) / 2;
+    const farbe = P => { let nrm = normale(P.pts); if (nrm[2] < 0 && P.typ !== "wand") nrm = nrm.map(x => -x);
+      const h = Math.abs(nrm[0] * licht[0] + nrm[1] * licht[1] + nrm[2] * licht[2]) * 0.55 + 0.45;
+      const basis = P.typ === "modul" ? [22, 42, 82] : P.typ === "dach" ? (P.flach ? [170, 172, 168] : [168, 92, 70]) : [236, 230, 218];
+      return `rgb(${basis.map(c => Math.round(Math.min(255, c * h))).join(",")})`; };
+    proj.sort((a, b) => b.tiefe - a.tiefe);
+    // Schatten am Boden
+    const boden = daecher.map(D => `<polygon points="${D.pts.map(p => rot([p[0] + 1.2, p[1] - 0.6, 0])).map(p => `${(p[0] * sk + ox).toFixed(1)},${(p[1] * sk + oy).toFixed(1)}`).join(" ")}" fill="#000" opacity=".08"/>`).join("");
+    const svg = proj.map(P => `<polygon points="${P.r.map(p => `${(p[0] * sk + ox).toFixed(1)},${(p[1] * sk + oy).toFixed(1)}`).join(" ")}" fill="${farbe(P)}" stroke="${P.typ === "modul" ? "#8fa8c8" : "rgba(0,0,0,.25)"}" stroke-width="${P.typ === "modul" ? .6 : .8}" stroke-linejoin="round"/>`).join("");
+    $("#modell").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="3D-Entwurf des Gebäudes mit Solarmodulen">${boden}${svg}
+      <text x="16" y="26" font-size="13" font-weight="700" fill="#14213a">Entwurf</text></svg>`;
+    $("#modell-text").innerHTML = ideal && module
+      ? `<b>Entwurf «Wirtschaftlich ideal»:</b> ${module} Module, ca. ${fmt(module * MODUL.kwp, 1)} kWp${ideal.kap ? `, Speicher ${fmt(ideal.kap, ideal.kap % 1 ? 1 : 0)} kWh` : ""}.${module * MODUL.kwp < ideal.kwp * 0.85 ? ` Die Rechnung geht von ${fmt(ideal.kwp, 1)} kWp aus; im Entwurf mit Randabstand passen nicht alle Module aufs Dach.` : ""} Gebäudehöhe und Modulfelder geschätzt – Kamine, Fenster und Abstände klärt die Planung vor Ort.`
+      : `<b>Entwurf:</b> Gebäude aus den Dachflächen von Sonnendach.ch, Höhe geschätzt.`;
+    karte.hidden = false;
+    $("#modell-links").onclick = () => { modellDreh -= 45; render3D(surfaces, g, ideal); };
+    $("#modell-rechts").onclick = () => { modellDreh += 45; render3D(surfaces, g, ideal); };
+  }
+
   /* ---------- Luftbild vom Dach (statisches WMS-Bild, nah) ---------- */
   const merc = (lon, lat) => [lon * 20037508.34 / 180, Math.log(Math.tan((90 + lat) * Math.PI / 360)) * 6378137];
   function orthoUrl(bbox, px, zh) {

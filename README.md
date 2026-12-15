@@ -776,6 +776,12 @@ Luftbild, Stromertrag, Anlagengrösse (ca.), Gebäudetyp, Baujahr, Heizung, Bauz
   Break-even (`breakEven`): kumulierter Geldfluss über 25 Jahre (Investition nach Förderung und Steuern, Einsparung
   mit 0.5 %/Jahr Degradation, Unterhalt, Speicherersatz nach 15 Jahren zu 60 %, ohne Zins und Preisänderung);
   Spalte «Break-even» je Variante, Balkendiagramm für «Wirtschaftlich ideal».
+- **3D-Entwurf als Titelbild** (seit 14.12.2026, `render3D`): eigene SVG-Axonometrie ohne Bibliothek. Sonnendach liefert
+  nur 2D-Polygone; Höhen geschätzt (Traufe = GWR-Geschosse × 2.9 m, jede Fläche steigt von ihrer unteren Kante mit
+  tan(Neigung)). Gefälle und Module immer parallel zum Dachrand (längste Kante quer zur Sonnendach-Ausrichtung; die
+  Ausrichtung selbst weicht oft 10–20° ab). Module 1.13 × 1.72 m, 0.5 m Randabstand, hochkant oder quer (was mehr
+  passt), Anzahl aus der Variante «Wirtschaftlich ideal» (0.43 kWp/Modul); Flachdach 10° aufgeständert mit
+  Reihenabstand. Wände nur an Aussenkanten. Ansicht von der besten Fläche aus, 30° seitlich, 35° von oben, drehbar.
 - **Luftbild vom Dach** (seit 14.12.2026, `renderOrtho`): statisches WMS-Bild 800 px (Druck 1600 px) in EPSG:3857,
   Ausschnitt = alle Dachflächen + 35 % Rand, mind. ca. 30 m; in ZH Orthofoto `AREOrthoBackgroundZH`, sonst
   SWISSIMAGE über `wms.geo.admin.ch` (darum in der CSP `img-src`). Dachflächen gestrichelt darüber, Hinweis
