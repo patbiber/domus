@@ -522,6 +522,9 @@
     step("geo", "run");
     const E = Number(a.y), N = Number(a.x);         // SearchServer: y = Ost, x = Nord
     BREITE = 46.9524 + (N - 1200000) / 111130;     // für den Sonnenstand am 21.12. (Reihenabstand Flachdach)
+    HEIZVB = { menge: 0, art: "oel", ww: "kessel" };   // heutiger Brennstoffverbrauch gilt nur für dieses Gebäude
+    const hoeheP = fetch(`https://api3.geo.admin.ch/rest/services/height?easting=${E}&northing=${N}&sr=2056`)
+      .then(r => r.json()).then(j => Number(j.height) || null).catch(() => null);
     if (!isFinite(E) || !isFinite(N)) { step("geo", "warn"); showErr("Diese Adresse konnte nicht lokalisiert werden."); return; }
     let egid = null;
     if (a.featureId && /^\d+_\d+$/.test(a.featureId)) egid = a.featureId.split("_")[0];
@@ -548,6 +551,7 @@
     step("ort", zone && ew ? "ok" : "warn");
     await rmpGeladen;
     MODELL3D = await lade3D(E, N, egid).catch(e => { console.warn("3D", e); return null; });
+    HOEHE = await hoeheP;
     show(label, a, E, N, roofs, gwr, zone, ew, schutz);
     setTimeout(() => $("#progress").classList.remove("show"), 600);
   }
@@ -1116,7 +1120,10 @@
   // Strom = Wärme / JAZ; Erdsonde: Länge = max(Q·(1 − 1/JAZ) / 70 kWh/m, Entzugsleistung / 35 W/m), max. 250 m pro Sonde
   const WP = { kenn: j => j < 1980 ? 65 : j < 2000 ? 50 : j < 2010 ? 40 : 35,   // herkömmlich 50–70, gut gedämmt 40–50, Neubau 30–40 W/m²
                wwProPers: 0.25, sperr: 24 / 22,
-               kwhProM: 70, wProM: 35, maxSonde: 250, hgtStd: 3300 };
+               kwhProM: 70, wProM: 35, maxSonde: 250, hgtStd: 3300,
+               // Verbrauchsmethode (BFE): Heizlast [kW] = Liter Öl pro Jahr / Divisor; 1 kg Öl = 1.19 l, 1 m³ Gas = 0.93 l Öl
+               liter: { oel: 1, kg: 1.19, gas: 0.93 }, kwhProL: 10, nutz: 0.85, wwKwhPers: 800,
+               divisor: (hoch, kessel) => hoch ? (kessel ? 330 : 295) : (kessel ? 300 : 265) };
   function wpAuslegung(g, vb, jahr) {
     const ebfGwr = Number(g && g.gebf) || 0, garea = Number(g && g.garea) || 0, gastw = Number(g && g.gastw) || 0;
     const ebf = ebfGwr || (garea && gastw ? garea * gastw * 0.85 : 0);
@@ -1125,8 +1132,23 @@
     const sdQ = vb && vb.sdWaerme && vb.waerme ? vb.waerme : 0;
     // Rückrechnung aus dem Wärmebedarf (Sonnendach): Heizlast + WW = Q · 28 / (16 · HGT)
     const ausQ = sdQ ? sdQ * 28 / (16 * hgt) - ww : 0;
-    if (!ebf && !ausQ) return null;
-    const kenn = WP.kenn(jahr || 1970), heizlast = ebf ? ebf * kenn / 1000 : ausQ;
+    const kenn = WP.kenn(jahr || 1970);
+    // Heutiger Verbrauch (Öl/Gas) eingegeben → Verbrauchsmethode hat Vorrang vor Kontrollwert und Sonnendach
+    const vbL = HEIZVB.menge > 0 ? HEIZVB.menge * WP.liter[HEIZVB.art] : 0, kessel = HEIZVB.ww === "kessel";
+    if (vbL) {
+      const hoch = HOEHE != null && HOEHE > 800, div = WP.divisor(hoch, kessel), qh = vbL / div;
+      // Mit Kessel-Warmwasser enthält Q_H das Warmwasser schon; sonst kommt es dazu (die WP übernimmt es)
+      const heizlast = kessel ? Math.max(qh - ww, 0) : qh;
+      const leistung = (heizlast + ww) * WP.sperr;
+      const waerme = vbL * WP.kwhProL * WP.nutz + (kessel ? 0 : pers * WP.wwKwhPers);
+      const strom = { luft: waerme / A.jazLuft, sole: waerme / A.jazSole };
+      const lE = waerme * (1 - 1 / A.jazSole) / WP.kwhProM, lP = leistung * (1 - 1 / A.jazSole) * 1000 / WP.wProM;
+      const laenge = Math.max(lE, lP), anzahl = Math.max(1, Math.ceil(laenge / WP.maxSonde));
+      return { ebf, ebfGwr: !!ebfGwr, kenn, sdQ, heizlast, ww, pers, leistung, waerme, hgt, strom, laenge, anzahl, tiefe: laenge / anzahl,
+               vb: { liter: vbL, div, hoch, kessel, qh, spez: ebf ? heizlast * 1000 / ebf : 0 } };
+    }
+    if (!ebf && !(ausQ >= 1.5)) return null;   // ohne EBF und mit unplausibel kleinem Sonnendach-Wert: nur Eingabe zeigen
+    const heizlast = ebf ? ebf * kenn / 1000 : ausQ;
     const leistung = (heizlast + ww) * WP.sperr;
     const waerme = ebf ? (heizlast + ww) / 28 * 16 * hgt : sdQ;   // Leistung und Energie aus derselben Quelle
     const strom = { luft: waerme / A.jazLuft, sole: waerme / A.jazSole };
@@ -1192,19 +1214,26 @@
       ["Steuererklärung", "Investition abzüglich Einmalvergütung als Unterhalt abziehen (bestehende Gebäude)"]
     ];
     const wp = wpAuslegung(g, vb, jahr), r50 = x => Math.round(x / 50) * 50, r5 = x => Math.round(x / 5) * 5;
-    const wpHtml = wp ? `<h4 style="margin:18px 0 8px">Wärmepumpe – Richtwerte</h4>
-      <dl class="facts">
-        <dt>Energiebezugsfläche</dt><dd>${wp.ebf ? `${fmt(Math.round(wp.ebf))} m² <small>${wp.ebfGwr ? "Gebäuderegister" : "geschätzt aus Grundfläche × Geschosse × 0.85"}</small>` : `unbekannt <small>Heizlast aus dem Wärmebedarf zurückgerechnet</small>`}</dd>
-        <dt>Heizlast</dt><dd>${fmt(wp.heizlast, 1)} kW + Warmwasser ${fmt(wp.ww, 1)} kW <small>${wp.ebf ? `${fmt(wp.kenn)} W/m² (Kontrollwert für Baujahr ${jahrText || "unbekannt"})` : `Wärmebedarf × 28 K / (16 h × ${fmt(Math.round(wp.hgt))} Heizgradtage)`}; Warmwasser ${fmt(wp.pers, wp.pers % 1 ? 1 : 0)} Pers. × 250 W</small></dd>
+    const v = wp && wp.vb, art = { oel: "Liter Öl", kg: "kg Öl", gas: "m³ Gas" };
+    const eingabe = `<dt>Heutige Heizung</dt><dd><input id="heizvb" type="number" min="0" step="100" inputmode="numeric" placeholder="Verbrauch" aria-label="Brennstoffverbrauch pro Jahr" value="${HEIZVB.menge || ""}" style="width:7em">
+        <select id="heizart" aria-label="Brennstoff">${Object.entries(art).map(([k, t]) => `<option value="${k}"${k === HEIZVB.art ? " selected" : ""}>${t}</option>`).join("")}</select> pro Jahr,
+        Warmwasser <select id="heizww" aria-label="Warmwasser heute"><option value="kessel"${HEIZVB.ww === "kessel" ? " selected" : ""}>mit der Heizung</option><option value="elektrisch"${HEIZVB.ww === "elektrisch" ? " selected" : ""}>elektrisch</option></select>
+        <small>${v ? "Auslegung nach Verbrauch (genauer als der Kontrollwert)" : wp ? "Öl- oder Gasverbrauch eintragen (Mittel der letzten Jahre) – das macht die Auslegung genauer" : "Für dieses Gebäude fehlen Fläche und Wärmebedarf – mit dem Öl- oder Gasverbrauch (Mittel der letzten Jahre) lässt sich die Wärmepumpe trotzdem auslegen"}</small></dd>`;
+    const wpHtml = `<h4 style="margin:18px 0 8px">Wärmepumpe – Richtwerte</h4>
+      <dl class="facts">${eingabe}` + (wp ? `
+        <dt>Energiebezugsfläche</dt><dd>${wp.ebf ? `${fmt(Math.round(wp.ebf))} m² <small>${wp.ebfGwr ? "Gebäuderegister" : "geschätzt aus Grundfläche × Geschosse × 0.85"}</small>` : `unbekannt <small>${v ? "Heizlast aus dem Verbrauch" : "Heizlast aus dem Wärmebedarf zurückgerechnet"}</small>`}</dd>
+        <dt>Heizlast</dt><dd>${fmt(wp.heizlast, 1)} kW + Warmwasser ${fmt(wp.ww, 1)} kW <small>${v ? `Q<sub>H</sub> = ${fmt(Math.round(v.liter))} l Öl / ${v.div} = ${fmt(v.qh, 1)} kW (${v.hoch ? "über" : "unter"} 800 m ü. M.${HOEHE ? `, hier ${fmt(Math.round(HOEHE))} m` : ""}; Warmwasser ${v.kessel ? "im Q<sub>H</sub> enthalten" : "kommt dazu"}${HEIZVB.art !== "oel" ? `; ${HEIZVB.art === "gas" ? "1 m³ Gas = 0.93 l Öl" : "1 kg Öl = 1.19 l"}` : ""})${v.spez ? `; das sind ${fmt(Math.round(v.spez))} W/m² – Kontrollwert für das Baujahr ${fmt(wp.kenn)} W/m²${v.spez > wp.kenn * 1.5 ? ", auffällig hoch: Verbrauch prüfen" : v.spez < wp.kenn * 0.6 ? ", deutlich tiefer: das Haus ist wohl saniert" : ""}` : ""}` : wp.ebf ? `${fmt(wp.kenn)} W/m² (Kontrollwert für Baujahr ${jahrText || "unbekannt"})` : `Wärmebedarf × 28 K / (16 h × ${fmt(Math.round(wp.hgt))} Heizgradtage)`}; Warmwasser ${fmt(wp.pers, wp.pers % 1 ? 1 : 0)} Pers. × 250 W</small></dd>
         <dt>Wärmepumpe</dt><dd><b>ca. ${fmt(wp.leistung, wp.leistung < 20 ? 1 : 0)} kW</b> Heizleistung <small>inkl. Zuschlag für EW-Sperrzeiten (2 h/Tag)</small></dd>
-        <dt>Wärmebedarf</dt><dd>${fmt(r50(wp.waerme))} kWh/Jahr <small>${wp.sdW ? "Heizung und Warmwasser gemäss Sonnendach" : `(Heizlast + Warmwasser) / 28 K × 16 h × ${fmt(Math.round(wp.hgt))} Heizgradtage`}${wp.sdQ ? `; zum Vergleich Sonnendach-Modell: ${fmt(r50(wp.sdQ))} kWh${Math.abs(wp.sdQ / wp.waerme - 1) > 0.35 ? " – grosse Abweichung, der tatsächliche Verbrauch der heutigen Heizung entscheidet" : ""}` : ""}</small></dd>
+        <dt>Wärmebedarf</dt><dd>${fmt(r50(wp.waerme))} kWh/Jahr <small>${v ? `${fmt(Math.round(v.liter))} l × ${WP.kwhProL} kWh/l × Nutzungsgrad heutige Heizung ${fmt(WP.nutz, 2)}${v.kessel ? "" : ` + Warmwasser ${fmt(wp.pers, wp.pers % 1 ? 1 : 0)} Pers. × ${WP.wwKwhPers} kWh`}${wp.sdQ ? `; zum Vergleich Sonnendach-Modell: ${fmt(r50(wp.sdQ))} kWh` : ""}` : wp.sdW ? "Heizung und Warmwasser gemäss Sonnendach" : `(Heizlast + Warmwasser) / 28 K × 16 h × ${fmt(Math.round(wp.hgt))} Heizgradtage`}${!v && wp.sdQ ? `; zum Vergleich Sonnendach-Modell: ${fmt(r50(wp.sdQ))} kWh${Math.abs(wp.sdQ / wp.waerme - 1) > 0.35 ? " – grosse Abweichung, der tatsächliche Verbrauch der heutigen Heizung entscheidet" : ""}` : ""}</small></dd>
         <dt>Stromverbrauch</dt><dd>Luft/Wasser ca. <b>${fmt(r50(wp.strom.luft))} kWh</b> (JAZ ${fmt(A.jazLuft, 1)}) · Erdsonde ca. <b>${fmt(r50(wp.strom.sole))} kWh</b> (JAZ ${fmt(A.jazSole, 1)}) pro Jahr</dd>
         <dt>Erdsonde</dt><dd>${wp.anzahl > 1 ? `${wp.anzahl} Sonden à ` : ""}<b>ca. ${fmt(r5(wp.tiefe))} m</b>${wp.anzahl > 1 ? ` (total ${fmt(r5(wp.laenge))} m)` : ""} <small>Entzug ${WP.kwhProM} kWh/m und Jahr bzw. ${WP.wProM} W/m, max. ${WP.maxSonde} m pro Sonde; Abstand zwischen Sonden 6–8 m (ZH mind. 6 m), 3 m zur Grenze, 2 m zum Gebäude; Bewilligung beim Kanton (Gewässerschutz)</small></dd>
       </dl>
-      <p class="note">Überschlag nach Kontrollwerten, ersetzt keine Heizlastberechnung (SIA 384/1) und kein Sondengutachten. Bei bestehender Öl- oder Gasheizung ist der Verbrauch der genauere Weg: Heizlast ≈ Liter Öl pro Jahr / 300 (über 800 m ü. M. / 330).</p>` : "";
+      <p class="note">${v ? "Überschlag nach der Verbrauchsmethode (BFE, Dimensionierung von Wärmepumpen): Q<sub>H</sub> = Heizleistung bei Auslegetemperatur in kW, Verbrauch in Liter Öl pro Jahr; Divisor 300 (Warmwasser mit dem Kessel) bzw. 265 (Warmwasser elektrisch), über 800 m ü. M. 330 bzw. 295." : "Überschlag nach Kontrollwerten. Mit dem heutigen Öl- oder Gasverbrauch (Feld oben) wird es genauer."} Ersetzt keine Heizlastberechnung (SIA 384/1) und kein Sondengutachten.</p>` : `</dl>`);
     $("#planung").innerHTML = h.map(([c, t, p]) => `<div class="reco ${c}"><h4>${esc(t)}</h4><p>${p}</p></div>`).join("")
       + wpHtml + `<h4 style="margin:18px 0 8px">So geht es weiter</h4><ol class="ablauf">${ablauf.map(([t, x]) => `<li><b>${t}</b> – ${x}</li>`).join("")}</ol>
       <p class="note">Hinweise nach Normen und Praxis (SIA 232, NIN, NIV, EKAS/Suva, Energiegesetz); ersetzen keine Abklärung vor Ort.</p>`;
+    const neu = () => { HEIZVB = { menge: Math.max(0, Number($("#heizvb").value) || 0), art: $("#heizart").value, ww: $("#heizww").value }; renderPlanung(g, ideal, vb); };
+    ["#heizvb", "#heizart", "#heizww"].forEach(id => $(id).addEventListener("change", neu));
   }
 
   function renderFoerderung(kwp, plz) {
@@ -1289,6 +1318,8 @@
   // A = (sin α / tan β + cos α) · L, α = Aufständerung, β = 90° − Breite − 23.44°, L = Modullänge in Neigungsrichtung.
   // Zurückgegeben wird die Lücke zwischen den Reihen: A − L·cos α = L · sin α / tan β
   let BREITE = 47.3;
+  let HOEHE = null;                                  // Terrainhöhe m ü. M. (swisstopo), für die Verbrauchsmethode
+  let HEIZVB = { menge: 0, art: "oel", ww: "kessel" };
   const sonne2112 = () => 90 - BREITE - 23.44;
   const reihenLuecke = L => L * Math.sin(MODUL.aufst * Math.PI / 180) / Math.tan(sonne2112() * Math.PI / 180);
 

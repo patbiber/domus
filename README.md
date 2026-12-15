@@ -738,7 +738,13 @@ Luftbild, Stromertrag, Anlagengrösse (ca.), Gebäudetyp, Baujahr, Heizung, Bauz
   (Heizgradtage aus Sonnendach, sonst 3300) – Leistung und Energie aus derselben Quelle, Sonnendach-Wärmebedarf nur
   als Vergleich (Hinweis bei > 35 % Abweichung); ohne Fläche Rückrechnung aus dem Sonnendach-Wärmebedarf. Strom =
   Wärme / JAZ (Luft 3, Sole 4). Erdsonde: max(Q·(1 − 1/JAZ) / 70 kWh/m, Entzugsleistung / 35 W/m), > 250 m auf mehrere
-  Sonden verteilt; Abstände ZH 6 m / 3 m Grenze / 2 m Gebäude. Die Wirtschaftlichkeit rechnet weiter mit dem
+  Sonden verteilt; Abstände ZH 6 m / 3 m Grenze / 2 m Gebäude. Ohne Fläche und mit unplausibel kleinem
+  Sonnendach-Wert (Heizlast < 1.5 kW) nur das Eingabefeld. **Heutiger Verbrauch** (Feld «Heutige Heizung», seit
+  15.12.2026, `HEIZVB`, gilt nur für die gewählte Adresse): Liter Öl / kg Öl (× 1.19) / m³ Gas (× 0.93 l Öl) und
+  Warmwasser mit Kessel oder elektrisch → Verbrauchsmethode BFE hat Vorrang: Q_H = Liter / 300 (WW elektrisch 265),
+  über 800 m ü. M. 330 bzw. 295 (Terrainhöhe aus swisstopo `rest/services/height`, `HOEHE`); Wärmebedarf = Liter ×
+  10 kWh × 0.85 Nutzungsgrad (+ 800 kWh/Person, wenn das WW heute elektrisch ist); Vergleich W/m² mit dem
+  Kontrollwert (Hinweis «saniert» bzw. «Verbrauch prüfen»). Die Wirtschaftlichkeit rechnet weiter mit dem
   Sonnendach-Wärmebedarf (nur bei bestehender WP/Elektroheizung).
 - **Mein Standort** (seit 15.12.2026, Knopf im Suchfeld): Browser-Geolocation (nur nach Freigabe, HTTPS) → LV95 →
   Gebäude, auf dessen Dach der Punkt liegt (Sonnendach-`identify`, EGID), sonst nächster GWR-Eingang im Umkreis 50 m,
@@ -771,7 +777,8 @@ Luftbild, Stromertrag, Anlagengrösse (ca.), Gebäudetyp, Baujahr, Heizung, Bauz
   Layer `ortsbildperimeter-flaeche`). Das Denkmalinventar ZH (`ArchDenkmalZH`) liefert öffentlich keine Daten, der
   ISOS-Perimeter ZH deckt ganze Städte ab (zu grob) – beide nicht verwendet. Treffer → Hinweis Baubewilligung + Empfehlung.
 - **Varianten und Speicher** (seit 13.12.2026): Schätzmodell im Browser (`renderVarianten`, Annahmen gesammelt in `A`).
-  Verbrauch: Haushalt 4 500 kWh (EFH) bzw. 2 800 kWh pro Wohnung, dazu Wärmepumpe (Wärmebedarf aus Sonnendach
+  Verbrauch: Haushalt nach BFE (EFH je nach gewählter Personenzahl, Standard 3 Pers. = 4 375 kWh) bzw. 2 750 kWh pro
+  Wohnung, dazu Wärmepumpe (Wärmebedarf aus Sonnendach
   `bedarf_heizung` + `bedarf_warmwasser`, Werte in MJ → /3.6; JAZ Luft 3.0, Erdsonde 4.0) oder Elektroheizung, nach
   Heizgradtagen auf die Monate verteilt. PV: Leistung = Fläche × 0.147 kWp/m², spezifischer Ertrag aus Sonnendach
   (Ertrag = Strahlung × Fläche × 0.16 → 0.20 kWp/m² bei Sonnendach). Stundensimulation mit fünf Tagestypen je Monat,
