@@ -790,6 +790,9 @@ Luftbild, Stromertrag, Anlagengrösse (ca.), Gebäudetyp, Baujahr, Heizung, Bauz
   `render3DEcht`) lädt die Kacheln um die Adresse, nimmt das Gebäude über die EGID, fasst die Dreiecke nach Ebene
   zu Dachflächen zusammen (Normale < 12°, flächengewichtet), ordnet die Flächen der idealen Variante zu und legt
   die Module parallel zur Traufe (= senkrecht zur Ebenen-Normale); Wände = Dachrand bis Gelände, Nachbarn grau.
+  Zielgebäude = gleiche EGID plus alle 3D-Teile unter den Sonnendach-Flächen der Adresse (swissBUILDINGS3D teilt
+  Gebäude oft in Teile mit eigener EGID). Modulbedarf je Sonnendach-Fläche wird auf alle 3D-Teilflächen gleicher
+  Ausrichtung/Neigung verteilt (Kapazität je Fläche, nächstgelegene zuerst).
   Module werden zuletzt gezeichnet, abgewandte weggelassen. Ausserhalb der Region (`REGION3D`, muss zu
   `aufbereiten.py` passen) bleibt der geschätzte Entwurf mit dem Hinweis, dass 3D-Modelle im Moment nur 30 km um
   Bubikon verfügbar sind. Erweitern: `RADIUS_KM=… sb3d/aufbereiten.sh` und `REGION3D` anpassen; neue
