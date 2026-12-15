@@ -720,13 +720,26 @@ systemctl --user daemon-reload && systemctl --user enable --now training.timer
 Testseite für Leads (13.12.2026): Adresse mit Autocomplete eingeben, danach zeigt die Seite Dachflächen auf dem
 Luftbild, Stromertrag, Anlagengrösse (ca.), Gebäudetyp, Baujahr, Heizung, Bauzone, Elektrizitätswerk mit Strompreis und passende Empfehlungen
 (z. B. Öl/Gas → PV + Wärmepumpe, ZEV ab 3 Wohnungen). Button «Beratung anfragen» öffnet ein vorausgefülltes Mail.
+- **Dachflächen wählen** (seit 15.12.2026, `renderWahl`, `WAHL`): nach der Adresse zuerst nur die Karte «Dachflächen
+  wählen» – Luftbild mit den Sonnendach-Flächen (Nummern wie in der Tabelle) und Liste mit Kästchen; antippen schaltet
+  um. Vorschlag: gut geeignete Flächen, sonst die mittleren, sonst alle; Knöpfe «Vorschlag», «Alle». Erst «OK –
+  berechnen» zeigt den Rest (`auswerten`, `#nach-wahl`); danach «OK – neu berechnen». Alles rechnet nur mit den
+  gewählten Flächen: Kennzahlen, Monatsertrag, Förderung, Varianten («Ganzes Dach» = alle gewählten), 3D-Entwurf
+  (echtes Modell: 3D-Fläche wird über die Lage den Sonnendach-Polygonen zugeordnet; überdeckt sie gewählte und
+  nicht gewählte, liegen die Module nur in den gewählten), Karte (nicht gewählte blass), Mail (Flächennummern).
+- **Flachdach immer Ost-West** (seit 15.12.2026, `owFeld`, `owAchse`): Modulpaare 10° nach Osten und Westen
+  (Zelt, Hochkanten aneinander), 25 cm zwischen den Paaren, kein Reihenabstand. Achse immer parallel zur Dachkante:
+  Richtung mit der grössten Kantenlänge im Umriss der Fläche (nicht der Dreiecke), davon die Achse näher an Ost.
+  Wirtschaftlichkeit: 0.16 kWp/m² (`A.kwpProM2Flach`, statt 0.147), Ertrag pro kWp × 0.98 gegenüber Sonnendach
+  (rechnet Flachdächer horizontal, `A.owErtrag`); Rangfolge der Flächen nach Ertrag pro kWp.
 - Rein statisch: `mypv/www/index.html` (eine Datei, kein Build) + Leaflet 1.9.4 selbst gehostet unter `www/vendor/leaflet/`.
 - Daten holt der **Browser** direkt beim Bund (api3.geo.admin.ch, CORS offen, kein Key): `SearchServer` (Adresse →
   LV95, EGID aus `featureId`), Sonnendach-Layer `ch.bfe.solarenergie-eignung-daecher` (`find` über `gwr_egid`, sonst
   `identify` → `building_id` → `find`), GWR-Layer `ch.bfs.gebaeude_wohnungs_register` (Feature `<egid>_<edid>`).
 - **Planung und Ablauf** (seit 15.12.2026, `renderPlanung`, Grundlage Patricks Solarteur-Skript
-  github.com/patbiber/solartech `basics.md`): Hinweise zu Ausrichtung (Süd/Ost-West/Nord), Flachdach-Reihenabstand
-  A = (sin α / tan β + cos α)·L mit β = 90° − Breite − 23.44° (21.12. mittags, auch im 3D-Entwurf, `reihenLuecke`),
+  github.com/patbiber/solartech `basics.md`): Hinweise zu Ausrichtung (Süd/Ost-West/Nord), Flachdach Ost-West
+  (Ballast/Statik, Dachhaut; zum Vergleich der Süd-Reihenabstand A = (sin α / tan β + cos α)·L mit β = 90° − Breite −
+  23.44°, 21.12. mittags),
   Unterdach bei < 20°, Traufhöhe → Absturzsicherung/Gerüst mit grober Gerüstkostenschätzung (Traufenlänge der belegten
   Flächen × (Traufe + 1 m) × 20 Fr./m², `dachKennzahlen`), Schneefang, Baujahr < 1992 → Asbest (Eternit), Solarpflicht
   für Neubauten > 300 m², Netzanschluss (TAG ab 3.7 kVA, 40 A ≈ 27.6 kVA), dazu die Checkliste Dachaufnahme → Baugesuch
@@ -807,9 +820,9 @@ Luftbild, Stromertrag, Anlagengrösse (ca.), Gebäudetyp, Baujahr, Heizung, Bauz
   nur 2D-Polygone; Höhen geschätzt (Traufe = GWR-Geschosse × 2.9 m, jede Fläche steigt von ihrer unteren Kante mit
   tan(Neigung)). Gefälle und Module immer parallel zum Dachrand (längste Kante quer zur Sonnendach-Ausrichtung; die
   Ausrichtung selbst weicht oft 10–20° ab). Module 1.13 × 1.72 m, 0.5 m Randabstand, hochkant oder quer (was mehr
-  passt), Anzahl aus der Variante «Wirtschaftlich ideal» (0.43 kWp/Modul); Flachdach 10° aufgeständert mit
-  Reihenabstand. Belegung (seit 15.12.2026): die Seite mit dem höchsten spezifischen Ertrag zuerst ganz, der Rest auf
-  die nächstbeste (nur gut geeignete Flächen oder Flächen der idealen Variante). Modulraster `modulRaster`: Reihen in
+  passt), Anzahl aus der Variante «Wirtschaftlich ideal» (0.43 kWp/Modul); Flachdach Ost-West (siehe oben).
+  Belegung (seit 15.12.2026): die Seite mit dem höchsten spezifischen Ertrag zuerst ganz, der Rest auf die
+  nächstbeste (nur gewählte Flächen). Modulraster `modulRaster`: Reihen in
   mehreren Versätzen, jede Reihe von links lückenlos aufgefüllt (schiefe Giebel, Kehlen). Knopf «📐 Masse» blendet
   je Dachfläche Umriss, Kantenlängen (wahre Länge, nur sichtbare Flächen, ohne Überlappung) und Nummer ein, darunter
   eine Tabelle mit Richtung, Neigung, Traufhöhe, Grundfläche (waagrecht) und Dachfläche (schräg), Total und Firsthöhe.
