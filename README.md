@@ -785,7 +785,11 @@ Luftbild, Stromertrag, Anlagengrösse (ca.), Gebäudetyp, Baujahr, Heizung, Bauz
   die nächstbeste (nur gut geeignete Flächen oder Flächen der idealen Variante). Modulraster `modulRaster`: Reihen in
   mehreren Versätzen, jede Reihe von links lückenlos aufgefüllt (schiefe Giebel, Kehlen). Knopf «📐 Masse» blendet
   je Dachfläche Umriss, Kantenlängen (wahre Länge, nur sichtbare Flächen, ohne Überlappung) und Nummer ein, darunter
-  eine Tabelle mit Richtung, Neigung, Grundfläche (waagrecht) und Dachfläche (schräg). Wände nur an Aussenkanten. Ansicht von der besten Fläche aus, 30° seitlich, 35° von oben, drehbar.
+  eine Tabelle mit Richtung, Neigung, Traufhöhe, Grundfläche (waagrecht) und Dachfläche (schräg), Total und Firsthöhe.
+  Grün eingezeichnet: Grundriss des Dachs am Boden (`grundriss`: Aussenkanten der waagrechten Projektion, mit
+  Vordach) mit Masslinien 1.2 m ausserhalb an den sichtbaren Seiten, dazu die Grundfläche in m² je sichtbarer Fläche.
+  Braun: Traufhöhe (tiefster Punkt der Fläche über Terrain bzw. beim geschätzten Modell über Boden aus Geschosszahl)
+  als senkrechte Masslinie an der grössten zur Kamera abfallenden Fläche. Wände nur an Aussenkanten. Ansicht von der besten Fläche aus, 30° seitlich, 35° von oben, drehbar.
 - **Echte 3D-Gebäude** (seit 14.12.2026, Region 30 km um Bubikon): `mypv/sb3d/aufbereiten.sh` holt über die
   STAC-API von swisstopo die neueste swissBUILDINGS3D-3.0-Kachel jedes Kartenblatts im Umkreis (248 Blätter, ca.
   2.8 GB ZIP in `sb3d/zip/`, nicht im Git; nur Fehlendes wird nachgeladen), liest im GDAL-Container die Dächer (Layer
