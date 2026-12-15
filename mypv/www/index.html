@@ -1301,7 +1301,8 @@
       dach: F.fl, grund: F.fl * F.n[2], mitte: schwerpunkt(F.T) }));
     const zt = ziel.flatMap(b => b.tri), z0 = Math.min(...ziel.map(b => b.boden));
     masse.z0 = z0;
-    masse.grund = grundriss(zt.flatMap(t => [[t[0], t[1]], [t[1], t[2]], [t[2], t[0]]]), p => zt.some(t => imDreieck(p, t)), z0);
+    masse.bedeckt = p => zt.some(t => imDreieck(p, t));
+    masse.grund = grundriss(zt.flatMap(t => [[t[0], t[1]], [t[1], t[2]], [t[2], t[0]]]), masse.bedeckt, z0);
     zeichne3D(polys, ziel, ideal, module, true, null, masse);
   }
 
@@ -1444,7 +1445,8 @@
       const [xi, yi] = poly[i], [xj, yj] = poly[j];
       if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < (xj - xi) * (pt[1] - yi) / (yj - yi) + xi) c = !c; } return c; };
     masse.z0 = 0;
-    masse.grund = grundriss(daecher.flatMap(D => D.pts.map((p, i) => [p, D.pts[(i + 1) % D.pts.length]])), p => daecher.some(D => imPolyD(p, D.pts)), 0);
+    masse.bedeckt = p => daecher.some(D => imPolyD(p, D.pts));
+    masse.grund = grundriss(daecher.flatMap(D => D.pts.map((p, i) => [p, D.pts[(i + 1) % D.pts.length]])), masse.bedeckt, 0);
     zeichne3D(polys, null, ideal, module, false, daecher, masse);
     $("#modell-links").onclick = () => { modellDreh -= 45; render3D(surfaces, g, ideal); };
     $("#modell-rechts").onclick = () => { modellDreh += 45; render3D(surfaces, g, ideal); };
@@ -1491,7 +1493,7 @@
     if (modellMasse && liste.length) {
       const xy = p => { const r = rot(p); return [r[0] * sk + ox, r[1] * sk + oy]; }, schon = new Set(), belegtL = [];
       const frei = (x, y, b) => !belegtL.some(([a, c, d]) => Math.abs(a - x) < (b + d) / 2 + 4 && Math.abs(c - y) < 18);
-      const label = (x, y, t, gross, blass, gruen, braun) => `<g${blass ? ' opacity=".45"' : ""}><rect x="${(x - t.length * (gross ? 4.2 : 3.4) - 4).toFixed(1)}" y="${(y - (gross ? 10 : 8)).toFixed(1)}" width="${(t.length * (gross ? 8.4 : 6.8) + 8).toFixed(1)}" height="${gross ? 20 : 16}" rx="${gross ? 10 : 4}" fill="${gross ? "#14213a" : gruen ? "#eef7f1" : "#fff"}" stroke="${gruen ? "#2f6f4f" : braun ? "#8a4b12" : "#14213a"}" stroke-width=".8" opacity=".92"/><text x="${x.toFixed(1)}" y="${(y + (gross ? 4.5 : 4)).toFixed(1)}" font-size="${gross ? 13 : 11}" font-weight="${gross ? 700 : 600}" text-anchor="middle" fill="${gross ? "#fff" : gruen ? "#1f4d36" : braun ? "#6b3a0e" : "#14213a"}">${t}</text></g>`;
+      const label = (x, y, t, gross, blass, gruen, braun, blau) => `<g${blass ? ' opacity=".45"' : ""}><rect x="${(x - t.length * (gross ? 4.2 : 3.4) - 4).toFixed(1)}" y="${(y - (gross ? 10 : 8)).toFixed(1)}" width="${(t.length * (gross ? 8.4 : 6.8) + 8).toFixed(1)}" height="${gross ? 20 : 16}" rx="${gross ? 10 : 4}" fill="${gross ? "#14213a" : gruen ? "#eef7f1" : "#fff"}" stroke="${gruen ? "#2f6f4f" : braun ? "#8a4b12" : blau ? "#1d5f8a" : "#14213a"}" stroke-width=".8" opacity=".92"/><text x="${x.toFixed(1)}" y="${(y + (gross ? 4.5 : 4)).toFixed(1)}" font-size="${gross ? 13 : 11}" font-weight="${gross ? 700 : 600}" text-anchor="middle" fill="${gross ? "#fff" : gruen ? "#1f4d36" : braun ? "#6b3a0e" : blau ? "#154766" : "#14213a"}">${t}</text></g>`;
       liste.forEach(m => { const c = xy(m.mitte); belegtL.push([c[0], c[1], 30]); belegtL.push([c[0], c[1] + 17, 50]); });   // Nummern haben Vorrang
       // Traufhöhe: senkrechte Masslinie vom Boden zum tiefsten Punkt der grössten sichtbaren Schrägfläche
       liste.forEach(m => { const pts = m.kanten.flat(); m.tief = pts.reduce((x, p) => p[2] < x[2] ? p : x);
@@ -1504,6 +1506,27 @@
           <line x1="${(pu[0] - 6).toFixed(1)}" y1="${pu[1].toFixed(1)}" x2="${(pu[0] + 6).toFixed(1)}" y2="${pu[1].toFixed(1)}"/><line x1="${(po[0] - 6).toFixed(1)}" y1="${po[1].toFixed(1)}" x2="${(po[0] + 6).toFixed(1)}" y2="${po[1].toFixed(1)}"/></g>`;
         const t = `Traufe ${fmt(tm.traufe, 1)} m`, x = pu[0] + (po[0] - pu[0]) * 0.3, y = pu[1] + (po[1] - pu[1]) * 0.3;
         belegtL.push([x, y, t.length * 6.8 + 8]); masz.push(label(x, y, t, false, false, false, true)); }
+      // Waagrechtes Mass Traufe–First je Schrägfläche: zweite Masskette 3.4 m vor der Giebelseite, die zur Kamera zeigt
+      liste.forEach(m => { const h = Math.hypot(m.n[0], m.n[1]); if (m.neig < 8 || h < 1e-3) return;
+        const d = [m.n[0] / h, m.n[1] / h], q = [-d[1], d[0]], pts = m.kanten.flat();
+        const sv = pts.map(p => p[0] * d[0] + p[1] * d[1]), uv = pts.map(p => p[0] * q[0] + p[1] * q[1]);
+        const s0 = Math.min(...sv), s1 = Math.max(...sv); m.tiefe = s1 - s0;
+        if (m.grund < 10) return;
+        const z = masse.z0, pkt = (ss, uu) => [d[0] * ss + q[0] * uu, d[1] * ss + q[1] * uu, z];
+        // Giebelseite: zur Kamera zeigend und frei (nicht an einen anderen Gebäudeteil angebaut), sonst die andere
+        const seiten = (q[0] * vd[0] + q[1] * vd[1] >= 0 ? [1, -1] : [-1, 1]).map(sg => ({ sg, ue: sg > 0 ? Math.max(...uv) : Math.min(...uv) }))
+          .filter(({ sg, ue }) => !masse.bedeckt || !masse.bedeckt(pkt((s0 + s1) / 2, ue + sg * 1)));
+        if (!seiten.length) return;
+        const { sg, ue } = seiten[0];
+        const A = xy(pkt(s0, ue + sg * 3.4)), B = xy(pkt(s1, ue + sg * 3.4)), A0 = xy(pkt(s0, ue + sg * 0.3)), B0 = xy(pkt(s1, ue + sg * 0.3));
+        const A1 = xy(pkt(s0, ue + sg * 3.8)), B1 = xy(pkt(s1, ue + sg * 3.8));
+        if (Math.hypot(B[0] - A[0], B[1] - A[1]) < 30) return;
+        const t = `${fmt(m.tiefe, 1)} m`, br = t.length * 6.8 + 8;
+        const pos = [0.5, 0.3, 0.7, 0.15, 0.85].map(f => [A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f]).find(([x, y]) => frei(x, y, br));
+        if (!pos) return; const [x, y] = pos; belegtL.push([x, y, br]);
+        mass += `<g stroke="#1d5f8a" stroke-width="1"><line x1="${A[0].toFixed(1)}" y1="${A[1].toFixed(1)}" x2="${B[0].toFixed(1)}" y2="${B[1].toFixed(1)}"/>
+          <line x1="${A0[0].toFixed(1)}" y1="${A0[1].toFixed(1)}" x2="${A1[0].toFixed(1)}" y2="${A1[1].toFixed(1)}" stroke-dasharray="3 2"/><line x1="${B0[0].toFixed(1)}" y1="${B0[1].toFixed(1)}" x2="${B1[0].toFixed(1)}" y2="${B1[1].toFixed(1)}" stroke-dasharray="3 2"/></g>`;
+        masz.push(label(x, y, t, false, false, false, false, true)); });
       // Grundriss am Boden: ganze Kontur gestrichelt, an den sichtbaren Seiten Masslinie 1.2 m ausserhalb mit Endstrichen
       (masse.grund || []).forEach(({ e: [a, b], aus }) => {
         const pa = xy(a), pb = xy(b), l = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -1537,11 +1560,11 @@
     tab.hidden = !(modellMasse && liste.length);
     if (!tab.hidden) {
       const az = m => Math.hypot(m.n[0], m.n[1]) < 0.02 ? null : Math.atan2(-m.n[0], -m.n[1]) * 180 / Math.PI;
-      tab.innerHTML = `<table><thead><tr><th>Fläche</th><th>Richtung</th><th>Neigung</th><th>Traufhöhe</th><th>Grundfläche</th><th>Dachfläche (schräg)</th></tr></thead><tbody>${liste.map(m => {
+      tab.innerHTML = `<table><thead><tr><th>Fläche</th><th>Richtung</th><th>Neigung</th><th>Traufhöhe</th><th>Traufe–First waagrecht</th><th>Grundfläche</th><th>Dachfläche (schräg)</th></tr></thead><tbody>${liste.map(m => {
         const a = az(m), flach = m.neig < 5;
-        return `<tr><td><b>${m.nr}</b></td><td style="text-align:left">${flach || a === null ? "Flachdach" : `${himmel(a)} (${fmt(Math.round(a))}°)`}</td><td>${fmt(Math.round(m.neig))}°</td><td>${fmt(m.traufe, 1)} m</td><td>${fmt(m.grund, 1)} m²</td><td>${fmt(m.dach, 1)} m²</td></tr>`; }).join("")}</tbody>
-        <tfoot><tr><td></td><td style="text-align:left"><b>Total</b></td><td></td><td style="white-space:nowrap">First ${fmt(Math.max(...liste.map(m => m.first)), 1)} m</td><td><b>${fmt(liste.reduce((t, m) => t + m.grund, 0), 1)} m²</b></td><td><b>${fmt(liste.reduce((t, m) => t + m.dach, 0), 1)} m²</b></td></tr></tfoot></table>
-        <p class="muted" style="margin:8px 0 0;font-size:13px">${echt ? "Aus swissBUILDINGS3D (swisstopo)" : "Aus den Dachflächen von Sonnendach.ch, Gebäudeform geschätzt"}: schwarze Masse = wahre Kantenlängen auf dem Dach, grüne Masse = Grundriss des Dachs am Boden (waagrecht, mit Vordach) und Grundfläche je Dachfläche, braun = Traufhöhe (tiefster Punkt der Dachfläche über ${echt ? "Terrain" : "Boden, aus der Geschosszahl geschätzt"}), First = höchster Punkt. Richtung 0° = Süd. Genauigkeit etwa ±0.5 m – für die Offerte vor Ort nachmessen.</p>`;
+        return `<tr><td><b>${m.nr}</b></td><td style="text-align:left">${flach || a === null ? "Flachdach" : `${himmel(a)} (${fmt(Math.round(a))}°)`}</td><td>${fmt(Math.round(m.neig))}°</td><td>${fmt(m.traufe, 1)} m</td><td>${m.tiefe ? fmt(m.tiefe, 1) + " m" : "–"}</td><td>${fmt(m.grund, 1)} m²</td><td>${fmt(m.dach, 1)} m²</td></tr>`; }).join("")}</tbody>
+        <tfoot><tr><td></td><td style="text-align:left"><b>Total</b></td><td></td><td style="white-space:nowrap">First ${fmt(Math.max(...liste.map(m => m.first)), 1)} m</td><td></td><td><b>${fmt(liste.reduce((t, m) => t + m.grund, 0), 1)} m²</b></td><td><b>${fmt(liste.reduce((t, m) => t + m.dach, 0), 1)} m²</b></td></tr></tfoot></table>
+        <p class="muted" style="margin:8px 0 0;font-size:13px">${echt ? "Aus swissBUILDINGS3D (swisstopo)" : "Aus den Dachflächen von Sonnendach.ch, Gebäudeform geschätzt"}: schwarze Masse = wahre Kantenlängen auf dem Dach, grüne Masse = Grundriss des Dachs am Boden (waagrecht, mit Vordach) und Grundfläche je Dachfläche, blau = waagrechtes Mass von unter der Traufe bis unter den First je Dachfläche, braun = Traufhöhe (tiefster Punkt der Dachfläche über ${echt ? "Terrain" : "Boden, aus der Geschosszahl geschätzt"}), First = höchster Punkt. Richtung 0° = Süd. Genauigkeit etwa ±0.5 m – für die Offerte vor Ort nachmessen.</p>`;
     }
     knopf.onclick = () => { modellMasse = !modellMasse; render3D(LETZT3D[0], LETZT3D[1], LETZT3D[2]); };
     $("#modell-text").innerHTML = ideal && module
