@@ -41,6 +41,8 @@
   .search-box input{flex:1;border:0;outline:0;font:inherit;font-size:17px;padding:17px 14px;background:transparent;color:var(--ink);min-width:0}
   .search-box .spin{width:18px;height:18px;margin-right:16px;border:2px solid var(--line);border-top-color:var(--blue);border-radius:50%;animation:rot .7s linear infinite;display:none}
   .search-box.loading .spin{display:block}
+  ol.ablauf{margin:0;padding-left:22px;line-height:1.55}
+  ol.ablauf li{margin:3px 0}
   .search-box .ort-knopf{flex:none;display:flex;align-items:center;gap:6px;margin:6px 6px 6px 0;padding:8px 12px;border:0;border-left:1px solid var(--line);background:none;color:var(--blue);font:inherit;font-size:14px;font-weight:600;cursor:pointer;border-radius:0 10px 10px 0}
   .search-box .ort-knopf svg{margin:0;color:var(--blue)}
   .search-box .ort-knopf:hover{background:rgba(18,85,160,.06)}
@@ -253,7 +255,7 @@
           <div class="kpi"><div><span class="v" id="k-kwp">-</span><span class="u">kWp</span></div><div class="l">mögliche Anlagengrösse (ca.)</div></div>
           <div class="kpi"><div><span class="v" id="k-area">-</span><span class="u">m²</span></div><div class="l">gut geeignete Dachfläche</div></div>
           <div class="kpi"><div><span class="v" id="k-class" style="font-size:22px">-</span></div><div class="l">beste Eignung</div></div>
-          <div class="kpi"><div><span class="v" id="k-hh">-</span></div><div class="l">entspricht Haushalten (à 4'500 kWh)</div></div>
+          <div class="kpi"><div><span class="v" id="k-hh">-</span></div><div class="l">entspricht Haushalten (à 5'000 kWh, Ø ohne Wärmepumpe)</div></div>
         </div>
         <div class="season">
           <div class="bar"><span id="b-sum"></span><span id="b-win"></span></div>
@@ -327,6 +329,11 @@
       <div id="varianten"></div>
     </div>
 
+    <div class="card" style="margin-top:16px">
+      <h3>Planung und Ablauf</h3>
+      <div id="planung"></div>
+    </div>
+
     <div class="cta">
       <div>
         <h3>Wollen Sie es genau wissen?</h3>
@@ -354,7 +361,7 @@
   const ROOF = "ch.bfe.solarenergie-eignung-daecher";
   const GWR = "ch.bfs.gebaeude_wohnungs_register";
   const KWP_PER_M2 = 0.21 * 0.7;     // Modul 0.21 kWp/m², 70 % Belegung
-  const KWH_PER_HH = 4500;
+  const KWH_PER_HH = 5000;          // Ø Schweizer Haushalt ohne WP/E-Auto (BFE)
   const GOOD = 3;                    // Klasse ab der eine Fläche als "gut" gilt
 
   const $ = s => document.querySelector(s);
@@ -514,6 +521,7 @@
 
     step("geo", "run");
     const E = Number(a.y), N = Number(a.x);         // SearchServer: y = Ost, x = Nord
+    BREITE = 46.9524 + (N - 1200000) / 111130;     // für den Sonnenstand am 21.12. (Reihenabstand Flachdach)
     if (!isFinite(E) || !isFinite(N)) { step("geo", "warn"); showErr("Diese Adresse konnte nicht lokalisiert werden."); return; }
     let egid = null;
     if (a.featureId && /^\d+_\d+$/.test(a.featureId)) egid = a.featureId.split("_")[0];
@@ -902,7 +910,10 @@
     degradation: 0.005,              // Ertragsverlust pro Jahr (Break-even)
     spErsatz: 0.6,                   // Speicherersatz nach jahreSP zu 60 % der heutigen Kosten (Break-even)
     preisStd: 30,                    // Rp./kWh, falls die ElCom nichts liefert
-    hhEFH: 4500, hhWhg: 2800,        // Haushaltsstrom pro Jahr: Einfamilienhaus / pro Wohnung im MFH
+    // Haushaltsstrom pro Jahr ohne WP/E-Auto nach BFE «Stromverbrauch eines typischen Haushalts» (Personen → [MFH, EFH]);
+    // 3 und 5 Personen interpoliert bzw. fortgeschrieben. MFH: pro Wohnung 2 Personen (CH-Schnitt 2.2)
+    hhBFE: { 1: [2200, 2700], 2: [2750, 3550], 3: [3300, 4375], 4: [3850, 5200], 5: [4400, 6000] },
+    personen: 3, hhWhg: 2750,
     jazLuft: 3.0, jazSole: 4.0,      // Jahresarbeitszahl Wärmepumpe
     speicher: [0, 5, 7.5, 10, 15, 20, 30, 40],  // kWh nutzbar, die geprüft werden
     steuerSaetze: [0, 0.15, 0.2, 0.25, 0.3, 0.35], steuerSatz: 0.25   // Grenzsteuersatz (Bund + Kanton + Gemeinde)
@@ -926,7 +937,7 @@
 
   function verbrauch(g, surfaces) {
     const whg = g ? Number(g.ganzwhg) || 0 : 0;
-    const haushalt = whg > 1 ? whg * A.hhWhg : A.hhEFH;
+    const haushalt = whg > 1 ? whg * A.hhWhg : A.hhBFE[A.personen][1];
     const e = g ? Number(g.genh1) : null, gen = g ? Number(g.gwaerzh1) : null;
     const sole = [7510, 7511, 7512, 7513].includes(e);
     const wp = gen === 7410 || gen === 7411 || sole || e === 7501;
@@ -944,7 +955,7 @@
     const hgtSum = hgt ? hgt.reduce((a, b) => a + b, 0) : 0;
     const heizMon = TAGE.map((t, i) => heizStrom * (0.15 * t / 365 + 0.85 * (hgtSum ? hgt[i] / hgtSum : [16,14,12,8,3,0,0,0,2,8,13,16][i] / 92)));
     const hhMon = TAGE.map((t, i) => haushalt * t / 365 * (1 + 0.12 * Math.cos((i + 0.5) / 12 * 2 * Math.PI)));
-    return { haushalt, heizStrom, wp, direkt, sole, waerme, hhMon, heizMon, total: haushalt + heizStrom };
+    return { haushalt, heizStrom, wp, direkt, sole, waerme, hhMon, heizMon, total: haushalt + heizStrom, mfh: whg > 1 ? whg : 0 };
   }
 
   function pvMonate(flaechen) {           // kWh je Monat für die belegte Leistung
@@ -1072,7 +1083,7 @@
     el.innerHTML = `
       <dl class="facts" style="margin-bottom:16px">
         <dt>Geschätzter Verbrauch</dt><dd>${fmt(Math.round(vb.total / 100) * 100)} kWh/Jahr
-          <small>Haushalt ${fmt(Math.round(vb.haushalt / 100) * 100)} kWh${vb.wp ? ` · Wärmepumpe ${fmt(Math.round(vb.heizStrom / 100) * 100)} kWh (${vb.sole ? "Erdsonde" : "Luft"}, Wärmebedarf ca. ${fmt(Math.round(vb.waerme / 1000))} MWh)` : vb.direkt ? ` · Elektroheizung ${fmt(Math.round(vb.heizStrom / 100) * 100)} kWh` : ""}</small></dd>
+          <small>Haushalt ${fmt(Math.round(vb.haushalt / 100) * 100)} kWh ${vb.mfh ? `(${vb.mfh} Wohnungen à ${fmt(A.hhWhg)} kWh, BFE-Wert 2 Personen)` : `(<select id="personen" aria-label="Personen im Haushalt">${[1, 2, 3, 4, 5].map(p => `<option value="${p}"${p === A.personen ? " selected" : ""}>${p === 5 ? "5+" : p} Pers.</option>`).join("")}</select> Einfamilienhaus, BFE)`}${vb.wp ? ` · Wärmepumpe ${fmt(Math.round(vb.heizStrom / 100) * 100)} kWh (${vb.sole ? "Erdsonde" : "Luft"}, Wärmebedarf ca. ${fmt(Math.round(vb.waerme / 1000))} MWh)` : vb.direkt ? ` · Elektroheizung ${fmt(Math.round(vb.heizStrom / 100) * 100)} kWh` : ""}</small></dd>
         <dt>Strompreis</dt><dd>${fmt(preis, 1)} Rp./kWh <small>Bezug ab Netz, ElCom</small></dd>
         <dt>Einspeisung</dt><dd>${ref ? `Ø ${fmt(ref.einSatz, 1)} Rp./kWh` : "–"} <small>Marktpreis je Quartal ${RMP.jahr} (${RMP.q.map(x => fmt(x, 1)).join(" / ")} Rp.), im Sommer aufgestockt auf die Minimalvergütung von ${ref ? fmt(ref.minSatz, 1) : RUECK_MIN} Rp. – <a href="${DYNAV_INFO}" target="_blank" rel="noopener">so funktioniert die dynamische Abnahmevergütung (Swissolar)</a></small></dd>
         <dt>Steuerabzug</dt><dd>${regel.pv ? `Grenzsteuersatz <select id="steuersatz" aria-label="Grenzsteuersatz">${A.steuerSaetze.map(x => `<option value="${x}"${x === A.steuerSatz ? " selected" : ""}>${x ? Math.round(x * 100) + " %" : "ohne"}</option>`).join("")}</select>
@@ -1089,10 +1100,76 @@
       </table></div>
       ${ideal ? breakEvenChart(ideal) : ""}
       <p class="muted" style="margin-top:12px">${sp}${ideal && ideal.gewinn < 0 ? " Weil eingespeister Strom wenig einbringt, rechnet sich eine grosse Anlage hier nur knapp; mehr Eigenverbrauch (Wärmepumpe, E-Auto, Speicher mit Steuerung nach Börsenpreis) verbessert die Rechnung deutlich." : ""}</p>
-      <p class="note">Grobe Schätzung, ersetzt keine Offerte: Verbrauch aus Wohnungszahl und Heizung (Gebäuderegister, Wärmebedarf Sonnendach), Stundensimulation mit typischen Tagen je Monat. Kosten ca. ${fmt(A.pvFix)} Fr. + ${fmt(A.pvProKwp)} Fr./kWp für PV und ${fmt(A.spFix)} Fr. + ${A.spProKwh} Fr./kWh für Speicher, abzüglich Einmalvergütung; ${A.zins * 100} % Zins, ${A.jahrePV} Jahre PV, ${A.jahreSP} Jahre Speicher, Unterhalt ${A.betrieb * 100} % pro Jahr. «Wirtschaftlich ideal» = höchster jährlicher Ertrag nach Kapital- und Unterhaltskosten. Break-even: Jahr, in dem die Einsparungen die Investition nach Förderung und Steuern decken (Strompreise wie heute, ${A.degradation * 100} % Ertragsverlust pro Jahr, Speicherersatz nach ${A.jahreSP} Jahren, ohne Zins). Steuerabzug nach Swissolar-Merkblatt Nr. 9; die Steuer auf eingespeisten Strom ist nicht eingerechnet. Mit der Abschaffung des Eigenmietwerts entfällt der Abzug ab 2029 bei der Bundessteuer; die Kantone dürfen ihn bis 2050 weiterführen – wer bis Ende 2028 baut und bezahlt, ist auf der sicheren Seite. E-Auto nicht eingerechnet.</p>`;
+      <p class="note">Grobe Schätzung, ersetzt keine Offerte: Verbrauch aus Personen bzw. Wohnungszahl (BFE-Typwerte) und Heizung (Gebäuderegister, Wärmebedarf Sonnendach), Stundensimulation mit typischen Tagen je Monat. Kosten ca. ${fmt(A.pvFix)} Fr. + ${fmt(A.pvProKwp)} Fr./kWp für PV und ${fmt(A.spFix)} Fr. + ${A.spProKwh} Fr./kWh für Speicher, abzüglich Einmalvergütung; ${A.zins * 100} % Zins, ${A.jahrePV} Jahre PV, ${A.jahreSP} Jahre Speicher, Unterhalt ${A.betrieb * 100} % pro Jahr. «Wirtschaftlich ideal» = höchster jährlicher Ertrag nach Kapital- und Unterhaltskosten. Break-even: Jahr, in dem die Einsparungen die Investition nach Förderung und Steuern decken (Strompreise wie heute, ${A.degradation * 100} % Ertragsverlust pro Jahr, Speicherersatz nach ${A.jahreSP} Jahren, ohne Zins). Steuerabzug nach Swissolar-Merkblatt Nr. 9; die Steuer auf eingespeisten Strom ist nicht eingerechnet. Mit der Abschaffung des Eigenmietwerts entfällt der Abzug ab 2029 bei der Bundessteuer; die Kantone dürfen ihn bis 2050 weiterführen – wer bis Ende 2028 baut und bezahlt, ist auf der sicheren Seite. E-Auto nicht eingerechnet.</p>`;
     const sel = $("#steuersatz");
     if (sel) sel.addEventListener("change", () => { A.steuerSatz = Number(sel.value); renderVarianten(surfaces, g, ew); });
-    try { render3D(surfaces, g, ideal); } catch (e) { console.warn("3D-Entwurf", e); $("#modell-karte").hidden = true; }
+    const pers = $("#personen");
+    if (pers) pers.addEventListener("change", () => { A.personen = Number(pers.value); renderVarianten(surfaces, g, ew); });
+    try { render3D(surfaces, g, ideal); } catch (e) { console.warn("3D-Entwurf", e); $("#modell-karte").hidden = true; DACH3D = null; }
+    try { renderPlanung(g, ideal); } catch (e) { console.warn("Planung", e); }
+  }
+
+  /* ---------- Planung und Ablauf: Hinweise aus Dach, Baujahr und Anlagengrösse (Solarteur-Skript Patrick) ---------- */
+  const GERUEST_FR_M2 = 20;            // Fassadengerüst inkl. Montage und Miete, grob Fr./m²
+  function renderPlanung(g, ideal) {
+    const h = [];   // [Farbe, Titel, Text (HTML)]
+    // Baujahr; fehlt es, das Ende der Bauperiode (GWR gbaup), z. B. «1946-1960» → 1960
+    const periode = g && g.gbaup ? GBAUP[g.gbaup] : null, bisP = periode ? Number((periode.match(/(\d{4})$/) || [])[1]) || (/vor 1919/.test(periode) ? 1918 : 0) : 0;
+    const d = DACH3D, jahr = Number(g && g.gbauj) || bisP, jahrText = g && g.gbauj ? String(g.gbauj) : periode || "", flaeche = Number(g && g.garea) || 0;
+    const fl = ideal ? ideal.fl : [];
+    const neig = fl.map(f => Number(f.a.neigung) || 0), az = fl.map(f => Number(f.a.ausrichtung) || 0);
+    // Ausrichtung
+    if (fl.length) {
+      const flach = neig.every(n => n < 8), ow = fl.some((f, i) => neig[i] >= 8 && Math.abs(az[i]) > 60 && Math.abs(az[i]) < 120);
+      const sued = fl.every((f, i) => neig[i] < 8 || Math.abs(az[i]) <= 45);
+      const nord = fl.some((f, i) => neig[i] >= 8 && Math.abs(az[i]) >= 120);
+      h.push(["blue", "Ausrichtung", flach ? `Flachdach: Die Module werden ${MODUL.aufst}° aufgeständert, nach Süden oder als Ost-West-Feld. Ost-West passt mehr Leistung aufs Dach und verteilt den Strom über den Tag.`
+        : sued ? `Die ideale Variante liegt nach Süden – ertragsoptimiert (am meisten Strom bei 15–35° Neigung, in der Schweiz rund 1300 kWh/m² Einstrahlung pro Jahr bei Süd 30°).`
+        : ow ? `Die ideale Variante nutzt auch Ost- oder Westflächen: etwas weniger Ertrag pro m² (rund 80–85 % von Süd), dafür Strom am Morgen und Abend – das erhöht den Eigenverbrauch. Ideal sind dafür 10–20° Neigung.`
+        : nord ? `Die ideale Variante belegt zuerst die beste Seite und nutzt auch die Nordseite: Bei flacher Neigung (${fmt(Math.min(...neig.filter((n, i) => Math.abs(az[i]) >= 120)), 0)}°) liefert sie noch rund 65–75 % von Süd und rechnet sich, weil Module günstig geworden sind. Je steiler, desto weniger lohnt sich Nord.`
+        : `Die Flächen sind nach Ertrag pro m² sortiert belegt: zuerst die beste Seite, dann die nächstbeste.`]);
+    }
+    // Reihenabstand Flachdach
+    if (fl.some((f, i) => neig[i] < 8)) {
+      const beta = sonne2112(), a = (Math.sin(MODUL.aufst * Math.PI / 180) / Math.tan(beta * Math.PI / 180) + Math.cos(MODUL.aufst * Math.PI / 180));
+      h.push(["", "Flachdach: Reihenabstand und Dachhaut", `Damit sich die Reihen am 21. Dezember mittags nicht beschatten (Sonnenstand hier ${fmt(beta, 0)}°), braucht jede Reihe den ${fmt(a, 2)}-fachen Modulabstand: bei ${MODUL.aufst}° Aufständerung und ${fmt(MODUL.b, 2)} m Modulbreite rund ${fmt(a * MODUL.b, 2)} m von Reihe zu Reihe – so ist es im 3D-Entwurf gezeichnet. Die Dachhaut wird mit Schutzvlies geschützt; Gefälle mind. 1.5 %. Begrüntes Dach: Unterkonstruktion mind. 50 cm hoch, unter den Modulen besser Kies als Substrat.`]);
+    }
+    // Neigung: Unterdach bei flachen Schrägdächern
+    const minN = Math.min(...neig.filter(n => n >= 8));
+    if (isFinite(minN) && minN < 20) h.push(["gold", `Flaches Schrägdach (${fmt(minN, 0)}°): Unterdach prüfen`, `Unter 20° braucht es ein Unterdach für erhöhte (ab 18°) oder ausserordentliche Beanspruchung (ab 15°, verschweisst, stauwasserdicht). Besonders bei Indach-Anlagen: Konterlatte mind. 60 mm für die Hinterlüftung.`]);
+    // Höhe: Gerüst, Absturzsicherung, Schneefang
+    if (d && d.traufe != null) {
+      const hoch = d.traufe, gl = d.geruest, kosten = gl ? Math.round(gl * (hoch + 1) * GERUEST_FR_M2 / 500) * 500 : 0;
+      h.push([hoch > 3 ? "gold" : "", `Traufhöhe ${fmt(hoch, 1)} m: ${d.flachBelegt && !d.schraegBelegt ? "Absturzsicherung" : "Gerüst"}`,
+        (d.flachBelegt && !d.schraegBelegt ? `Auf dem Flachdach braucht es ab 2 m Absturzhöhe eine Absturzsicherung (Geländer, Seitenschutz oder Anschlagpunkte), wenn die Module näher als 2 m an den Dachrand kommen.`
+          : `Ab 2 m Absturzhöhe ist eine Absturzsicherung Pflicht, bei Arbeiten über 2 Manntage ein Gerüst (Kollektivschutz vor persönlicher Schutzausrüstung).${kosten ? ` Fassadengerüst entlang der Traufe der belegten Flächen: rund ${fmt(Math.round(gl))} m × ${fmt(hoch + 1, 0)} m, grob <b>${fmt(kosten)} Fr.</b> (ca. ${GERUEST_FR_M2} Fr./m²) – in Offerten oft separat aufgeführt.` : ""}`)
+        + `${d.echt ? "" : " Höhe aus der Geschosszahl geschätzt."}` + (d.schraegBelegt ? ` Schneefang ist Pflicht, wenn unter dem Dach öffentlich zugänglicher Grund liegt (Trottoir, Eingang) – Module verstärken Dachlawinen, der Eigentümer haftet.` : "")]);
+    }
+    // Baujahr: Asbest, Dachzustand
+    if (jahr && jahr < 1992) h.push(["gold", `Baujahr ${jahrText}: Dach vorher prüfen`, `Faserzement (Eternit) wurde bis 1990/1992 mit Asbest hergestellt. Bei Eternit-Dach oder -Unterdach vor der Montage eine Asbestabklärung machen – nicht anbohren. Eine PV-Anlage hält 25–30 Jahre: Ist die Eindeckung älter als etwa 30 Jahre, lohnt es sich, Dach und Anlage zusammen zu planen (Dachaufnahme: Zustand, Unterdach, Statik).`]);
+    else if (jahr) h.push(["", "Dachaufnahme vor Ort", `Vor der Offerte prüfen wir Eindeckung, Unterdach, Lattung und Statik. Eine PV-Anlage hält 25–30 Jahre – das Dach sollte mindestens so lange halten.`]);
+    // Solarpflicht Neubau
+    if (flaeche > 300) h.push(["blue", "Solarpflicht für Neubauten über 300 m²", `Mit ${fmt(flaeche)} m² Gebäudefläche müsste ein Neubau heute eine Solaranlage auf Dach oder Fassade haben (Energiegesetz, seit 2025). Für bestehende Gebäude gilt die Pflicht nicht${jahr >= 2025 ? " – bei diesem Baujahr kann sie aber gelten" : ""}.`]);
+    // Hausanschluss
+    if (ideal) {
+      const kva = ideal.kwp * 0.9, grenz = 40 * 230 * 3 / 1000;
+      h.push([kva > 25 ? "gold" : "", "Netzanschluss", `Der Wechselrichter wird etwa ${fmt(kva, 1)} kVA gross. Ab 3.7 kVA braucht es ein Technisches Anschlussgesuch (TAG) beim Netzbetreiber.${kva > 25 ? ` Bei dieser Grösse den Hausanschluss prüfen: Eine 40-A-Sicherung erlaubt rund ${fmt(grenz, 1)} kVA (40 A × 230 V × 3) – sonst Anschluss verstärken oder Einspeisung begrenzen.` : ""}`]);
+    }
+    const ablauf = [
+      ["Dachaufnahme und Offerte", "Zustand von Dach, Unterdach und Statik, Verschattung, Platz für Wechselrichter und Speicher"],
+      ["Baugesuch oder Meldung", "in Bauzonen meist nur Meldeverfahren; Kernzone und Schutzobjekte brauchen ein Baugesuch"],
+      ["Technisches Anschlussgesuch (TAG)", "beim Netzbetreiber, ab 3.7 kVA"],
+      ["Installationsanzeige (IA)", "durch den Elektroinstallateur (Bewilligung nach NIV Art. 7, 9 oder 14)"],
+      ["Apparatebestellung", "Zähler bzw. Smart Meter beim Netzbetreiber, vor Baustart"],
+      ["Montage", "Gerüst bzw. Absturzsicherung, Unterkonstruktion, Module, Wechselrichter, Speicher"],
+      ["Mess- und Prüfprotokoll und Sicherheitsnachweis (SiNa)", "nach der Installation"],
+      ["Abnahmekontrolle", "durch ein unabhängiges Kontrollorgan, beglaubigt Prüfprotokoll und SiNa"],
+      ["Pronovo", "Herkunftsnachweise registrieren und Einmalvergütung beantragen"],
+      ["Steuererklärung", "Investition abzüglich Einmalvergütung als Unterhalt abziehen (bestehende Gebäude)"]
+    ];
+    $("#planung").innerHTML = h.map(([c, t, p]) => `<div class="reco ${c}"><h4>${esc(t)}</h4><p>${p}</p></div>`).join("")
+      + `<h4 style="margin:18px 0 8px">So geht es weiter</h4><ol class="ablauf">${ablauf.map(([t, x]) => `<li><b>${t}</b> – ${x}</li>`).join("")}</ol>
+      <p class="note">Hinweise nach Normen und Praxis (SIA 232, NIN, NIV, EKAS/Suva, Energiegesetz); ersetzen keine Abklärung vor Ort.</p>`;
   }
 
   function renderFoerderung(kwp, plz) {
@@ -1172,7 +1249,13 @@
      Traufe = Geschosse (GWR) × 2.9 m, jede Dachfläche steigt von ihrer unteren Kante mit tan(Neigung) an.
      Module 1.13 × 1.72 m hochkant, 0.5 m Randabstand, Anzahl = Leistung der Variante / 0.43 kWp.
      Darstellung: eigene Axonometrie in SVG (Maleralgorithmus), keine Bibliothek. */
-  const MODUL = { b: 1.13, l: 1.72, kwp: 0.43, rand: 0.5 };
+  const MODUL = { b: 1.13, l: 1.72, kwp: 0.43, rand: 0.5, aufst: 10 };
+  // Flachdach: Reihenabstand ohne gegenseitige Verschattung am 21.12. mittags (Solarteur-Skript):
+  // A = (sin α / tan β + cos α) · L, α = Aufständerung, β = 90° − Breite − 23.44°, L = Modullänge in Neigungsrichtung.
+  // Zurückgegeben wird die Lücke zwischen den Reihen: A − L·cos α = L · sin α / tan β
+  let BREITE = 47.3;
+  const sonne2112 = () => 90 - BREITE - 23.44;
+  const reihenLuecke = L => L * Math.sin(MODUL.aufst * Math.PI / 180) / Math.tan(sonne2112() * Math.PI / 180);
 
   /* ---------- Echte Gebäude aus swissBUILDINGS3D (swisstopo), aufbereitet von sb3d/aufbereiten.py ----------
      daten/3d/<E_km>_<N_km>.json: {"o":[E0,N0], "b":[[egid, boden_dm, [x,y,z,…] in dm]]}; nur Region um Bubikon. */
@@ -1332,8 +1415,8 @@
     let rest = soll;
     flaechen.map(F => ({ F, rang: rangFlaeche(F) })).filter(x => x.rang > 0).sort((a, b) => b.rang - a.rang || b.F.fl - a.F.fl)
       .forEach(({ F }) => { if (rest <= 0) return;
-        felder(F, rest, randOk).forEach(m => { polys.push(m); module++; rest--; }); });
-    const masse = flaechen.filter(F => F.fl >= 3).map(F => ({ kanten: umrissKanten(F.T), n: F.n, neig: F.neig,
+        felder(F, rest, randOk).forEach(m => { polys.push(m); module++; rest--; F.mod = (F.mod || 0) + 1; }); });
+    const masse = flaechen.filter(F => F.fl >= 3).map(F => ({ kanten: umrissKanten(F.T), n: F.n, neig: F.neig, mod: F.mod || 0,
       dach: F.fl, grund: F.fl * F.n[2], mitte: schwerpunkt(F.T) }));
     const zt = ziel.flatMap(b => b.tri), z0 = Math.min(...ziel.map(b => b.boden));
     masse.z0 = z0;
@@ -1379,11 +1462,11 @@
       const pts = F.T.flat(), pr = pts.map(p => [p[0] * q[0] + p[1] * q[1], -(p[0] * d[0] + p[1] * d[1])]);
       const u0 = Math.min(...pr.map(p => p[0])), u1 = Math.max(...pr.map(p => p[0])), v0 = Math.min(...pr.map(p => p[1])), v1 = Math.max(...pr.map(p => p[1]));
       const zurueck = (u, v) => [u * q[0] - v * d[0], u * q[1] - v * d[1]];
-      const cosT = Math.cos((flach ? 10 : F.neig) * Math.PI / 180);
-      const legen = (mb, ml) => modulRaster(u0, u1, v0, v1, mb, ml * cosT, flach ? 0.7 : 0.02, ziel, zurueck, e => randOk(e, F));
+      const cosT = Math.cos((flach ? MODUL.aufst : F.neig) * Math.PI / 180);
+      const legen = (mb, ml) => modulRaster(u0, u1, v0, v1, mb, ml * cosT, flach ? reihenLuecke(ml) : 0.02, ziel, zurueck, e => randOk(e, F));
       const hoch = legen(MODUL.b, MODUL.l), quer = legen(MODUL.l, MODUL.b);
       return (quer.length > hoch.length ? quer : hoch).map(({ ecken, lv }) => {
-        const auf = i => flach && i >= 2 ? Math.tan(10 * Math.PI / 180) * lv : 0;
+        const auf = i => flach && i >= 2 ? Math.tan(MODUL.aufst * Math.PI / 180) * lv : 0;
         return { pts: ecken.map((e, i) => [e[0], e[1], ebene(e[0], e[1]) + 0.1 + auf(i)]), typ: "modul", n: F.n, zuletzt: true };
       });
     }
@@ -1455,28 +1538,28 @@
       if (!erlaubt(D.s.a)) return;
       const ziel = Infinity;
       const d = D.d, q = [-d[1], d[0]];                                // d = hangabwärts, q = entlang der Traufe (parallel zum Dachrand)
-      const cosT = Math.cos((D.flach ? 10 : D.tilt) * Math.PI / 180);
+      const cosT = Math.cos((D.flach ? MODUL.aufst : D.tilt) * Math.PI / 180);
       const pr = D.pts.map(p => [p[0] * q[0] + p[1] * q[1], -(p[0] * d[0] + p[1] * d[1])]);   // (entlang, hangaufwärts)
       const u0 = Math.min(...pr.map(p => p[0])), u1 = Math.max(...pr.map(p => p[0])), v0 = Math.min(...pr.map(p => p[1])), v1 = Math.max(...pr.map(p => p[1]));
       const zurueck = (u, v) => [u * q[0] - v * d[0], u * q[1] - v * d[1]];
       // hochkant und quer probieren, das Feld mit mehr Modulen gewinnt
-      const legen = (mb, ml) => modulRaster(u0, u1, v0, v1, mb, ml * cosT, D.flach ? 0.7 : 0.02, ziel, zurueck,
+      const legen = (mb, ml) => modulRaster(u0, u1, v0, v1, mb, ml * cosT, D.flach ? reihenLuecke(ml) : 0.02, ziel, zurueck,
         e => innen(e, D.pts) && randAb(e, D.pts) >= MODUL.rand - 0.05);
       const hoch = legen(MODUL.b, MODUL.l), quer = legen(MODUL.l, MODUL.b);
       D.feld = (quer.length > hoch.length ? quer : hoch).map(({ ecken, lv }) => {
-        const auf = i => D.flach && i >= 2 ? Math.tan(10 * Math.PI / 180) * lv : 0;
+        const auf = i => D.flach && i >= 2 ? Math.tan(MODUL.aufst * Math.PI / 180) * lv : 0;
         return { pts: ecken.map((e, i) => [e[0], e[1], D.z(e) + 0.08 + auf(i)]), typ: "modul" };
       });
     });
     // beste Seite (höchster spezifischer Ertrag) zuerst ganz belegen, Rest auf die nächstbeste
     let rest = ideal ? Math.round(ideal.kwp / MODUL.kwp) : 0;
     daecher.filter(D => D.feld).sort((a, b) => b.s.a.stromertrag / b.s.a.flaeche - a.s.a.stromertrag / a.s.a.flaeche)
-      .forEach(D => D.feld.slice(0, Math.max(0, rest)).forEach(m => { polys.push(m); module++; rest--; }));
+      .forEach(D => D.feld.slice(0, Math.max(0, rest)).forEach(m => { polys.push(m); module++; rest--; D.mod = (D.mod || 0) + 1; }));
     const masse = daecher.map(D => { const tr = D.tilt * Math.PI / 180, sn = D.flach ? 0 : Math.sin(tr);
       const grund = Math.abs(D.pts.reduce((t, p, i) => { const q = D.pts[(i + 1) % D.pts.length]; return t + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
       const c = D.p3.reduce((a, p) => a.map((x, i) => x + p[i] / D.p3.length), [0, 0, 0]);
       return { kanten: D.p3.map((p, i) => [p, D.p3[(i + 1) % D.p3.length]]), n: [D.d[0] * sn, D.d[1] * sn, D.flach ? 1 : Math.cos(tr)],
-        neig: D.tilt, dach: grund / Math.cos(tr), grund, mitte: c }; }).filter(m => m.grund >= 3);
+        neig: D.tilt, dach: grund / Math.cos(tr), grund, mitte: c, mod: D.mod || 0 }; }).filter(m => m.grund >= 3);
     const imPolyD = (pt, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
       const [xi, yi] = poly[i], [xj, yj] = poly[j];
       if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < (xj - xi) * (pt[1] - yi) / (yj - yi) + xi) c = !c; } return c; };
@@ -1488,8 +1571,22 @@
     $("#modell-rechts").onclick = () => { modellDreh += 45; render3D(surfaces, g, ideal); };
   }
 
-  let modellMasse = false;
+  let modellMasse = false, DACH3D = null;
+  // Kennzahlen für die Planungshinweise: Traufhöhe, First, Traufenlänge der belegten Schrägflächen
+  function dachKennzahlen(masse, echt) {
+    if (!masse || !masse.length) return null;
+    let traufeMin = Infinity, first = 0, geruest = 0, flachBelegt = false, schraegBelegt = false;
+    masse.forEach(m => { const pts = m.kanten.flat(), z = pts.map(p => p[2]);
+      const tr = Math.min(...z) - masse.z0; first = Math.max(first, Math.max(...z) - masse.z0);
+      if (!m.mod) return;
+      if (m.neig < 8) { flachBelegt = true; traufeMin = Math.min(traufeMin, tr); return; }
+      schraegBelegt = true; traufeMin = Math.min(traufeMin, tr);
+      const h = Math.hypot(m.n[0], m.n[1]) || 1, q = [-m.n[1] / h, m.n[0] / h], u = pts.map(p => p[0] * q[0] + p[1] * q[1]);
+      geruest += Math.max(...u) - Math.min(...u); });
+    return { echt, traufe: isFinite(traufeMin) ? traufeMin : null, first, geruest, flachBelegt, schraegBelegt };
+  }
   function zeichne3D(polys, ziel, ideal, module, echt, daecher, masse) {
+    DACH3D = dachKennzahlen(masse, echt);
     const karte = $("#modell-karte");
     // Ansicht: von der Seite der besten belegten Fläche, 35° von oben
     const beste = ideal && ideal.fl[0] ? Number(ideal.fl[0].a.ausrichtung) || 0 : 0;

@@ -724,6 +724,14 @@ Luftbild, Stromertrag, Anlagengrösse (ca.), Gebäudetyp, Baujahr, Heizung, Bauz
 - Daten holt der **Browser** direkt beim Bund (api3.geo.admin.ch, CORS offen, kein Key): `SearchServer` (Adresse →
   LV95, EGID aus `featureId`), Sonnendach-Layer `ch.bfe.solarenergie-eignung-daecher` (`find` über `gwr_egid`, sonst
   `identify` → `building_id` → `find`), GWR-Layer `ch.bfs.gebaeude_wohnungs_register` (Feature `<egid>_<edid>`).
+- **Planung und Ablauf** (seit 15.12.2026, `renderPlanung`, Grundlage Patricks Solarteur-Skript
+  github.com/patbiber/solartech `basics.md`): Hinweise zu Ausrichtung (Süd/Ost-West/Nord), Flachdach-Reihenabstand
+  A = (sin α / tan β + cos α)·L mit β = 90° − Breite − 23.44° (21.12. mittags, auch im 3D-Entwurf, `reihenLuecke`),
+  Unterdach bei < 20°, Traufhöhe → Absturzsicherung/Gerüst mit grober Gerüstkostenschätzung (Traufenlänge der belegten
+  Flächen × (Traufe + 1 m) × 20 Fr./m², `dachKennzahlen`), Schneefang, Baujahr < 1992 → Asbest (Eternit), Solarpflicht
+  für Neubauten > 300 m², Netzanschluss (TAG ab 3.7 kVA, 40 A ≈ 27.6 kVA), dazu die Checkliste Dachaufnahme → Baugesuch
+  → TAG → IA → Apparatebestellung → Montage → MPP/SiNa → Abnahmekontrolle → Pronovo → Steuern.
+  Haushaltsverbrauch nach BFE-Typwerten: EFH mit Auswahl 1–5+ Personen (`A.hhBFE`, Standard 3), MFH 2'750 kWh pro Wohnung.
 - **Mein Standort** (seit 15.12.2026, Knopf im Suchfeld): Browser-Geolocation (nur nach Freigabe, HTTPS) → LV95 →
   Gebäude, auf dessen Dach der Punkt liegt (Sonnendach-`identify`, EGID), sonst nächster GWR-Eingang im Umkreis 50 m,
   dann 200 m (mit Hinweis «bitte prüfen»); danach normaler Ablauf wie bei einer eingetippten Adresse. Die Koordinate
