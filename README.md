@@ -20,6 +20,7 @@ Jeder Dienst hat einen eigenen Ordner mit eigener `compose.yml`:
 | `energy/` | https://homi.solar (früher energy.biber.solar): homi-Verkaufsseite mit simulierter Live-Demo, KI-Demo und Anfrageformular | läuft (seit 05.10.2026) |
 | `training/` | https://training.biber.solar: MkDocs-Material-Seite aus github.com/patbiber/solartech (Build bei neuem Commit, nginx-Container) | läuft (seit 03.10.2026) |
 | `mypv/` | https://mypv.biber.solar: Solarcheck (Test) – Adresse eingeben, Dach- und Gebäudedaten (Sonnendach.ch, GWR) direkt im Browser über api3.geo.admin.ch (statisch, nginx-Container) | Test (seit 13.12.2026) |
+| `shine/` | Konzeptseite «Shine» (Mineral-Sonnenfluid SPF 50, als Konzept markiert, kein Verkauf, noindex) für shine.biber.solar, DE + `/en/`, statisch in `shine/www/` | Vorschau, noch nicht online (16.12.2026) |
 | `biber-solar-test/` | Vorschau https://test.biber.solar = Arbeitskopie von biber-solar (Änderungen ansehen, dann pushen) | läuft |
 | `system/` | Neustart-Bericht, wöchentliches Docker-Image-Update mit Prüfung und Zurückrollen, Überwachung der öffentlichen IP (systemd-User-Dienste) | läuft |
 | `energie/` | Energie-API (Fronius live + GWS-Tarif) und Retro-Webseite https://home.biber.solar | läuft |
