@@ -10,6 +10,8 @@ Grundsätze der Seite (nicht aufweichen):
 - Grenzen nennen (für wen nicht, nicht wasserfest, eine Tönung).
 - DE und EN immer zusammen ändern; CSS-Version `?v=` hochzählen.
 
-Stand: nur Dateien, noch keine Subdomain. Online gehen erst nach Patricks «ok»: nginx-Container oder Volume im Proxy,
-`proxy/conf.d/shine.biber.solar.conf` (wie `test.biber.solar.conf`, mit `X-Robots-Tag noindex`), Zertifikat per certbot
-webroot; kein neuer Port. Ohne Umami (kein Bedarf, solange Konzept).
+Betrieb (online seit 16.12.2026 nach Patricks «ok»): Container `shine` (`compose.yml`, nginx:stable-alpine, read-only,
+`nginx.conf`), kein eigener Port, nur über den Proxy `proxy/conf.d/shine.biber.solar.conf` (Let's-Encrypt-Zertifikat
+per webroot, `X-Robots-Tag noindex`, strenge CSP ohne Skripte, nur GET/HEAD) plus `www/robots.txt` (alles gesperrt).
+Ohne Umami. Eingetragen in `reserve/uebernehmen.sh`, `zurueck-zum-nuc.sh`, `sicherung.sh` und `system/image-update.sh`.
+Inhalt ändern: Dateien in `www/` bearbeiten – wirkt sofort (Volume), kein Neustart nötig.
