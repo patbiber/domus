@@ -18,7 +18,8 @@ ABSENDER = {
 }
 
 
-def senden(an, betreff, text, absender=ABSENDER["homi"], reply_to=HOMI, header=None, konto="homi"):
+def senden(an, betreff, text, absender=ABSENDER["homi"], reply_to=HOMI, header=None, konto="homi", html=None):
+    """Text-Mail über msmtp; mit html zusätzlich als HTML-Teil (multipart/alternative, z. B. Academy-Newsletter)."""
     m = EmailMessage()
     m["From"] = absender
     m["To"] = an
@@ -29,4 +30,6 @@ def senden(an, betreff, text, absender=ABSENDER["homi"], reply_to=HOMI, header=N
     for k, v in (header or {}).items():
         m[k] = v
     m.set_content(text)
+    if html:
+        m.add_alternative(html, subtype="html")
     subprocess.run(["/usr/bin/msmtp", "-a", konto, "-t"], input=m.as_bytes(), check=True)
