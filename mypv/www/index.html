@@ -6,6 +6,12 @@
 <title>Mein Solarpotenzial | Biber Energy Network</title>
 <meta name="description" content="Adresse eingeben und sofort sehen, wie viel Solarstrom Ihr Dach liefern kann. Daten von Sonnendach.ch (BFE) und dem Gebäuderegister (BFS).">
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css?v=1.9.4">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#1255A0">
+<meta name="apple-mobile-web-app-title" content="Solarcheck">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <style>
   :root{
     --blue:#1255A0; --blue-d:#0c3d75; --blue-l:#e8f0fa;
@@ -220,6 +226,25 @@
   #b-liste ul{margin:0;padding-left:20px;font-size:14px}
   #b-status{font-size:13px;color:var(--green);margin:8px 0 0}
   #bericht{display:none}
+  .b-fotos .z-leg{font-size:12px;color:var(--muted);margin:0}
+  #zeichnen{position:fixed;inset:0;z-index:5000;background:#0e1626;display:flex;flex-direction:column;color:#fff;user-select:none;-webkit-user-select:none}
+  #zeichnen[hidden]{display:none}
+  .z-kopf{display:flex;align-items:center;gap:8px;padding:8px 10px;padding-top:max(8px,env(safe-area-inset-top))}
+  .z-kopf p{flex:1;margin:0;font-size:13px;opacity:.8;line-height:1.3}
+  #zeichnen button{font:inherit;font-size:14px;font-weight:600;border:0;border-radius:10px;padding:10px 12px;background:#24324d;color:#fff;cursor:pointer;min-height:44px}
+  #zeichnen button:disabled{opacity:.35}
+  #z-ok{background:var(--gold);color:var(--ink)}
+  #z-flaeche{flex:1;min-height:0;position:relative}
+  #z-canvas{position:absolute;inset:0;touch-action:none;display:block}
+  #z-auswahl{display:flex;align-items:center;gap:6px;padding:6px 10px;background:#1a2640;overflow-x:auto}
+  #z-auswahl[hidden]{display:none}
+  #z-auswahl-name{flex:1;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:60px}
+  #z-werkzeuge{display:flex;gap:6px;overflow-x:auto;padding:8px 10px;padding-bottom:max(8px,env(safe-area-inset-bottom));background:#14203a;-webkit-overflow-scrolling:touch}
+  #z-werkzeuge button{flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:72px;padding:6px 6px;font-size:11px;font-weight:600}
+  #z-werkzeuge button[aria-pressed="true"]{background:#3a5a8f;outline:2px solid var(--gold)}
+  #z-werkzeuge b{display:grid;place-items:center;min-width:30px;height:24px;padding:0 4px;color:#fff;font-size:10px;font-weight:800;border:1.5px solid #fff}
+  #z-werkzeuge i{display:block;width:34px;height:5px;margin:10px 0 9px;border-radius:3px}
+  #z-werkzeuge span{white-space:nowrap;max-width:84px;overflow:hidden;text-overflow:ellipsis}
   @media print{
     body.drucke-bericht>*:not(#bericht){display:none!important}
     body.drucke-bericht{background:#fff}
@@ -477,6 +502,13 @@
 </footer>
 
 <div id="bericht"></div>
+
+<div id="zeichnen" hidden role="dialog" aria-label="Foto beschriften">
+  <div class="z-kopf"><button type="button" id="z-abbruch">Abbrechen</button><p id="z-hinweis">Werkzeug unten wählen: Leitung mit dem Finger zeichnen oder Gerät antippen und aufs Foto setzen.</p><button type="button" id="z-undo" aria-label="Rückgängig">↶</button><button type="button" id="z-ok">Fertig</button></div>
+  <div id="z-flaeche"><canvas id="z-canvas"></canvas></div>
+  <div id="z-auswahl" hidden><span id="z-auswahl-name"></span><button type="button" id="z-text">✎ Beschriften</button><button type="button" id="z-klein" aria-label="Kleiner">−</button><button type="button" id="z-gross" aria-label="Grösser">+</button><button type="button" id="z-weg" aria-label="Löschen">🗑</button></div>
+  <div id="z-werkzeuge"></div>
+</div>
 
 <script src="vendor/leaflet/leaflet.js?v=1.9.4"></script>
 <script>
@@ -2344,11 +2376,13 @@
     const label = BER.label;
     try { BER.fotos = await bFotosVon(label); } catch (e) { BER.fotos = []; bMeldung("Fotos nicht verfügbar: " + e.message); }
     if (label !== BER.label) return;
-    $("#b-fotos").innerHTML = BER.fotos.length ? BER.fotos.map(f => `<figure data-id="${esc(f.id)}"><img src="${f.data}" alt="">
+    $("#b-fotos").innerHTML = BER.fotos.length ? BER.fotos.map(f => `<figure data-id="${esc(f.id)}"><img src="${f.bild || f.data}" alt="" data-f="zeichnen" style="cursor:pointer">
+      <button type="button" class="btn-sek" data-f="zeichnen">✏️ ${f.anno && f.anno.length ? "Zeichnung bearbeiten" : "Einzeichnen"}</button>
+      ${f.anno && f.anno.length ? `<p class="z-leg">${esc(zLegende(f.anno).join(" · "))}</p>` : ""}
       <select data-f="kat" aria-label="Kategorie">${FOTO_KAT.map(x => `<option${x === f.kat ? " selected" : ""}>${x}</option>`).join("")}</select>
       <input data-f="text" value="${esc(f.text || "")}" placeholder="Bildlegende" aria-label="Bildlegende">
       <button type="button" class="btn-sek" data-f="weg" aria-label="Foto löschen">🗑</button></figure>`).join("")
-      : `<p class="muted">Noch keine Fotos. Typisch: Haus, Dach, Zähler, Verteilung, Heizung, Leitungsweg, Standort Wechselrichter.</p>`;
+      : `<p class="muted">Noch keine Fotos. Typisch: Haus, Dach, Zähler, Verteilung, Heizung, Leitungsweg, Standort Wechselrichter. Auf jedem Foto lassen sich Wechselrichter, Batterie, Kernbohrungen und Leitungen einzeichnen.</p>`;
   }
 
   function bListe() {
@@ -2452,7 +2486,7 @@
     const bew = kap(h("Bewilligung, Denkmal und Ortsbild"), `<div class="b-2"><div><h3>Bauzone</h3>${bKlon("#zone")}</div><div><h3>Denkmal und Ortsbild</h3>${bKlon("#schutz")}</div></div>`);
     const foerd = kap(h("Förderung und Strompreis"), `<div class="b-2"><div><h3>Förderung vom Bund</h3>${bKlon("#foerderung")}</div><div><h3>Elektrizitätswerk</h3>${bKlon("#ew")}</div></div>`);
     const check = kap(h("Checkliste für Offerten"), `<p>Eine vollständige Offerte enthält mindestens:</p><ul class="b-check">${bCheckliste.map(x => `<li>${x}</li>`).join("")}</ul>`);
-    const fotos = BER.fotos.length ? kap(h("Fotos"), `<div class="b-fotogrid">${BER.fotos.map(f => `<figure><img src="${f.data}" alt=""><figcaption><b>${esc(f.kat)}</b>${f.text ? " – " + esc(f.text) : ""}</figcaption></figure>`).join("")}</div>`) : "";
+    const fotos = BER.fotos.length ? kap(h("Fotos"), `<div class="b-fotogrid">${BER.fotos.map(f => `<figure><img src="${f.bild || f.data}" alt=""><figcaption><b>${esc(f.kat)}</b>${f.text ? " – " + esc(f.text) : ""}${f.anno && f.anno.length ? "<br>" + esc(zLegende(f.anno).join(" · ")) : ""}</figcaption></figure>`).join("")}</div>`) : "";
     const links = kap(h("Links"), `<ul>${bLinks.map(([t, u]) => `<li>${t}: <a href="${u}">${u.replace("https://", "")}</a></li>`).join("")}</ul>`);
     const fuss = `<p class="note">Dieser Bericht ist eine Impulsberatung: Die Werte sind Richtwerte aus öffentlichen Daten des Bundes und den Angaben vor Ort und ersetzen weder Offerte noch Detailplanung. Erstellt mit dem Solarcheck mypv.biber.solar · Biber Energy Network · biber.solar</p>`;
     const b = $("#bericht");
@@ -2489,7 +2523,9 @@
     if (localStorage.getItem(BKEY + j.label) && !confirm(`Für «${j.label}» gibt es auf diesem Gerät schon eine Beratung. Ersetzen?`)) return;
     for (const f of await bFotosVon(j.label).catch(() => [])) await bFotoWeg(f.id);
     for (const f of j.fotos || []) if (typeof f.data === "string" && f.data.startsWith("data:image/"))
-      await bFotoPut({ id: f.id || j.label + "|" + Math.random(), label: j.label, kat: String(f.kat || "Anderes"), text: String(f.text || ""), data: f.data, t: Number(f.t) || Date.now() });
+      await bFotoPut({ id: f.id || j.label + "|" + Math.random(), label: j.label, kat: String(f.kat || "Anderes"), text: String(f.text || ""), data: f.data, t: Number(f.t) || Date.now(),
+        ...(Array.isArray(f.anno) ? { anno: f.anno.filter(e => e && (ZSYM[e.art] || ZLIN[e.art])) } : {}),
+        ...(typeof f.bild === "string" && f.bild.startsWith("data:image/") ? { bild: f.bild } : {}) });
     localStorage.setItem(BKEY + j.label, JSON.stringify({ ...j.d, t: Date.now() }));
     bOeffnen(j.label);
   }
@@ -2501,16 +2537,18 @@
   }
   const bOeffnen = label => { location.hash = encodeURIComponent(label); location.reload(); };
 
-  async function bFotosNeu(files) {
-    const kat = $("#b-kat").value;
+  async function bFotosNeu(files, zeichnen) {
+    const kat = $("#b-kat").value; let neu = null;
     for (const file of files) {
       bMeldung("Foto wird verkleinert …");
       try { const x = await bVerkleinern(file);
-        await bFotoPut({ id: BER.label + "|" + Date.now() + "|" + Math.random().toString(36).slice(2, 7), label: BER.label, kat, text: "", data: x.data, t: Date.now() });
+        neu = { id: BER.label + "|" + Date.now() + "|" + Math.random().toString(36).slice(2, 7), label: BER.label, kat, text: "", data: x.data, t: Date.now() };
+        await bFotoPut(neu);
         BER.d.t = BER.d.t || 1; bSpeichern();
       } catch (e) { bMeldung("Foto nicht gespeichert: " + e.message + (e.name === "QuotaExceededError" ? " (Speicher voll)" : "")); }
     }
-    bFotosZeigen();
+    await bFotosZeigen();
+    if (zeichnen && neu) { const f = BER.fotos.find(x => x.id === neu.id); if (f) zOeffnen(f); }
   }
 
   function bModus(an) {
@@ -2530,13 +2568,14 @@
     form.addEventListener("input", e => { if (e.target.type !== "checkbox" && e.target.tagName !== "SELECT") wert(e); });
     form.addEventListener("change", e => {
       if (e.target.dataset.b) { const k = wert(e); if (neuRechnen.has(k) && AUSWAHL) renderVarianten(AUSWAHL.surfaces, AUSWAHL.g, AUSWAHL.ew); return; }
-      if (e.target.id === "b-kamera" || e.target.id === "b-datei") { bFotosNeu([...e.target.files]); e.target.value = ""; return; }
+      if (e.target.id === "b-kamera" || e.target.id === "b-datei") { bFotosNeu([...e.target.files], e.target.id === "b-kamera"); e.target.value = ""; return; }
       const fig = e.target.closest("figure[data-id]");
       if (fig && e.target.dataset.f) { const f = BER.fotos.find(x => x.id === fig.dataset.id); if (f) { f[e.target.dataset.f] = e.target.value; bFotoPut(f); } }
     });
     form.addEventListener("click", async e => {
       if (e.target.id === "b-vorschlag") return bVorschlag();
       const fig = e.target.closest("figure[data-id]");
+      if (fig && e.target.dataset.f === "zeichnen") { const f = BER.fotos.find(x => x.id === fig.dataset.id); if (f) zOeffnen(f); return; }
       if (fig && e.target.dataset.f === "weg" && confirm("Foto löschen?")) { await bFotoWeg(fig.dataset.id); bFotosZeigen(); }
     });
     $("#b-pdf").addEventListener("click", bDrucken);
@@ -2550,6 +2589,201 @@
     if (an) bModus(true);
   }
   bInit();
+
+  /* ----- Fotos beschriften: Geräte, Kernbohrungen und Leitungen einzeichnen (seit 22.12.2026) ----- */
+  // Patrick: «nach 5 Monaten weiss ich nicht mehr, wo was hinkommt». Zeichnung als Vektordaten f.anno (Koordinaten
+  // 0–1 relativ zum Bild, Grössen relativ zur kürzeren Bildseite), das Original f.data bleibt; f.bild = Foto mit
+  // Zeichnung (JPEG) für Vorschau und Bericht. Jederzeit wieder bearbeitbar.
+  const ZSYM = {
+    wr:      { n: "Wechselrichter", k: ["WR"], c: "#1255A0", w: 1, h: 1.2 },
+    bat:     { n: "Batterie", k: ["BAT"], c: "#2E9E5B", w: 1, h: 1.2 },
+    kombi:   { n: "Kombi WR + Batterie", k: ["WR", "BAT"], c: "#6b3fa0", w: 1, h: 2, tipp: "z. B. GoodWe ESA 10 kW" },
+    kern:    { n: "Kernbohrung", k: ["⌀"], c: "#d9534f", rund: true, w: .75, h: .75, tipp: "z. B. ⌀ 50 mm, durch Aussenwand" },
+    zaehler: { n: "Zähler", k: ["kWh"], c: "#14213a", w: 1, h: 1 },
+    vt:      { n: "Verteilung", k: ["VT"], c: "#5d6b82", w: 1.2, h: 1.4 },
+    wallbox: { n: "Wallbox", k: ["EV"], c: "#c98a00", w: .8, h: 1 },
+    wp:      { n: "Wärmepumpe", k: ["WP"], c: "#0b8a8a", w: 1.4, h: 1 },
+    dose:    { n: "Dose / Abzweig", k: ["◻"], c: "#8a6d3b", w: .6, h: .6 }
+  };
+  const ZLIN = { dc: { n: "DC-Leitung", c: "#e03b2f" }, ac: { n: "AC-Leitung", c: "#1e6fd9" }, daten: { n: "Daten / LAN", c: "#22a35a", dash: true } };
+  const Z = { f: null, img: null, anno: [], sel: -1, tool: "move", hist: [], drag: null, cv: null, W: 0, H: 0, k: 1, ox: 0, oy: 0, geaendert: false };
+
+  function zRund(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+  // Ausdehnung eines Elements in Bildpixeln (für Treffer und Auswahlrahmen)
+  function zBox(e, W, H) {
+    const u = Math.min(W, H), s = e.s * u, x = e.x * W, y = e.y * H;
+    if (e.t === "sym") { const d = ZSYM[e.art]; return [x - d.w * s / 2, y - d.h * s / 2, d.w * s, d.h * s]; }
+    if (e.t === "txt") { const fs = s * .32, b = Math.max(fs, e.text.length * fs * .58) + fs; return [x - b / 2, y - fs * .8, b, fs * 1.6]; }
+    return null;
+  }
+  function zPille(ctx, text, x, y, fs) {
+    ctx.font = `600 ${fs}px system-ui,-apple-system,sans-serif`;
+    const b = ctx.measureText(text).width + fs;
+    zRund(ctx, x - b / 2, y - fs * .8, b, fs * 1.6, fs * .5); ctx.fillStyle = "rgba(255,255,255,.93)"; ctx.fill();
+    ctx.lineWidth = Math.max(1, fs * .06); ctx.strokeStyle = "rgba(20,33,58,.5)"; ctx.stroke();
+    ctx.fillStyle = "#14213a"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(text, x, y + fs * .04);
+  }
+  // Leitungen zuerst, Geräte und Texte darüber (auch beim Antippen haben Geräte Vorrang)
+  const zReihe = anno => [...anno.keys()].sort((a, b) => (anno[a].t === "lin" ? 0 : 1) - (anno[b].t === "lin" ? 0 : 1));
+  function zMalen(ctx, W, H, anno, sel) {
+    const u = Math.min(W, H);
+    zReihe(anno).forEach(i => { const e = anno[i];
+      if (e.t === "lin") {
+        const L = ZLIN[e.art], lw = u * .009 * (e.s || 1), P = e.pts.map(([x, y]) => [x * W, y * H]);
+        if (P.length < 2) return;
+        const pfad = () => { ctx.beginPath(); P.forEach(([x, y], j) => j ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); };
+        ctx.lineCap = ctx.lineJoin = "round";
+        ctx.setLineDash([]); pfad(); ctx.strokeStyle = i === sel ? "#ffd400" : "rgba(255,255,255,.9)"; ctx.lineWidth = lw * (i === sel ? 3 : 2.1); ctx.stroke();
+        ctx.setLineDash(L.dash ? [lw * 2.5, lw * 2] : []); pfad(); ctx.strokeStyle = L.c; ctx.lineWidth = lw; ctx.stroke(); ctx.setLineDash([]);
+        // Pfeil am Ende (Richtung der Leitung)
+        const [x2, y2] = P[P.length - 1]; let j = P.length - 2; while (j > 0 && Math.hypot(P[j][0] - x2, P[j][1] - y2) < lw * 4) j--;
+        const a = Math.atan2(y2 - P[j][1], x2 - P[j][0]), al = lw * 4;
+        ctx.beginPath(); ctx.moveTo(x2 + Math.cos(a) * al * .4, y2 + Math.sin(a) * al * .4);
+        ctx.lineTo(x2 - Math.cos(a - .5) * al, y2 - Math.sin(a - .5) * al); ctx.lineTo(x2 - Math.cos(a + .5) * al, y2 - Math.sin(a + .5) * al); ctx.closePath();
+        ctx.fillStyle = L.c; ctx.strokeStyle = "#fff"; ctx.lineWidth = lw * .5; ctx.stroke(); ctx.fill();
+        if (e.text) zPille(ctx, e.text, P[Math.floor(P.length / 2)][0], P[Math.floor(P.length / 2)][1] - lw * 4, u * .03);
+        return;
+      }
+      const [bx, by, bw, bh] = zBox(e, W, H), s = e.s * u;
+      if (e.t === "txt") { zPille(ctx, e.text, e.x * W, e.y * H, s * .32); }
+      else {
+        const d = ZSYM[e.art], lw = Math.max(1.5, s * .05);
+        ctx.shadowColor = "rgba(0,0,0,.35)"; ctx.shadowBlur = s * .12;
+        if (d.rund) { ctx.beginPath(); ctx.arc(e.x * W, e.y * H, bw / 2, 0, 7); } else zRund(ctx, bx, by, bw, bh, s * .12);
+        ctx.fillStyle = d.c; ctx.fill(); ctx.shadowBlur = 0; ctx.lineWidth = lw; ctx.strokeStyle = "#fff"; ctx.stroke();
+        ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        if (d.rund) { ctx.beginPath(); ctx.arc(e.x * W, e.y * H, bw * .22, 0, 7); ctx.lineWidth = lw; ctx.stroke();
+          ctx.beginPath(); [[-1, 0], [1, 0], [0, -1], [0, 1]].forEach(([dx, dy]) => { ctx.moveTo(e.x * W + dx * bw * .3, e.y * H + dy * bw * .3); ctx.lineTo(e.x * W + dx * bw * .46, e.y * H + dy * bw * .46); }); ctx.stroke(); }
+        else {
+          const n = d.k.length;
+          d.k.forEach((t, j) => { ctx.font = `800 ${s * (t.length > 2 ? .3 : .38)}px system-ui,-apple-system,sans-serif`; ctx.fillText(t, e.x * W, by + bh * (j + .5) / n); });
+          if (n > 1) { ctx.beginPath(); ctx.moveTo(bx + bw * .12, by + bh / 2); ctx.lineTo(bx + bw * .88, by + bh / 2); ctx.lineWidth = lw * .7; ctx.stroke(); }
+        }
+        if (e.text) zPille(ctx, e.text, e.x * W, by + bh + s * .3, s * .26);
+      }
+      if (i === sel) { ctx.setLineDash([6, 4]); ctx.lineWidth = 2.5; ctx.strokeStyle = "#ffd400"; ctx.strokeRect(bx - 6, by - 6, bw + 12, bh + 12 + (e.text && e.t === "sym" ? s * .6 : 0)); ctx.setLineDash([]); }
+    });
+  }
+  const zLegende = anno => {
+    const t = [];
+    anno.forEach(e => { if (e.t === "sym") t.push(`${ZSYM[e.art].n}${e.text ? ": " + e.text : ""}`); else if (e.t === "lin") t.push(`${ZLIN[e.art].n}${e.text ? ": " + e.text : ""}`); });
+    return [...new Set(t)];
+  };
+
+  function zZeichne() {
+    const cv = Z.cv, ctx = cv.getContext("2d"), dpr = window.devicePixelRatio || 1;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+    ctx.save(); ctx.translate(Z.ox, Z.oy); ctx.scale(Z.k, Z.k);
+    ctx.drawImage(Z.img, 0, 0, Z.W, Z.H);
+    zMalen(ctx, Z.W, Z.H, Z.anno, Z.sel);
+    ctx.restore();
+    const e = Z.anno[Z.sel], leiste = $("#z-auswahl");
+    leiste.hidden = !e;
+    if (e) $("#z-auswahl-name").textContent = e.t === "sym" ? ZSYM[e.art].n + (e.text ? ": " + e.text : "") : e.t === "lin" ? ZLIN[e.art].n + (e.text ? ": " + e.text : "") : "Text";
+    document.querySelectorAll("#zeichnen [data-tool]").forEach(b => b.setAttribute("aria-pressed", b.dataset.tool === Z.tool));
+    $("#z-undo").disabled = !Z.hist.length;
+  }
+  function zGroesse() {
+    const wrap = $("#z-flaeche"), cv = Z.cv, dpr = window.devicePixelRatio || 1, bw = wrap.clientWidth, bh = wrap.clientHeight;
+    cv.width = bw * dpr; cv.height = bh * dpr; cv.style.width = bw + "px"; cv.style.height = bh + "px";
+    Z.k = Math.min(bw / Z.W, bh / Z.H); Z.ox = (bw - Z.W * Z.k) / 2; Z.oy = (bh - Z.H * Z.k) / 2;
+    zZeichne();
+  }
+  const zPunkt = ev => { const r = Z.cv.getBoundingClientRect(); return [(ev.clientX - r.left - Z.ox) / Z.k / Z.W, (ev.clientY - r.top - Z.oy) / Z.k / Z.H]; };
+  const zMerken = () => { Z.hist.push(JSON.stringify(Z.anno)); if (Z.hist.length > 60) Z.hist.shift(); Z.geaendert = true; };
+  function zTreffer([x, y]) {
+    const px = x * Z.W, py = y * Z.H, tol = 14 / Z.k;
+    for (const i of zReihe(Z.anno).reverse()) {
+      const e = Z.anno[i];
+      if (e.t === "lin") { const P = e.pts.map(([a, b]) => [a * Z.W, b * Z.H]);
+        for (let j = 1; j < P.length; j++) { const [ax, ay] = P[j - 1], [bx, by] = P[j], dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy || 1;
+          const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l)); if (Math.hypot(ax + t * dx - px, ay + t * dy - py) < tol) return i; }
+      } else { const [bx, by, bw, bh] = zBox(e, Z.W, Z.H); if (px > bx - tol && px < bx + bw + tol && py > by - tol && py < by + bh + tol) return i; }
+    }
+    return -1;
+  }
+  function zBeschriften(i) {
+    const e = Z.anno[i]; if (!e) return;
+    const t = prompt(e.t === "txt" ? "Text" : `Beschriftung für «${e.t === "sym" ? ZSYM[e.art].n : ZLIN[e.art].n}»${e.t === "sym" && ZSYM[e.art].tipp ? " (" + ZSYM[e.art].tipp + ")" : ""}`, e.text || "");
+    if (t === null) return;
+    zMerken();
+    if (e.t === "txt" && !t.trim()) { Z.anno.splice(i, 1); Z.sel = -1; } else e.text = t.trim().slice(0, 80);
+    zZeichne();
+  }
+
+  function zOeffnen(f) {
+    Z.f = f; Z.anno = JSON.parse(JSON.stringify(f.anno || [])); Z.sel = -1; Z.hist = []; Z.tool = "move"; Z.geaendert = false;
+    const img = new Image();
+    img.onload = () => { Z.img = img; Z.W = img.naturalWidth; Z.H = img.naturalHeight;
+      $("#zeichnen").hidden = false; document.body.style.overflow = "hidden"; zGroesse(); };
+    img.src = f.data;
+  }
+  function zSchliessen() { $("#zeichnen").hidden = true; document.body.style.overflow = ""; Z.f = null; Z.img = null; }
+  async function zFertig() {
+    const f = Z.f; if (!f) return;
+    if (Z.geaendert) {
+      f.anno = Z.anno;
+      if (Z.anno.length) {
+        const c = document.createElement("canvas"); c.width = Z.W; c.height = Z.H;
+        const ctx = c.getContext("2d"); ctx.drawImage(Z.img, 0, 0); zMalen(ctx, Z.W, Z.H, Z.anno, -1);
+        f.bild = c.toDataURL("image/jpeg", 0.85);
+      } else delete f.bild;
+      try { await bFotoPut(f); BER.d.t = BER.d.t || 1; bSpeichern(); } catch (e) { alert("Speichern fehlgeschlagen: " + e.message); return; }
+    }
+    zSchliessen(); bFotosZeigen();
+  }
+
+  function zInit() {
+    const leiste = $("#z-werkzeuge");
+    leiste.innerHTML = `<button type="button" data-tool="move" title="Auswählen und verschieben">✋<span>Bewegen</span></button>`
+      + Object.entries(ZLIN).map(([k, d]) => `<button type="button" data-tool="lin:${k}" title="${d.n} mit dem Finger zeichnen"><i style="background:${d.c}${d.dash ? ";background:repeating-linear-gradient(90deg," + d.c + " 0 6px,transparent 6px 10px)" : ""}"></i><span>${d.n}</span></button>`).join("")
+      + Object.entries(ZSYM).map(([k, d]) => `<button type="button" data-tool="sym:${k}" title="${d.n} setzen"><b style="background:${d.c};border-radius:${d.rund ? "50%" : "5px"}">${d.k.join("/")}</b><span>${d.n}</span></button>`).join("")
+      + `<button type="button" data-tool="txt" title="Text setzen"><b style="background:#fff;color:#14213a">Aa</b><span>Text</span></button>`;
+    leiste.addEventListener("click", e => { const b = e.target.closest("[data-tool]"); if (!b) return; Z.tool = b.dataset.tool; Z.sel = -1; zZeichne();
+      $("#z-hinweis").textContent = Z.tool === "move" ? "Element antippen zum Auswählen, ziehen zum Verschieben." : Z.tool.startsWith("lin") ? "Leitung mit dem Finger nachfahren – der Pfeil zeigt ans Ende." : "Antippen, wo es hinkommt.";
+    });
+    const cv = Z.cv = $("#z-canvas");
+    cv.addEventListener("pointerdown", ev => {
+      ev.preventDefault(); cv.setPointerCapture(ev.pointerId);
+      const p = zPunkt(ev);
+      if (Z.tool.startsWith("lin:")) { zMerken(); Z.anno.push({ t: "lin", art: Z.tool.slice(4), pts: [p], s: 1 }); Z.drag = { lin: Z.anno.length - 1 }; Z.sel = -1; zZeichne(); return; }
+      if (Z.tool.startsWith("sym:") || Z.tool === "txt") {
+        if (Z.tool === "txt") { const t = prompt("Text", ""); if (!t || !t.trim()) return; zMerken(); Z.anno.push({ t: "txt", x: p[0], y: p[1], s: .16, text: t.trim().slice(0, 80) }); }
+        else { zMerken(); Z.anno.push({ t: "sym", art: Z.tool.slice(4), x: p[0], y: p[1], s: .11 }); }
+        Z.sel = Z.anno.length - 1; Z.tool = "move"; zZeichne();
+        if (Z.anno[Z.sel].t === "sym") setTimeout(() => zBeschriften(Z.sel), 50);
+        return;
+      }
+      const i = zTreffer(p); Z.sel = i;
+      if (i >= 0) Z.drag = { i, p, start: JSON.stringify(Z.anno[i]), bewegt: false };
+      zZeichne();
+    });
+    cv.addEventListener("pointermove", ev => {
+      const d = Z.drag; if (!d) return;
+      const p = zPunkt(ev);
+      if (d.lin != null) { const P = Z.anno[d.lin].pts, l = P[P.length - 1]; if (Math.hypot((p[0] - l[0]) * Z.W, (p[1] - l[1]) * Z.H) * Z.k > 4) { P.push(p); zZeichne(); } return; }
+      const dx = p[0] - d.p[0], dy = p[1] - d.p[1];
+      if (!d.bewegt && Math.hypot(dx * Z.W, dy * Z.H) * Z.k < 6) return;
+      if (!d.bewegt) { Z.hist.push(d.start ? JSON.stringify(Z.anno.map((e, j) => j === d.i ? JSON.parse(d.start) : e)) : JSON.stringify(Z.anno)); Z.geaendert = true; d.bewegt = true; }
+      const e = Z.anno[d.i];
+      if (e.t === "lin") e.pts = e.pts.map(([x, y]) => [x + dx, y + dy]); else { e.x += dx; e.y += dy; }
+      d.p = p; zZeichne();
+    });
+    const ende = () => { const d = Z.drag; Z.drag = null;
+      if (d && d.lin != null && Z.anno[d.lin].pts.length < 2) { Z.anno.pop(); Z.hist.pop(); zZeichne(); } };
+    cv.addEventListener("pointerup", ende); cv.addEventListener("pointercancel", ende);
+    cv.addEventListener("dblclick", ev => { const i = zTreffer(zPunkt(ev)); if (i >= 0) zBeschriften(i); });
+    $("#z-undo").addEventListener("click", () => { if (!Z.hist.length) return; Z.anno = JSON.parse(Z.hist.pop()); Z.sel = -1; Z.geaendert = true; zZeichne(); });
+    $("#z-text").addEventListener("click", () => zBeschriften(Z.sel));
+    $("#z-weg").addEventListener("click", () => { if (Z.sel < 0) return; zMerken(); Z.anno.splice(Z.sel, 1); Z.sel = -1; zZeichne(); });
+    const skal = f => { const e = Z.anno[Z.sel]; if (!e) return; zMerken(); e.s = Math.max(e.t === "lin" ? .4 : .03, Math.min(e.t === "lin" ? 3 : .6, (e.s || 1) * f)); zZeichne(); };
+    $("#z-gross").addEventListener("click", () => skal(1.2)); $("#z-klein").addEventListener("click", () => skal(1 / 1.2));
+    $("#z-ok").addEventListener("click", zFertig);
+    $("#z-abbruch").addEventListener("click", () => { if (!Z.geaendert || confirm("Änderungen verwerfen?")) zSchliessen(); });
+    window.addEventListener("resize", () => { if (Z.img && !$("#zeichnen").hidden) zGroesse(); });
+  }
+  zInit();
+
 
   /* ---------- Deep link: mypv.biber.solar/#Adresse ---------- */
   window.addEventListener("load", async () => {

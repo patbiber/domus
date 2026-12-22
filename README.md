@@ -736,6 +736,18 @@ Luftbild, Stromertrag, Anlagengrösse (ca.), Gebäudetyp, Baujahr, Heizung, Bauz
   Personen, Steuersatz, Heizöl-Angabe), Fotos als data-URL in IndexedDB `mypv-beratung` (CSP erlaubt `data:`, nicht
   `blob:`); nichts geht an den Server, darum keine Ergänzung der Datenschutzerklärung. Übertragen auf ein anderes Gerät
   mit «Als Datei sichern» / «Datei laden» (JSON inkl. Fotos); weitere Beratungen des Geräts als Liste unten.
+- **Fotos beschriften** (seit 22.12.2026, Patrick: «nach 5 Monaten weiss ich nicht mehr, wo was hinkommt»): «✏️
+  Einzeichnen» bzw. Tipp aufs Foto (nach «Foto aufnehmen» automatisch) öffnet einen Vollbild-Editor für das Handy
+  (`#zeichnen`, Canvas, Pointer-Events): Leitungen mit dem Finger nachfahren (DC rot, AC blau, Daten/LAN grün gestrichelt,
+  Pfeil am Ende), Symbole antippen und setzen (`ZSYM`: Wechselrichter, Batterie, Kombi WR + Batterie z. B. GoodWe ESA,
+  Kernbohrung, Zähler, Verteilung, Wallbox, Wärmepumpe, Dose) mit eigener Beschriftung, Text; verschieben, grösser/
+  kleiner, löschen, rückgängig. Gespeichert als Vektordaten `f.anno` (0–1 relativ zum Bild) neben dem Original `f.data`
+  (bleibt bearbeitbar) plus `f.bild` (JPEG mit Zeichnung) für Vorschau und Bericht; die Legende (Gerät: Beschriftung)
+  steht unter dem Foto und im PDF. Export/Import nimmt Zeichnungen mit.
+- **Als App aufs Handy**: `www/manifest.webmanifest` (Start `/?beratung`, eigenständiges Fenster) und Icons
+  `icon-180/192/512.png`; `nginx.conf` liefert das Manifest als `application/manifest+json`. Im Browser «Zum
+  Home-Bildschirm». Achtung iPhone: Die Home-Bildschirm-App hat einen eigenen Speicher, getrennt von Safari – Beratungen
+  bei Bedarf per Datei übertragen. Offline geht der Solarcheck nicht (Bundesdaten werden live geladen).
 - **Dachflächen wählen** (seit 15.12.2026, `renderWahl`, `WAHL`): nach der Adresse zuerst nur die Karte «Dachflächen
   wählen» – zoombare Leaflet-Karte (seit 22.12.2026, `wahlMap`; Luftbild ZH bzw. swisstopo, darüber halbtransparent
   der Sonnendach-WMS `ch.bfe.solarenergie-eignung-daecher` mit allen Dächern in eigener Pane) mit den Flächen der
