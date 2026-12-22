@@ -32,16 +32,42 @@ services:
     user: "1000:1000"
     working_dir: /app
     command: python -u server.py
+    environment:
+      PYTHONPATH: /app/pakete
     read_only: true
     security_opt:
       - no-new-privileges:true
     cap_drop: [ALL]
     volumes:
       - ./api/server.py:/app/server.py:ro
+      - ./api/pakete:/app/pakete:ro      # Pillow (EXIF/GPS, Vorschaubilder); neu: docker run --rm --user 1000:1000 -e HOME=/tmp -v ./api/pakete:/p python:3.13-alpine pip install --target /p pillow
       - ./beratungen:/data
     networks:
       - proxy_default
     logging:                           # Docker-Log begrenzen: höchstens 3 × 10 MB
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # WebDAV-Eingang für Drohnenfotos vom Handy (FolderSync, seit 22.12.2026): nur hochladen, nicht löschen/überschreiben;
+  # Zugang in ./eingang.yaml (nicht im Repo, Benutzer drohne, Passwort-Hash). mypv-api ordnet die Fotos per GPS zu.
+  eingang:
+    container_name: mypv-eingang
+    image: sigoden/dufs:latest
+    restart: unless-stopped
+    user: "1000:1000"
+    command: ["-c", "/eingang.yaml"]
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    volumes:
+      - ./eingang.yaml:/eingang.yaml:ro
+      - ./beratungen/eingang:/data
+    networks:
+      - proxy_default
+    logging:
       driver: json-file
       options:
         max-size: "10m"

@@ -749,6 +749,18 @@ Luftbild, Stromertrag, Anlagengrösse (ca.), Gebäudetyp, Baujahr, Heizung, Bauz
   gelöscht), beim Öffnen einer Adresse neueren Serverstand übernehmen (`bServerLaden`, Vergleich `d.t`). Datenschutz:
   Abschnitt 6b in `energy/www/datenschutz.html` / `en/privacy.html` (Aufbewahrung bis 2 Jahre nach der Beratung);
   Fusszeile verlinkt sie. Backup: `mypv/beratungen` in `system/backup-extern.sh`, Reserve über die nächtliche rsync-Kopie.
+- **Drohnenfotos vom Handy** (seit 22.12.2026, Android): FolderSync auf dem Handy lädt neue Bilder aus dem Ordner von
+  DJI Fly per WebDAV nach `https://mypv.biber.solar/eingang/` (Container `mypv-eingang`, dufs 0.48, read-only,
+  Konfiguration `mypv/eingang.yaml` nicht im Repo: Benutzer `drohne`, Passwort-Hash; Klartext für die Einrichtung in
+  `mypv/secrets/eingang-passwort.txt`). Nur hochladen – Überschreiben und Löschen ergeben 403. Dateien landen in
+  `mypv/beratungen/eingang/` und bleiben dort (sonst lädt FolderSync sie erneut). `mypv-api` prüft alle 30 s
+  (`eingang_pruefen`): JPEG 45 s unverändert → GPS und Aufnahmezeit (Pillow in `mypv/api/pakete`, nicht im Repo,
+  neu installieren siehe `compose.yml`), Vorschau 480 px, Zuordnung zur nächsten Beratung mit `d.ort` (setzt die
+  Seite beim Speichern) im Umkreis von 250 m: Original als Hardlink, Vorschau 1600 px, Eintrag `quelle: drohne`,
+  `bericht: false`. Stand je Datei in `eingang-index.json`. Rest (ohne GPS, zu weit weg) zeigt die Seite als «📥
+  Eingang» mit Häkchen → «Hierher übernehmen» / «Ignorieren». DNG und Videos bleiben nur im Eingang-Ordner.
+  PUT der Beratung führt die Fotolisten zusammen (Server-Fotos bleiben, ausser ihre id steht in `d.geloescht`).
+  Pro Foto «im Bericht» an/aus (Drohnenfotos standardmässig aus).
 - **Fotos beschriften** (seit 22.12.2026, Patrick: «nach 5 Monaten weiss ich nicht mehr, wo was hinkommt»): «✏️
   Einzeichnen» bzw. Tipp aufs Foto (nach «Foto aufnehmen» automatisch) öffnet einen Vollbild-Editor für das Handy
   (`#zeichnen`, Canvas, Pointer-Events): Leitungen mit dem Finger nachfahren (DC rot, AC blau, Daten/LAN grün gestrichelt,

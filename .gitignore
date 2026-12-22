@@ -78,3 +78,5 @@ mypv/sb3d/lauf.log
 
 # Impulsberatungen (Kundendaten, Fotos) – mypv-api
 mypv/beratungen/
+mypv/eingang.yaml
+mypv/api/pakete/
