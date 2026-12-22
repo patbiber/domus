@@ -2231,12 +2231,14 @@
   const BKEY = "mypv-beratung:", BMODUS = "mypv-beratungsmodus", BBERATER = "mypv-berater";
   const BER = { an: false, label: null, d: {}, fotos: [] };
   let LETZT_VAR = null;
-  const FOTO_KAT = ["Haus", "Dach", "Drohne", "Dachaufbau / Hindernisse", "Zähler / Hausanschluss", "Verteilung", "Heizung / Boiler", "Leitungsweg", "Standort Wechselrichter / Speicher", "Anderes"];
+  const FOTO_KAT = ["Haus", "Dach", "Drohne", "Dachaufbau / Hindernisse", "HAK / Zähler", "HV / Verteilung", "Leitungsweg", "Standort Wechselrichter / Speicher", "Heizung / Boiler", "Ladestation", "Anderes"];
+  // Reihenfolge wie der Weg durchs Haus (Patrick 22.12.2026): Dach, HAK, HV, Heizung, Ladestation, besondere Wünsche.
+  // Schlüssel bleiben gleich (gespeicherte Beratungen), nur Gruppen und Reihenfolge sind neu.
   const BFELD = [
     ["Besuch", [
       ["datum", "Datum", "date"], ["berater", "Berater/in", "text"], ["kunde", "Kundin / Kunde", "text"],
       ["kontakt", "Telefon / E-Mail", "text"], ["anwesend", "Anwesend", "text"]]],
-    ["Gebäude und Dach", [
+    ["1 · Dach", [
       ["dachMaterial", "Dacheindeckung", "select", ["", "Tonziegel", "Betonziegel", "Faserzement (Eternit)", "Blech", "Schiefer", "Flachdach Kies", "Flachdach begrünt", "Flachdach Folie", "anderes"]],
       ["dachJahr", "Dach erneuert (Jahr)", "number"],
       ["asbest", "Asbest im Dach", "select", ["", "nein", "ja", "unklar – Probe nötig"]],
@@ -2246,31 +2248,42 @@
       ["schneefang", "Schneefang", "select", ["", "vorhanden", "nötig", "nicht nötig"]],
       ["blitz", "Blitzschutz", "select", ["", "keiner", "vorhanden – anpassen"]],
       ["statik", "Statik", "select", ["", "unkritisch", "prüfen lassen"]],
+      ["montage", "Montage", "select", ["", "Aufdach", "Indach", "Flachdach Ost-West", "Fassade"]],
+      ["geruest", "Gerüst", "select", ["", "nötig", "Teilgerüst", "nicht nötig"]],
+      ["drohne", "Drohnenflug", "select", ["", "geflogen", "Kunde nicht einverstanden", "nicht möglich (Wetter, Luftraum)"]],
       ["dachNotiz", "Bemerkungen Dach (Kamine, Dachfenster, Schatten …)", "textarea"]]],
-    ["Heizung und Warmwasser", [
+    ["2 · HAK (Hausanschlusskasten)", [
+      ["anschluss", "Ort des HAK", "text"],
+      ["sicherung", "Anschlusssicherung", "select", ["", "25 A", "32 A", "40 A", "50 A", "63 A", "80 A", "100 A und mehr"]],
+      ["zaehler", "Zählerplatz", "select", ["", "Reserve vorhanden", "voll – erweitern", "ersetzen"]],
+      ["hakNotiz", "Bemerkungen HAK", "textarea"]]],
+    ["3 · HV (Hauptverteilung)", [
+      ["verteilungEl", "Hauptverteilung", "select", ["", "Reserve vorhanden", "ohne Reserve", "ersetzen (alt / Asbest)"]],
+      ["standortWR", "Standort Wechselrichter", "text"], ["standortSP", "Standort Speicher", "text"],
+      ["leitung", "Leitungsweg DC (vom Dach zum Wechselrichter)", "text"], ["leitungM", "Leitungslänge (m)", "number"],
+      ["internet", "Internet beim Wechselrichter", "select", ["", "LAN vorhanden", "WLAN reicht", "fehlt – erschliessen"]],
+      ["elNotiz", "Bemerkungen HV", "textarea"]]],
+    ["4 · Heizung", [
       ["heizung", "Heizung heute", "select", ["", "Öl", "Gas", "Holz / Pellets", "Elektro direkt", "Elektro-Speicheröfen", "Wärmepumpe Luft", "Wärmepumpe Erdsonde", "Fernwärme", "andere"]],
       ["verteilung", "Wärmeverteilung", "select", ["", "Heizkörper", "Fussbodenheizung", "Heizkörper und Fussboden", "Einzelöfen"]],
       ["ww", "Warmwasser", "select", ["", "Elektroboiler", "mit der Heizung", "Wärmepumpenboiler", "Solarthermie"]],
       ["boiler", "Boiler (Anzahl, Liter)", "text"],
-      ["heizNotiz", "Bemerkungen Heizung", "textarea"]]],
-    ["Elektroanlage", [
-      ["anschluss", "Hausanschluss (Ort)", "text"],
-      ["sicherung", "Anschlusssicherung", "select", ["", "25 A", "32 A", "40 A", "50 A", "63 A", "80 A", "100 A und mehr"]],
-      ["zaehler", "Zählerplatz", "select", ["", "Reserve vorhanden", "voll – erweitern", "ersetzen"]],
-      ["verteilungEl", "Hauptverteilung", "select", ["", "Reserve vorhanden", "ohne Reserve", "ersetzen (alt / Asbest)"]],
-      ["internet", "Internet beim Wechselrichter", "select", ["", "LAN vorhanden", "WLAN reicht", "fehlt – erschliessen"]],
-      ["elNotiz", "Bemerkungen Elektro", "textarea"]]],
-    ["Verbrauch und Pläne", [
-      ["strom", "Stromverbrauch heute (kWh/Jahr, laut Rechnung)", "number"],
-      ["eautoKm", "E-Auto geplant (km/Jahr)", "number"],
       ["wpGeplant", "Wärmepumpe geplant", "check"],
-      ["plaene", "Weitere Pläne (Umbau, Pool, Klima …)", "textarea"]]],
-    ["Ausführung", [
-      ["montage", "Montage", "select", ["", "Aufdach", "Indach", "Flachdach Ost-West", "Fassade"]],
-      ["standortWR", "Standort Wechselrichter", "text"], ["standortSP", "Standort Speicher", "text"],
-      ["leitung", "Leitungsweg DC (vom Dach zum Wechselrichter)", "text"], ["leitungM", "Leitungslänge (m)", "number"],
-      ["geruest", "Gerüst", "select", ["", "nötig", "Teilgerüst", "nicht nötig"]],
-      ["weitere", "Weitere Arbeiten (Dachdecker, Maurer, Elektro)", "textarea"]]],
+      ["heizNotiz", "Bemerkungen Heizung", "textarea"]]],
+    ["5 · Ladestation", [
+      ["eauto", "E-Auto", "select", ["", "keines", "vorhanden", "geplant"]],
+      ["eautoKm", "Fahrleistung E-Auto (km/Jahr)", "number"],
+      ["wallbox", "Ladestation", "select", ["", "keine", "vorhanden", "geplant"]],
+      ["wallboxKw", "Ladeleistung", "select", ["", "3.7 kW", "11 kW", "22 kW"]],
+      ["wallboxOrt", "Ort der Ladestation", "text"],
+      ["ladeNotiz", "Bemerkungen Ladestation", "textarea"]]],
+    ["6 · Besondere Wünsche", [
+      ["speicherWunsch", "Speicher", "select", ["", "gewünscht", "nicht gewünscht", "offen"]],
+      ["notstrom", "Notstrom", "select", ["", "gewünscht", "nicht gewünscht", "offen"]],
+      ["optik", "Optik der Module", "select", ["", "schwarz (Full Black)", "egal", "Indach"]],
+      ["plaene", "Weitere Wünsche und Pläne (Umbau, Pool, Klima …)", "textarea"]]],
+    ["Stromverbrauch", [
+      ["strom", "Stromverbrauch heute (kWh/Jahr, laut Rechnung)", "number"]]],
     ["Fazit", [
       ["fazit", "Fazit und Empfehlung", "textarea"], ["schritte", "Nächste Schritte", "textarea"]]]
   ];
@@ -2281,7 +2294,7 @@
   // Verbrauch mit den Angaben vor Ort: gemessener Verbrauch ersetzt die Typwerte (Haushalt und heutige Elektroheizung
   // werden im Verhältnis des Modells skaliert), dazu E-Auto und eine geplante Wärmepumpe
   function verbrauchVorOrt(vb, g, surfaces) {
-    const d = BER.d, gem = Number(d.strom) || 0, km = Number(d.eautoKm) || 0;
+    const d = BER.d, gem = Number(d.strom) || 0, km = d.eauto === "keines" ? 0 : Number(d.eautoKm) || 0;
     if (!gem && !km && !d.wpGeplant) return vb;
     const v = { ...vb, quelle: [] };
     if (gem && vb.total) {
@@ -2372,7 +2385,7 @@
     if (!BER.an) return;
     $("#beratung-form").innerHTML = BFELD.map(([titel, felder]) => `<fieldset><legend>${titel}</legend><div class="b-grid">${felder.map(bFeld).join("")}</div>
       ${titel === "Fazit" ? `<button type="button" class="btn-sek" id="b-vorschlag">Vorschlag aus der Berechnung einsetzen</button>` : ""}
-      ${titel === "Verbrauch und Pläne" ? `<p class="muted" style="margin-top:8px">Diese Angaben ersetzen die Typwerte in «Varianten und Speicher» (Personenzahl dort weiterhin wählbar).</p>` : ""}</fieldset>`).join("")
+      ${titel === "Stromverbrauch" ? `<p class="muted" style="margin-top:8px">Gemessener Verbrauch, E-Auto (Ladestation) und geplante Wärmepumpe (Heizung) ersetzen die Typwerte in «Varianten und Speicher».</p>` : ""}</fieldset>`).join("")
       + `<fieldset><legend>Fotos</legend><div class="b-fotos" id="b-fotos"></div>
         <div class="b-knoepfe"><select id="b-kat" aria-label="Kategorie für neue Fotos">${FOTO_KAT.map(x => `<option>${x}</option>`).join("")}</select>
         <label class="btn-sek">📷 Foto aufnehmen<input type="file" accept="image/*" capture="environment" id="b-kamera" hidden></label>
@@ -2422,6 +2435,10 @@
     if (amp && v.kwp * 0.9 > kwAnschluss * 0.8) t.push(`Der Hausanschluss (${amp} A, ca. ${fmt(kwAnschluss, 0)} kW) ist für diese Anlagengrösse knapp: mit dem Elektrizitätswerk eine Verstärkung oder eine Begrenzung der Einspeiseleistung abklären.`);
     if (/ohne Reserve|ersetzen/.test(d.verteilungEl || "") || /voll|ersetzen/.test(d.zaehler || "")) t.push("Zählerplatz bzw. Verteilung müssen für die Anlage erweitert oder ersetzt werden.");
     if (/ja|unklar/.test(d.asbest || "")) t.push("Asbest im Dach muss vor der Montage abgeklärt bzw. saniert werden.");
+    if (d.speicherWunsch === "gewünscht" && !v.kap) t.push("Ein Speicher rechnet sich nach heutigen Annahmen nicht, erhöht aber die Unabhängigkeit vom Netz – er kann auch später nachgerüstet werden.");
+    if (d.notstrom === "gewünscht") t.push("Für Notstrom braucht es einen notstromfähigen Wechselrichter mit Speicher und eine Umschaltung in der Hauptverteilung.");
+    if (/vorhanden|geplant/.test(d.wallbox || "")) t.push(`Die Ladestation${d.wallboxKw ? " (" + d.wallboxKw + ")" : ""} sollte mit dem Solarüberschuss laden; das erhöht den Eigenverbrauch deutlich.`);
+    if (amp && amp <= 25 && d.wallboxKw === "22 kW") t.push("Eine 22-kW-Ladestation ist an einem 25-A-Anschluss zu viel: 11 kW oder Lastmanagement vorsehen.");
     if (d.absturz === "Anschlagpunkte erstellen" || d.dachzugang === "keiner") t.push("Für Montage und Unterhalt braucht es einen sicheren Dachzugang und Anschlagpunkte (Absturzsicherung).");
     const kern = Z && istKernzone(Z.zone), schutz = Z && geschuetzt(Z.schutz);
     const s = ["Zwei bis drei Offerten einholen und mit der Checkliste in diesem Bericht vergleichen (Preis pro kWp, Komponenten, Leistungsumfang).",
@@ -2485,19 +2502,21 @@
       ["Eigenverbrauch", fmt(v.eigenQ * 100) + " %"], ["Kosten netto", r(v.netto, 500) + " Fr."], ["Break-even", isFinite(v.amort) ? v.amort + " Jahre" : "> " + A.jahrePV + " J."]]
       .map(([t, x]) => `<div><small>${t}</small><b>${x}</b></div>`).join("")}</div><p class="muted">Variante «Wirtschaftlich ideal» – Details in Kapitel «Solaranlage».</p>` : "";
     const fazit = kap(h("Fazit und weiteres Vorgehen"), (bHat("fazit") ? `<p>${bW("fazit")}</p>` : "") + kennz + (bHat("schritte") ? `<h3>Nächste Schritte</h3><p>${bW("schritte")}</p>` : ""));
-    const geb = kap(h("Gebäude und Dach"), `<div class="b-2"><div><h3>Gebäuderegister</h3><dl class="facts">${bKlon("#facts")}</dl></div><div><h3>Vor Ort</h3>${bTabelle(bF("Gebäude und Dach"))}</div></div>`);
-    const heiz = kap(h("Heizung und Warmwasser"), bTabelle(bF("Heizung und Warmwasser")));
-    const el = kap(h("Elektroanlage"), bTabelle(bF("Elektroanlage")));
+    const geb = kap(h("Gebäude und Dach"), `<div class="b-2"><div><h3>Gebäuderegister</h3><dl class="facts">${bKlon("#facts")}</dl></div><div><h3>Vor Ort</h3>${bTabelle(bF("1 · Dach"))}</div></div>`);
+    const el = kap(h("Hausanschluss und Hauptverteilung"), `<div class="b-2"><div><h3>HAK</h3>${bTabelle(bF("2 · HAK (Hausanschlusskasten)"))}</div><div><h3>HV</h3>${bTabelle(bF("3 · HV (Hauptverteilung)"))}</div></div>`);
+    const heiz = kap(h("Heizung"), bTabelle(bF("4 · Heizung")));
+    const lade = kap(h("Ladestation"), bTabelle(bF("5 · Ladestation")));
+    const wunsch = kap(h("Besondere Wünsche"), bTabelle(bF("6 · Besondere Wünsche")));
     const verb = kap(h("Stromverbrauch"), vb ? `<table class="b-tab"><tr><th>Haushalt${vb.eauto ? " inkl. E-Auto" : ""}</th><td>${r(vb.haushalt, 100)} kWh/Jahr</td></tr>
       ${vb.heizStrom ? `<tr><th>${vb.wp ? "Wärmepumpe" : "Elektroheizung"}</th><td>${r(vb.heizStrom, 100)} kWh/Jahr</td></tr>` : ""}
       <tr><th>Total</th><td><b>${r(vb.total, 100)} kWh/Jahr</b></td></tr><tr><th>Grundlage</th><td>${esc(vb.quelle || "Typwerte BFE (Personenzahl bzw. Wohnungen) und Heizung laut Gebäuderegister")}</td></tr></table>
-      ${bHat("plaene") ? `<p><b>Weitere Pläne:</b> ${bW("plaene")}</p>` : ""}` : `<p class="muted">Nicht berechnet.</p>`);
+` : `<p class="muted">Nicht berechnet.</p>`);
     const modell = $("#modell svg") && !$("#modell-karte").hidden ? `<div class="b-bild">${$("#modell").innerHTML}</div><p class="muted">${bKlon("#modell-text")}</p>` : "";
     const luft = $("#ortho-img") && $("#ortho-img").src ? `<div class="b-ortho ortho-bild">${bKlon(document.querySelector(".ortho-bild"))}</div><p class="muted">${esc($("#ortho-quelle").textContent)}</p>` : "";
     const pv = kap(h("Solaranlage"), `<div class="b-kpis">${[["Ertrag gewählte Flächen", $("#k-yield").textContent + " kWh/Jahr"], ["Anlagengrösse", $("#k-kwp").textContent + " kWp"], ["Dachfläche", $("#k-area").textContent + " m²"]].map(([t, x]) => `<div><small>${t}</small><b>${x}</b></div>`).join("")}</div>
       ${modell}<div class="${luft ? "b-pv" : ""}">${luft ? `<div>${luft}</div>` : ""}<div><h3>Dachflächen</h3>${bKlon($("#t-roofs").closest("table").parentElement)}</div></div>
       <h3>Varianten und Speicher</h3>${bKlon("#varianten")}`);
-    const ausf = kap(h("Ausführung"), bTabelle(bF("Ausführung")) + bKlon("#planung"));
+    const ausf = kap(h("Planung und Ausführung"), bKlon("#planung"));
     const bew = kap(h("Bewilligung, Denkmal und Ortsbild"), `<div class="b-2"><div><h3>Bauzone</h3>${bKlon("#zone")}</div><div><h3>Denkmal und Ortsbild</h3>${bKlon("#schutz")}</div></div>`);
     const foerd = kap(h("Förderung und Strompreis"), `<div class="b-2"><div><h3>Förderung vom Bund</h3>${bKlon("#foerderung")}</div><div><h3>Elektrizitätswerk</h3>${bKlon("#ew")}</div></div>`);
     const check = kap(h("Checkliste für Offerten"), `<p>Eine vollständige Offerte enthält mindestens:</p><ul class="b-check">${bCheckliste.map(x => `<li>${x}</li>`).join("")}</ul>`);
@@ -2506,7 +2525,7 @@
     const links = kap(h("Links"), `<ul>${bLinks.map(([t, u]) => `<li>${t}: <a href="${u}">${u.replace("https://", "")}</a></li>`).join("")}</ul>`);
     const fuss = `<p class="note">Dieser Bericht ist eine Impulsberatung: Die Werte sind Richtwerte aus öffentlichen Daten des Bundes und den Angaben vor Ort und ersetzen weder Offerte noch Detailplanung. Erstellt mit dem Solarcheck mypv.biber.solar · Biber Energy Network · biber.solar</p>`;
     const b = $("#bericht");
-    b.innerHTML = kopf + fazit + geb + heiz + el + verb + pv + ausf + bew + foerd + check + fotos + links + fuss;
+    b.innerHTML = kopf + fazit + geb + el + heiz + lade + wunsch + verb + pv + ausf + bew + foerd + check + fotos + links + fuss;
     return b;
   }
 

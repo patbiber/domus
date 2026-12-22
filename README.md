@@ -725,7 +725,10 @@ Luftbild, Stromertrag, Anlagengrösse (ca.), Gebäudetyp, Baujahr, Heizung, Bauz
   erweitern): Link «Beratungsmodus (für Berater)» in der Fusszeile oder `?beratung` in der URL schaltet die Karte
   «Impulsberatung vor Ort» ein (bleibt im Gerät eingeschaltet, `localStorage mypv-beratungsmodus`). Formular `BFELD`:
   Besuch, Gebäude und Dach, Heizung und Warmwasser, Elektroanlage (Anschlusssicherung, Zählerplatz, Verteilung,
-  Internet), Verbrauch und Pläne, Ausführung, Fazit; Fotos (Kamera oder Datei, Kategorie und Legende, verkleinert auf
+  Internet), Verbrauch und Pläne, Ausführung, Fazit – seit 22.12.2026 in der Reihenfolge des Wegs durchs Haus (Patrick):
+  1 Dach (inkl. Montage, Gerüst, Drohnenflug), 2 HAK, 3 HV (Standort WR/Speicher, Leitungsweg, Internet), 4 Heizung
+  (inkl. WP geplant), 5 Ladestation (E-Auto, km, Wallbox, Leistung), 6 besondere Wünsche (Speicher, Notstrom, Optik),
+  Stromverbrauch, Fazit; Bericht-Kapitel und Fotokategorien in derselben Reihenfolge; Fotos (Kamera oder Datei, Kategorie und Legende, verkleinert auf
   1600 px JPEG). Gemessener Verbrauch, geplantes E-Auto (0.18 kWh/km) und geplante Wärmepumpe ersetzen in den Varianten
   die Typwerte (`verbrauchVorOrt`, gemessener Wert im Verhältnis Haushalt/Heizung des Modells aufgeteilt). «Vorschlag
   aus der Berechnung einsetzen» schreibt Fazit und nächste Schritte aus «Wirtschaftlich ideal», Elektro-, Asbest- und
