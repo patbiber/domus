@@ -197,6 +197,77 @@
   .leaflet-popup-content{font:13px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;margin:12px 14px}
   .leaflet-popup-content b{font-size:14px}
 
+  /* Beratungsmodus (Impulsberatung vor Ort) */
+  .beratung{margin-top:16px;border:2px solid var(--blue)}
+  .beratung fieldset{border:0;border-top:1px solid var(--line);margin:0;padding:14px 0 6px}
+  .beratung legend{font-weight:700;font-size:16px;padding:0 8px 0 0}
+  .b-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px 14px}
+  .b-feld{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+  .b-feld.breit{grid-column:1/-1}
+  .b-feld.check{flex-direction:row-reverse;justify-content:flex-end;align-items:center;gap:8px;color:var(--ink);font-size:14px}
+  .b-feld input,.b-feld select,.b-feld textarea{font:inherit;font-size:15px;color:var(--ink);padding:9px 10px;border:1.5px solid var(--line);border-radius:10px;background:#fff;width:100%}
+  .b-feld input[type=checkbox]{width:20px;height:20px;accent-color:var(--blue)}
+  .b-feld textarea{resize:vertical}
+  .b-feld :focus{outline:0;border-color:var(--blue)}
+  .b-knoepfe{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+  .b-knoepfe select{font:inherit;font-size:14px;padding:8px;border:1.5px solid var(--line);border-radius:10px}
+  .b-knoepfe .btn{border:0;cursor:pointer;font:inherit;font-weight:700}
+  .b-fotos{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+  .b-fotos figure{margin:0;display:flex;flex-direction:column;gap:6px}
+  .b-fotos img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;background:var(--bg)}
+  .b-fotos input,.b-fotos select{font:inherit;font-size:13px;padding:6px 8px;border:1.5px solid var(--line);border-radius:8px}
+  .b-fotos button{align-self:flex-start;padding:4px 10px}
+  #b-liste ul{margin:0;padding-left:20px;font-size:14px}
+  #b-status{font-size:13px;color:var(--green);margin:8px 0 0}
+  #bericht{display:none}
+  @media print{
+    body.drucke-bericht>*:not(#bericht){display:none!important}
+    body.drucke-bericht{background:#fff}
+    body.drucke-bericht #bericht{display:block;font-size:10.5pt;color:var(--ink)}
+    @page{size:A4;margin:14mm 13mm}
+    #bericht *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    #bericht h1{font-size:20pt;margin:14px 0 2px;letter-spacing:-.01em}
+    #bericht h2{font-size:14pt;color:var(--blue);border-bottom:2px solid var(--blue);padding-bottom:3px;margin:22px 0 10px;break-after:avoid}
+    #bericht h3{font-size:10pt;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:12px 0 6px;break-after:avoid}
+    #bericht .b-kopf{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding-bottom:10px}
+    #bericht .b-kopf>svg{display:none}
+    #bericht .b-kopf small{display:block;color:var(--muted);font-weight:400}
+    #bericht .b-titel{text-align:right}
+    #bericht .b-kap{break-inside:auto}
+    #bericht .b-2{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+    #bericht .b-2>*{min-width:0}
+    #bericht table{font-size:8.5pt;width:100%}
+    #bericht .tscroll{overflow:visible;margin:0}
+    #bericht th{letter-spacing:0;font-size:7pt;padding:0 3px 5px;hyphens:auto}
+    #bericht td{padding:4px 3px}
+    #bericht td small,#bericht td br+small{font-size:7pt}
+    #bericht .b-pv{display:grid;grid-template-columns:6.5cm 1fr;gap:14px;align-items:start}
+    #bericht .b-pv>*{min-width:0}
+    #bericht .b-tab{width:100%;border-collapse:collapse}
+    #bericht .b-tab th{width:42%;text-transform:none;letter-spacing:0;font-size:9pt;color:var(--muted);font-weight:600;padding:4px 8px 4px 0;border-bottom:1px solid var(--line);vertical-align:top}
+    #bericht .b-tab td{padding:4px 0;border-bottom:1px solid var(--line)}
+    #bericht .b-meta{margin-top:10px}
+    #bericht .b-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+    #bericht .b-kpis div{background:var(--blue-l);border-radius:8px;padding:8px 10px}
+    #bericht .b-kpis small{display:block;color:var(--muted);font-size:8.5pt}
+    #bericht .b-kpis b{font-size:13pt}
+    #bericht .b-bild{max-width:14cm;margin:0 auto}
+    #bericht .b-bild svg{width:100%;height:auto;display:block;break-inside:avoid}
+    #bericht .b-ortho{position:relative;aspect-ratio:1;width:100%;border-radius:8px;overflow:hidden}
+    #bericht .b-ortho img,#bericht .b-ortho svg{position:absolute;inset:0;width:100%;height:100%}
+    #bericht .hide-m{display:table-cell!important}
+    #bericht tr,#bericht .reco,#bericht figure,#bericht svg,#bericht dl{break-inside:avoid}
+    #bericht .reco{padding:8px 12px;margin-bottom:8px}
+    #bericht .reco p{font-size:9.5pt}
+    #bericht .b-check li{margin:3px 0}
+    #bericht .b-fotogrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    #bericht .b-fotogrid figure{margin:0}
+    #bericht .b-fotogrid img{width:100%;max-height:8cm;object-fit:contain;border-radius:6px;display:block}
+    #bericht .b-fotogrid figcaption{font-size:9pt;color:var(--muted);margin-top:3px}
+    #bericht a{color:var(--blue);text-decoration:none}
+    #bericht .note{font-size:8pt}
+  }
+
   @media (max-width:860px){
     .g-main,.g-2,.g-3{grid-template-columns:1fr}
     #map{min-height:300px}
@@ -371,6 +442,20 @@
       <div id="planung"></div>
     </div>
 
+    <div class="card beratung" id="beratung-karte" hidden>
+      <h3>Impulsberatung vor Ort</h3>
+      <p class="muted">Angaben vom Besuch erfassen und als Bericht (PDF) abgeben. Alles bleibt <b>nur auf diesem Gerät</b> gespeichert – nichts wird hochgeladen. Für ein anderes Gerät «Als Datei sichern» und dort laden.</p>
+      <div id="beratung-form"></div>
+      <div class="b-knoepfe" style="margin-top:16px">
+        <button type="button" class="btn" id="b-pdf">📄 Bericht als PDF</button>
+        <button type="button" class="btn-sek" id="b-export">💾 Als Datei sichern</button>
+        <label class="btn-sek">📂 Datei laden<input type="file" accept=".json,application/json" id="b-import" hidden></label>
+        <button type="button" class="btn-sek" id="b-loeschen">🗑 Beratung löschen</button>
+      </div>
+      <p id="b-status"></p>
+      <div id="b-liste" style="margin-top:12px"></div>
+    </div>
+
     <div class="cta">
       <div>
         <h3>Wollen Sie es genau wissen?</h3>
@@ -386,10 +471,12 @@
 
 <footer>
   <div class="wrap">
-    <span>© Biber Energy Network · <a href="https://biber.solar">biber.solar</a></span>
+    <span>© Biber Energy Network · <a href="https://biber.solar">biber.solar</a> · <a href="?beratung" id="b-modus">Beratungsmodus (für Berater)</a></span>
     <span>Daten: BFE Sonnendach.ch · BFS GWR · ElCom · ARE · geodienste.ch · GIS-ZH · swisstopo</span>
   </div>
 </footer>
+
+<div id="bericht"></div>
 
 <script src="vendor/leaflet/leaflet.js?v=1.9.4"></script>
 <script>
@@ -788,6 +875,11 @@
     $("#r-sub").textContent = [g && g.ggdename, g && g.gdekt, g && g.egid ? "EGID " + g.egid : null].filter(Boolean).join(" · ");
     // Zuerst Dachflächen wählen (Vorschlag: gut geeignete), gerechnet wird erst nach «OK»
     WAHL = vorschlag(surfaces);
+    if (BER.an) {   // Beratungsmodus: gespeicherte Angaben und Dachwahl dieser Adresse zurückholen
+      bLaden(label);
+      const w = new Set(BER.d.wahl || []), s = surfaces.filter(x => w.has(String(flKey(x.a))));
+      if (s.length) WAHL = new Set(s.map(x => x.a));
+    }
     AUSWAHL = { label, a, E, N, surfaces, g, zone, ew, schutz };
     $("#nach-wahl").hidden = true;
     renderWahl(surfaces, a, zone && zone.kanton, false);
@@ -951,6 +1043,8 @@
     $("#cta").href = `mailto:info@biber.solar?subject=${encodeURIComponent("Solarcheck " + label)}&body=${body}`;
 
     $("#nach-wahl").hidden = false;
+    bZeigen();
+    bSpeichern();
     setTimeout(() => { fitMap(); $("#nach-wahl").scrollIntoView({ behavior: "smooth", block: "start" }); }, 80);
   }
 
@@ -1099,6 +1193,10 @@
   const annuitaet = n => A.zins / (1 - Math.pow(1 + A.zins, -n));
 
   function verbrauch(g, surfaces) {
+    const vb = verbrauchModell(g, surfaces);
+    return BER.an ? verbrauchVorOrt(vb, g, surfaces) : vb;
+  }
+  function verbrauchModell(g, surfaces) {
     const whg = g ? Number(g.ganzwhg) || 0 : 0;
     const haushalt = whg > 1 ? whg * A.hhWhg : A.hhBFE[A.personen][1];
     const e = g ? Number(g.genh1) : null, gen = g ? Number(g.gwaerzh1) : null;
@@ -1228,6 +1326,7 @@
     let ideal = null;
     for (const k of schritte) { const v = besterSpeicher(belegen(k)); if (v && (!ideal || v.gewinn > ideal.gewinn)) ideal = v; }
     const ganz = gut.length ? bewerten(gut, vb, 0, preis, st) : null;
+    LETZT_VAR = { ideal, ganz, vb };
     let ganzSp = gut.length ? besterSpeicher(gut) : null, faust = false;
     if (ganzSp && !ganzSp.kap) {   // lohnt sich keiner: Faustregel ≈ 1 kWh pro 1 000 kWh Jahresverbrauch zeigen
       const k = A.speicher.filter(x => x > 0).reduce((b, x) => Math.abs(x - vb.total / 1000) < Math.abs(b - vb.total / 1000) ? x : b, 5);
@@ -1247,7 +1346,7 @@
       : `Ein Speicher bringt bei den heutigen Annahmen keinen wirtschaftlichen Vorteil; er erhöht vor allem die Unabhängigkeit vom Netz.`;
     el.innerHTML = `
       <dl class="facts" style="margin-bottom:16px">
-        <dt>Geschätzter Verbrauch</dt><dd>${fmt(Math.round(vb.total / 100) * 100)} kWh/Jahr
+        <dt>${vb.quelle ? "Verbrauch" : "Geschätzter Verbrauch"}</dt><dd>${fmt(Math.round(vb.total / 100) * 100)} kWh/Jahr${vb.quelle ? `<small>${esc(vb.quelle)}</small>` : ""}
           <small>Haushalt ${fmt(Math.round(vb.haushalt / 100) * 100)} kWh ${vb.mfh ? `(${vb.mfh} Wohnungen à ${fmt(A.hhWhg)} kWh, BFE-Wert 2 Personen)` : `(<select id="personen" aria-label="Personen im Haushalt">${[1, 2, 3, 4, 5].map(p => `<option value="${p}"${p === A.personen ? " selected" : ""}>${p === 5 ? "5+" : p} Pers.</option>`).join("")}</select> Einfamilienhaus, BFE)`}${vb.wp ? ` · Wärmepumpe ${fmt(Math.round(vb.heizStrom / 100) * 100)} kWh (${vb.sole ? "Erdsonde" : "Luft"}, Wärmebedarf ca. ${fmt(Math.round(vb.waerme / 1000))} MWh)` : vb.direkt ? ` · Elektroheizung ${fmt(Math.round(vb.heizStrom / 100) * 100)} kWh` : ""}</small></dd>
         <dt>Strompreis</dt><dd>${fmt(preis, 1)} Rp./kWh <small>Bezug ab Netz, ElCom</small></dd>
         <dt>Einspeisung</dt><dd>${ref ? `Ø ${fmt(ref.einSatz, 1)} Rp./kWh` : "–"} <small>Marktpreis je Quartal ${RMP.jahr} (${RMP.q.map(x => fmt(x, 1)).join(" / ")} Rp.), im Sommer aufgestockt auf die Minimalvergütung von ${ref ? fmt(ref.minSatz, 1) : RUECK_MIN} Rp. – <a href="${DYNAV_INFO}" target="_blank" rel="noopener">so funktioniert die dynamische Abnahmevergütung (Swissolar)</a></small></dd>
@@ -1265,13 +1364,14 @@
       </table></div>
       ${ideal ? breakEvenChart(ideal) : ""}
       <p class="muted" style="margin-top:12px">${sp}${ideal && ideal.gewinn < 0 ? " Weil eingespeister Strom wenig einbringt, rechnet sich eine grosse Anlage hier nur knapp; mehr Eigenverbrauch (Wärmepumpe, E-Auto, Speicher mit Steuerung nach Börsenpreis) verbessert die Rechnung deutlich." : ""}</p>
-      <p class="note">Grobe Schätzung, ersetzt keine Offerte: Verbrauch aus Personen bzw. Wohnungszahl (BFE-Typwerte) und Heizung (Gebäuderegister, Wärmebedarf Sonnendach), Stundensimulation mit typischen Tagen je Monat. Kosten ca. ${fmt(A.pvFix)} Fr. + ${fmt(A.pvProKwp)} Fr./kWp für PV und ${fmt(A.spFix)} Fr. + ${A.spProKwh} Fr./kWh für Speicher, abzüglich Einmalvergütung; ${A.zins * 100} % Zins, ${A.jahrePV} Jahre PV, ${A.jahreSP} Jahre Speicher, Unterhalt ${A.betrieb * 100} % pro Jahr. «Wirtschaftlich ideal» = höchster jährlicher Ertrag nach Kapital- und Unterhaltskosten. Break-even: Jahr, in dem die Einsparungen die Investition nach Förderung und Steuern decken (Strompreise wie heute, ${A.degradation * 100} % Ertragsverlust pro Jahr, Speicherersatz nach ${A.jahreSP} Jahren, ohne Zins). Steuerabzug nach Swissolar-Merkblatt Nr. 9; die Steuer auf eingespeisten Strom ist nicht eingerechnet. Mit der Abschaffung des Eigenmietwerts entfällt der Abzug ab 2029 bei der Bundessteuer; die Kantone dürfen ihn bis 2050 weiterführen – wer bis Ende 2028 baut und bezahlt, ist auf der sicheren Seite. E-Auto nicht eingerechnet.</p>`;
+      <p class="note">Grobe Schätzung, ersetzt keine Offerte: Verbrauch ${vb.quelle ? "aus den Angaben vor Ort (gemessener Verbrauch im Verhältnis Haushalt/Heizung des Modells aufgeteilt)" : "aus Personen bzw. Wohnungszahl (BFE-Typwerte) und Heizung (Gebäuderegister, Wärmebedarf Sonnendach)"}, Stundensimulation mit typischen Tagen je Monat. Kosten ca. ${fmt(A.pvFix)} Fr. + ${fmt(A.pvProKwp)} Fr./kWp für PV und ${fmt(A.spFix)} Fr. + ${A.spProKwh} Fr./kWh für Speicher, abzüglich Einmalvergütung; ${A.zins * 100} % Zins, ${A.jahrePV} Jahre PV, ${A.jahreSP} Jahre Speicher, Unterhalt ${A.betrieb * 100} % pro Jahr. «Wirtschaftlich ideal» = höchster jährlicher Ertrag nach Kapital- und Unterhaltskosten. Break-even: Jahr, in dem die Einsparungen die Investition nach Förderung und Steuern decken (Strompreise wie heute, ${A.degradation * 100} % Ertragsverlust pro Jahr, Speicherersatz nach ${A.jahreSP} Jahren, ohne Zins). Steuerabzug nach Swissolar-Merkblatt Nr. 9; die Steuer auf eingespeisten Strom ist nicht eingerechnet. Mit der Abschaffung des Eigenmietwerts entfällt der Abzug ab 2029 bei der Bundessteuer; die Kantone dürfen ihn bis 2050 weiterführen – wer bis Ende 2028 baut und bezahlt, ist auf der sicheren Seite. ${vb.eauto ? `E-Auto eingerechnet (${EAUTO_KWH_KM} kWh/km, Laden gleichmässig übers Jahr).` : "E-Auto nicht eingerechnet."}</p>`;
     const sel = $("#steuersatz");
     if (sel) sel.addEventListener("change", () => { A.steuerSatz = Number(sel.value); renderVarianten(surfaces, g, ew); });
     const pers = $("#personen");
     if (pers) pers.addEventListener("change", () => { A.personen = Number(pers.value); renderVarianten(surfaces, g, ew); });
     try { render3D(surfaces, g, ideal); } catch (e) { console.warn("3D-Entwurf", e); $("#modell-karte").hidden = true; DACH3D = null; }
     try { renderPlanung(g, ideal, vb); } catch (e) { console.warn("Planung", e); }
+    bSpeichern();
   }
 
   /* ---------- Planung und Ablauf: Hinweise aus Dach, Baujahr und Anlagengrösse (Solarteur-Skript Patrick) ---------- */
@@ -1393,7 +1493,7 @@
     $("#planung").innerHTML = h.map(([c, t, p]) => `<div class="reco ${c}"><h4>${esc(t)}</h4><p>${p}</p></div>`).join("")
       + wpHtml + `<h4 style="margin:18px 0 8px">So geht es weiter</h4><ol class="ablauf">${ablauf.map(([t, x]) => `<li><b>${t}</b> – ${x}</li>`).join("")}</ol>
       <p class="note">Hinweise nach Normen und Praxis (SIA 232, NIN, NIV, EKAS/Suva, Energiegesetz); ersetzen keine Abklärung vor Ort.</p>`;
-    const neu = () => { HEIZVB = { menge: Math.max(0, Number($("#heizvb").value) || 0), art: $("#heizart").value, ww: $("#heizww").value }; renderPlanung(g, ideal, vb); };
+    const neu = () => { HEIZVB = { menge: Math.max(0, Number($("#heizvb").value) || 0), art: $("#heizart").value, ww: $("#heizww").value }; renderPlanung(g, ideal, vb); bSpeichern(); };
     ["#heizvb", "#heizart", "#heizww"].forEach(id => $(id).addEventListener("change", neu));
   }
 
@@ -2084,6 +2184,372 @@
     }
     fitMap();
   }
+
+  /* ---------- Impulsberatung vor Ort (Beratungsmodus, seit 22.12.2026) ---------- */
+  // Für Berater auf dem Tablet: Vor-Ort-Angaben und Fotos erfassen, Bericht als PDF (Drucken → «Als PDF sichern»).
+  // Alles bleibt im Gerät: Formular in localStorage (ein Schlüssel je Adresse), Fotos verkleinert als data-URL in
+  // IndexedDB. Nichts geht an den Server. Einschalten: Link «Beratungsmodus» in der Fusszeile oder ?beratung in der URL.
+  const BKEY = "mypv-beratung:", BMODUS = "mypv-beratungsmodus", BBERATER = "mypv-berater";
+  const BER = { an: false, label: null, d: {}, fotos: [] };
+  let LETZT_VAR = null;
+  const FOTO_KAT = ["Haus", "Dach", "Dachaufbau / Hindernisse", "Zähler / Hausanschluss", "Verteilung", "Heizung / Boiler", "Leitungsweg", "Standort Wechselrichter / Speicher", "Anderes"];
+  const BFELD = [
+    ["Besuch", [
+      ["datum", "Datum", "date"], ["berater", "Berater/in", "text"], ["kunde", "Kundin / Kunde", "text"],
+      ["kontakt", "Telefon / E-Mail", "text"], ["anwesend", "Anwesend", "text"]]],
+    ["Gebäude und Dach", [
+      ["dachMaterial", "Dacheindeckung", "select", ["", "Tonziegel", "Betonziegel", "Faserzement (Eternit)", "Blech", "Schiefer", "Flachdach Kies", "Flachdach begrünt", "Flachdach Folie", "anderes"]],
+      ["dachJahr", "Dach erneuert (Jahr)", "number"],
+      ["asbest", "Asbest im Dach", "select", ["", "nein", "ja", "unklar – Probe nötig"]],
+      ["unterdach", "Unterdach", "select", ["", "vorhanden, gut", "vorhanden, alt", "keines"]],
+      ["dachzugang", "Dachausstieg", "select", ["", "vorhanden", "keiner"]],
+      ["absturz", "Absturzsicherung", "select", ["", "Anschlagpunkte vorhanden", "Anschlagpunkte erstellen", "Gerüst nötig", "Brüstung (Flachdach)"]],
+      ["schneefang", "Schneefang", "select", ["", "vorhanden", "nötig", "nicht nötig"]],
+      ["blitz", "Blitzschutz", "select", ["", "keiner", "vorhanden – anpassen"]],
+      ["statik", "Statik", "select", ["", "unkritisch", "prüfen lassen"]],
+      ["dachNotiz", "Bemerkungen Dach (Kamine, Dachfenster, Schatten …)", "textarea"]]],
+    ["Heizung und Warmwasser", [
+      ["heizung", "Heizung heute", "select", ["", "Öl", "Gas", "Holz / Pellets", "Elektro direkt", "Elektro-Speicheröfen", "Wärmepumpe Luft", "Wärmepumpe Erdsonde", "Fernwärme", "andere"]],
+      ["verteilung", "Wärmeverteilung", "select", ["", "Heizkörper", "Fussbodenheizung", "Heizkörper und Fussboden", "Einzelöfen"]],
+      ["ww", "Warmwasser", "select", ["", "Elektroboiler", "mit der Heizung", "Wärmepumpenboiler", "Solarthermie"]],
+      ["boiler", "Boiler (Anzahl, Liter)", "text"],
+      ["heizNotiz", "Bemerkungen Heizung", "textarea"]]],
+    ["Elektroanlage", [
+      ["anschluss", "Hausanschluss (Ort)", "text"],
+      ["sicherung", "Anschlusssicherung", "select", ["", "25 A", "32 A", "40 A", "50 A", "63 A", "80 A", "100 A und mehr"]],
+      ["zaehler", "Zählerplatz", "select", ["", "Reserve vorhanden", "voll – erweitern", "ersetzen"]],
+      ["verteilungEl", "Hauptverteilung", "select", ["", "Reserve vorhanden", "ohne Reserve", "ersetzen (alt / Asbest)"]],
+      ["internet", "Internet beim Wechselrichter", "select", ["", "LAN vorhanden", "WLAN reicht", "fehlt – erschliessen"]],
+      ["elNotiz", "Bemerkungen Elektro", "textarea"]]],
+    ["Verbrauch und Pläne", [
+      ["strom", "Stromverbrauch heute (kWh/Jahr, laut Rechnung)", "number"],
+      ["eautoKm", "E-Auto geplant (km/Jahr)", "number"],
+      ["wpGeplant", "Wärmepumpe geplant", "check"],
+      ["plaene", "Weitere Pläne (Umbau, Pool, Klima …)", "textarea"]]],
+    ["Ausführung", [
+      ["montage", "Montage", "select", ["", "Aufdach", "Indach", "Flachdach Ost-West", "Fassade"]],
+      ["standortWR", "Standort Wechselrichter", "text"], ["standortSP", "Standort Speicher", "text"],
+      ["leitung", "Leitungsweg DC (vom Dach zum Wechselrichter)", "text"], ["leitungM", "Leitungslänge (m)", "number"],
+      ["geruest", "Gerüst", "select", ["", "nötig", "Teilgerüst", "nicht nötig"]],
+      ["weitere", "Weitere Arbeiten (Dachdecker, Maurer, Elektro)", "textarea"]]],
+    ["Fazit", [
+      ["fazit", "Fazit und Empfehlung", "textarea"], ["schritte", "Nächste Schritte", "textarea"]]]
+  ];
+  const EAUTO_KWH_KM = 0.18;          // kWh pro km inkl. Ladeverluste
+  const bF = titel => BFELD.find(x => x[0] === titel)[1];
+  const bLeer = () => ({ datum: new Date().toISOString().slice(0, 10), berater: localStorage.getItem(BBERATER) || "" });
+
+  // Verbrauch mit den Angaben vor Ort: gemessener Verbrauch ersetzt die Typwerte (Haushalt und heutige Elektroheizung
+  // werden im Verhältnis des Modells skaliert), dazu E-Auto und eine geplante Wärmepumpe
+  function verbrauchVorOrt(vb, g, surfaces) {
+    const d = BER.d, gem = Number(d.strom) || 0, km = Number(d.eautoKm) || 0;
+    if (!gem && !km && !d.wpGeplant) return vb;
+    const v = { ...vb, quelle: [] };
+    if (gem && vb.total) {
+      const f = gem / vb.total;
+      v.hhMon = vb.hhMon.map(x => x * f); v.heizMon = vb.heizMon.map(x => x * f);
+      v.haushalt = vb.haushalt * f; v.heizStrom = vb.heizStrom * f;
+      v.quelle.push(`heute ${fmt(gem)} kWh laut Rechnung`);
+    }
+    if (d.wpGeplant && !vb.wp) {
+      const w = verbrauchModell({ ...(g || {}), gwaerzh1: 7410, genh1: 7501 }, surfaces);
+      v.heizMon = w.heizMon; v.heizStrom = w.heizStrom; v.wp = true; v.direkt = false; v.waerme = w.waerme; v.wpNeu = true;
+      v.quelle.push(`neue Wärmepumpe ca. ${fmt(Math.round(w.heizStrom / 100) * 100)} kWh${vb.direkt ? " (ersetzt die Elektroheizung)" : ""}`);
+    }
+    if (km) {
+      const e = km * EAUTO_KWH_KM;
+      v.hhMon = v.hhMon.map((x, i) => x + e * TAGE[i] / 365); v.haushalt += e; v.eauto = e;
+      v.quelle.push(`E-Auto ${fmt(km)} km ≈ ${fmt(Math.round(e / 100) * 100)} kWh`);
+    }
+    v.total = v.haushalt + v.heizStrom;
+    v.quelle = "Angaben vor Ort: " + v.quelle.join(", ");
+    return v;
+  }
+
+  function bLaden(label) {
+    BER.label = label; BER.fotos = [];
+    try { BER.d = JSON.parse(localStorage.getItem(BKEY + label)) || bLeer(); } catch (e) { BER.d = bLeer(); }
+    if (BER.d.personen) A.personen = BER.d.personen;
+    if (BER.d.steuerSatz != null) A.steuerSatz = BER.d.steuerSatz;
+    if (BER.d.heizvb) HEIZVB = BER.d.heizvb;
+  }
+  // Gespeichert wird erst, wenn im Formular etwas erfasst wurde (sonst entstünde für jede angeschaute Adresse ein Eintrag)
+  function bSpeichern() {
+    if (!BER.an || !BER.label || !BER.d.t) return;
+    Object.assign(BER.d, { t: Date.now(), wahl: [...WAHL].map(a => String(flKey(a))), personen: A.personen, steuerSatz: A.steuerSatz, heizvb: HEIZVB });
+    try { localStorage.setItem(BKEY + BER.label, JSON.stringify(BER.d)); } catch (e) { bMeldung("Speichern fehlgeschlagen: " + e.message); return; }
+    if (BER.d.berater) localStorage.setItem(BBERATER, BER.d.berater);
+    const s = $("#b-status"); if (s) s.textContent = "Gespeichert auf diesem Gerät · " + new Date().toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit" });
+  }
+  const bMeldung = t => { const s = $("#b-status"); if (s) s.textContent = t; };
+
+  let bDB = null;
+  function bDb() {
+    return bDB || (bDB = new Promise((ok, err) => {
+      const r = indexedDB.open("mypv-beratung", 1);
+      r.onupgradeneeded = () => r.result.createObjectStore("fotos", { keyPath: "id" });
+      r.onsuccess = () => ok(r.result); r.onerror = () => err(r.error);
+    }));
+  }
+  async function bTx(mode, f) {
+    const db = await bDb();
+    return new Promise((ok, err) => { const t = db.transaction("fotos", mode), r = f(t.objectStore("fotos"));
+      t.oncomplete = () => ok(r && r.result); t.onerror = () => err(t.error); });
+  }
+  const bFotosVon = async label => ((await bTx("readonly", s => s.getAll())) || []).filter(f => f.label === label).sort((a, b) => a.t - b.t);
+  const bFotoPut = f => bTx("readwrite", s => s.put(f));
+  const bFotoWeg = id => bTx("readwrite", s => s.delete(id));
+
+  // Foto lesen (FileReader → data-URL; blob:-URLs verbietet die CSP) und auf max. 1600 px verkleinern
+  function bVerkleinern(file, max = 1600) {
+    return new Promise((ok, err) => {
+      const fr = new FileReader();
+      fr.onerror = () => err(new Error("Datei nicht lesbar"));
+      fr.onload = () => { const img = new Image();
+        img.onerror = () => err(new Error("Kein Bild"));
+        img.onload = () => { const f = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement("canvas");
+          c.width = Math.round(img.naturalWidth * f); c.height = Math.round(img.naturalHeight * f);
+          c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); ok({ data: c.toDataURL("image/jpeg", 0.82), b: c.width, h: c.height }); };
+        img.src = fr.result; };
+      fr.readAsDataURL(file);
+    });
+  }
+
+  function bFeld([k, t, typ, opt]) {
+    const v = BER.d[k] ?? "";
+    const inp = typ === "select" ? `<select data-b="${k}">${(opt.includes(v) ? opt : opt.concat([v])).map(o => `<option value="${esc(o)}"${o === v ? " selected" : ""}>${o ? esc(o) : "–"}</option>`).join("")}</select>`
+      : typ === "textarea" ? `<textarea data-b="${k}" rows="${k === "fazit" ? 6 : k === "schritte" ? 5 : 3}">${esc(v)}</textarea>`
+      : typ === "check" ? `<input type="checkbox" data-b="${k}"${v ? " checked" : ""}>`
+      : `<input type="${typ}" data-b="${k}" value="${esc(v)}"${typ === "number" ? ' inputmode="numeric" min="0"' : ""}>`;
+    return `<label class="b-feld${typ === "textarea" ? " breit" : ""}${typ === "check" ? " check" : ""}"><span>${esc(t)}</span>${inp}</label>`;
+  }
+
+  function bZeigen() {
+    const k = $("#beratung-karte");
+    k.hidden = !BER.an;
+    if (!BER.an) return;
+    $("#beratung-form").innerHTML = BFELD.map(([titel, felder]) => `<fieldset><legend>${titel}</legend><div class="b-grid">${felder.map(bFeld).join("")}</div>
+      ${titel === "Fazit" ? `<button type="button" class="btn-sek" id="b-vorschlag">Vorschlag aus der Berechnung einsetzen</button>` : ""}
+      ${titel === "Verbrauch und Pläne" ? `<p class="muted" style="margin-top:8px">Diese Angaben ersetzen die Typwerte in «Varianten und Speicher» (Personenzahl dort weiterhin wählbar).</p>` : ""}</fieldset>`).join("")
+      + `<fieldset><legend>Fotos</legend><div class="b-fotos" id="b-fotos"></div>
+        <div class="b-knoepfe"><select id="b-kat" aria-label="Kategorie für neue Fotos">${FOTO_KAT.map(x => `<option>${x}</option>`).join("")}</select>
+        <label class="btn-sek">📷 Foto aufnehmen<input type="file" accept="image/*" capture="environment" id="b-kamera" hidden></label>
+        <label class="btn-sek">🖼 Fotos wählen<input type="file" accept="image/*" multiple id="b-datei" hidden></label></div></fieldset>`;
+    bFotosZeigen();
+    bListe();
+    bMeldung(BER.d.t ? "Gespeichert auf diesem Gerät" : "Noch nichts erfasst – gespeichert wird ab der ersten Eingabe, nur auf diesem Gerät.");
+  }
+
+  async function bFotosZeigen() {
+    const label = BER.label;
+    try { BER.fotos = await bFotosVon(label); } catch (e) { BER.fotos = []; bMeldung("Fotos nicht verfügbar: " + e.message); }
+    if (label !== BER.label) return;
+    $("#b-fotos").innerHTML = BER.fotos.length ? BER.fotos.map(f => `<figure data-id="${esc(f.id)}"><img src="${f.data}" alt="">
+      <select data-f="kat" aria-label="Kategorie">${FOTO_KAT.map(x => `<option${x === f.kat ? " selected" : ""}>${x}</option>`).join("")}</select>
+      <input data-f="text" value="${esc(f.text || "")}" placeholder="Bildlegende" aria-label="Bildlegende">
+      <button type="button" class="btn-sek" data-f="weg" aria-label="Foto löschen">🗑</button></figure>`).join("")
+      : `<p class="muted">Noch keine Fotos. Typisch: Haus, Dach, Zähler, Verteilung, Heizung, Leitungsweg, Standort Wechselrichter.</p>`;
+  }
+
+  function bListe() {
+    const alle = [];
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i);
+      if (k && k.startsWith(BKEY)) { try { const d = JSON.parse(localStorage.getItem(k)); alle.push([k.slice(BKEY.length), d]); } catch (e) {} } }
+    alle.sort((a, b) => (b[1].t || 0) - (a[1].t || 0));
+    const andere = alle.filter(([l]) => l !== BER.label);
+    $("#b-liste").innerHTML = andere.length ? `<p class="muted" style="margin-bottom:6px">Weitere Beratungen auf diesem Gerät:</p><ul>${andere.map(([l, d]) =>
+      `<li><a href="?beratung#${encodeURIComponent(l)}" data-l="${esc(l)}">${esc(l)}</a> <small>${esc(d.kunde || "")}${d.datum ? " · " + esc(new Date(d.datum).toLocaleDateString("de-CH")) : ""}</small></li>`).join("")}</ul>` : "";
+  }
+
+  function bVorschlag() {
+    const V = LETZT_VAR, v = V && V.ideal, d = BER.d, Z = AUSWAHL;
+    if (!v) { bMeldung("Zuerst «OK – berechnen»."); return; }
+    const r = (x, s) => fmt(Math.round(x / s) * s);
+    const t = [`Das Dach eignet sich für eine Solaranlage. Wirtschaftlich am besten ist eine Anlage mit rund ${fmt(v.kwp, 1)} kWp${v.kap ? ` und einem Speicher von ${fmt(v.kap, v.kap % 1 ? 1 : 0)} kWh` : " ohne Speicher"}: Sie liefert etwa ${r(v.ertrag, 100)} kWh Strom pro Jahr, davon werden rund ${fmt(v.eigenQ * 100)} % im Haus selbst genutzt (Autarkie ${fmt(v.autarkie * 100)} %).`,
+      `Kosten nach Förderung${v.steuer ? " und Steuerabzug" : ""} ca. ${r(v.netto, 500)} Fr., Einsparung ca. ${r(v.ersparnis, 10)} Fr. pro Jahr, Break-even ${isFinite(v.amort) ? `nach etwa ${v.amort} Jahren` : `nicht innert ${A.jahrePV} Jahren`}.`];
+    if (V.ganz && V.ganz.kwp > v.kwp * 1.15) t.push(`Das ganze Dach (${fmt(V.ganz.kwp, 1)} kWp) ist ebenfalls möglich; es lohnt sich vor allem mit mehr Eigenverbrauch (Wärmepumpe, E-Auto).`);
+    if (V.vb && (V.vb.wpNeu || V.vb.eauto)) t.push(`Gerechnet ist mit ${[V.vb.wpNeu ? "der geplanten Wärmepumpe" : "", V.vb.eauto ? "dem geplanten E-Auto" : ""].filter(Boolean).join(" und ")}.`);
+    const amp = Number(String(d.sicherung || "").replace(/\D.*/, "")) || 0, kwAnschluss = amp * 400 * Math.sqrt(3) / 1000;
+    if (amp && v.kwp * 0.9 > kwAnschluss * 0.8) t.push(`Der Hausanschluss (${amp} A, ca. ${fmt(kwAnschluss, 0)} kW) ist für diese Anlagengrösse knapp: mit dem Elektrizitätswerk eine Verstärkung oder eine Begrenzung der Einspeiseleistung abklären.`);
+    if (/ohne Reserve|ersetzen/.test(d.verteilungEl || "") || /voll|ersetzen/.test(d.zaehler || "")) t.push("Zählerplatz bzw. Verteilung müssen für die Anlage erweitert oder ersetzt werden.");
+    if (/ja|unklar/.test(d.asbest || "")) t.push("Asbest im Dach muss vor der Montage abgeklärt bzw. saniert werden.");
+    if (d.absturz === "Anschlagpunkte erstellen" || d.dachzugang === "keiner") t.push("Für Montage und Unterhalt braucht es einen sicheren Dachzugang und Anschlagpunkte (Absturzsicherung).");
+    const kern = Z && istKernzone(Z.zone), schutz = Z && geschuetzt(Z.schutz);
+    const s = ["Zwei bis drei Offerten einholen und mit der Checkliste in diesem Bericht vergleichen (Preis pro kWp, Komponenten, Leistungsumfang).",
+      kern || schutz ? "Baugesuch bei der Gemeinde einreichen (Kernzone bzw. Schutzobjekt: eine Meldung genügt nicht); Gestaltung früh mit der Gemeinde besprechen." : "Anlage bei der Gemeinde melden (Meldeverfahren nach Art. 18a Raumplanungsgesetz).",
+      "Der Installateur reicht das technische Anschlussgesuch beim Elektrizitätswerk ein.",
+      "Nach der Inbetriebnahme: Einmalvergütung bei Pronovo beantragen und die Kosten in der Steuererklärung als Unterhalt abziehen."];
+    if (d.fazit && !confirm("Fazit und nächste Schritte durch den Vorschlag ersetzen?")) return;
+    d.fazit = t.join(" "); d.schritte = s.map((x, i) => `${i + 1}. ${x}`).join("\n"); d.t = d.t || 1;
+    bSpeichern(); bZeigen();
+  }
+
+  /* ----- Bericht ----- */
+  const bW = k => { const v = BER.d[k]; return v === true ? "ja" : esc(v).replace(/\n/g, "<br>"); };
+  const bHat = k => BER.d[k] !== undefined && BER.d[k] !== "" && BER.d[k] !== false;
+  function bTabelle(felder) {
+    const z = felder.filter(([k]) => bHat(k)).map(([k, t]) => `<tr><th>${esc(t)}</th><td>${bW(k)}</td></tr>`);
+    return z.length ? `<table class="b-tab">${z.join("")}</table>` : `<p class="muted">Nicht erfasst.</p>`;
+  }
+  // Teil der Seite übernehmen: Eingaben werden zu Text (Werte aus dem Original, nicht aus den Attributen), Knöpfe und ids weg
+  function bKlon(sel) {
+    const el = typeof sel === "string" ? $(sel) : sel;
+    if (!el) return "";
+    const c = el.cloneNode(true), os = el.querySelectorAll("select, input, textarea"), cs = c.querySelectorAll("select, input, textarea");
+    cs.forEach((x, i) => { const o = os[i];
+      const t = o.tagName === "SELECT" ? (o.selectedOptions[0] || {}).textContent || "" : o.type === "checkbox" ? (o.checked ? "ja" : "nein") : o.value;
+      x.replaceWith(document.createTextNode(t)); });
+    c.querySelectorAll("button, script").forEach(x => x.remove());
+    c.querySelectorAll("[id]").forEach(x => x.removeAttribute("id"));
+    return c.innerHTML;
+  }
+  const bLinks = [
+    ["Sonnendach.ch – Solarpotenzial aller Dächer (BFE)", "https://www.sonnendach.ch"],
+    ["Pronovo – Einmalvergütung beantragen", "https://pronovo.ch"],
+    ["Energiefranken – Förderprogramme von Kanton und Gemeinde", "https://www.energiefranken.ch"],
+    ["Swissolar – Merkblätter (Steuern, Eigenverbrauch, ZEV)", "https://www.swissolar.ch"],
+    ["Die Solarprofis – geprüfte Fachbetriebe (Swissolar)", "https://www.solarprofis.ch"],
+    ["EnergieSchweiz – Solarenergie", "https://www.energieschweiz.ch"]
+  ];
+  const bCheckliste = [
+    "Module: Hersteller, Typ, Leistung pro Modul, Anzahl, Farbe/Rahmen (wichtig in der Kernzone), Produkt- und Leistungsgarantie",
+    "Wechselrichter und Speicher: Hersteller, Typ, Leistung bzw. nutzbare Kapazität, Garantie, notstromfähig ja/nein",
+    "Montagesystem passend zur Dacheindeckung, Dachhaken, Abdichtung, Schneefang",
+    "Sicherheit: Gerüst bzw. Absturzsicherung, Anschlagpunkte, Blitzschutz-Anpassung",
+    "Elektroinstallation: DC- und AC-Leitungen, Anpassung Zählerplatz und Verteilung, Überspannungsschutz, Internetanschluss",
+    "Administratives: Meldung bzw. Baugesuch, Anschlussgesuch beim EW, Anmeldung Förderung, Sicherheitsnachweis und Abnahme",
+    "Steuerung: Monitoring, Eigenverbrauchsoptimierung (Boiler, Wärmepumpe, E-Auto), Lastmanagement",
+    "Preise: Total und Preis pro kWp, Einmalvergütung separat ausgewiesen, Zahlungsplan, Gültigkeit",
+    "Termine: Montage, Inbetriebnahme, Lieferfristen; Wartung und Service nach der Inbetriebnahme"
+  ];
+
+  function bBericht() {
+    const Z = AUSWAHL, d = BER.d, V = LETZT_VAR;
+    if (!Z || $("#nach-wahl").hidden) { bMeldung("Zuerst Dachflächen wählen und «OK – berechnen»."); return; }
+    const v = V && V.ideal, vb = V && V.vb, r = (x, s) => fmt(Math.round(x / s) * s);
+    const kap = (t, inhalt) => `<section class="b-kap"><h2>${t}</h2>${inhalt}</section>`;
+    let n = 0; const h = t => `${++n}. ${t}`;
+    const kopf = `<div class="b-kopf">${$("header .brand").innerHTML}<div class="b-titel"><b>Impulsberatung Solar</b><br>${esc(d.datum ? new Date(d.datum).toLocaleDateString("de-CH") : "")}</div></div>
+      <h1>${esc(Z.label)}</h1><p class="muted">${esc($("#r-sub").textContent)}</p>
+      <table class="b-tab b-meta">${[["Kundin / Kunde", "kunde"], ["Kontakt", "kontakt"], ["Anwesend", "anwesend"], ["Berater/in", "berater"]].filter(([, k]) => bHat(k)).map(([t, k]) => `<tr><th>${t}</th><td>${bW(k)}</td></tr>`).join("")}</table>`;
+    const kennz = v ? `<div class="b-kpis">${[["Anlage", fmt(v.kwp, 1) + " kWp"], ["Speicher", v.kap ? fmt(v.kap, v.kap % 1 ? 1 : 0) + " kWh" : "–"], ["Ertrag", r(v.ertrag, 100) + " kWh/Jahr"],
+      ["Eigenverbrauch", fmt(v.eigenQ * 100) + " %"], ["Kosten netto", r(v.netto, 500) + " Fr."], ["Break-even", isFinite(v.amort) ? v.amort + " Jahre" : "> " + A.jahrePV + " J."]]
+      .map(([t, x]) => `<div><small>${t}</small><b>${x}</b></div>`).join("")}</div><p class="muted">Variante «Wirtschaftlich ideal» – Details in Kapitel «Solaranlage».</p>` : "";
+    const fazit = kap(h("Fazit und weiteres Vorgehen"), (bHat("fazit") ? `<p>${bW("fazit")}</p>` : "") + kennz + (bHat("schritte") ? `<h3>Nächste Schritte</h3><p>${bW("schritte")}</p>` : ""));
+    const geb = kap(h("Gebäude und Dach"), `<div class="b-2"><div><h3>Gebäuderegister</h3><dl class="facts">${bKlon("#facts")}</dl></div><div><h3>Vor Ort</h3>${bTabelle(bF("Gebäude und Dach"))}</div></div>`);
+    const heiz = kap(h("Heizung und Warmwasser"), bTabelle(bF("Heizung und Warmwasser")));
+    const el = kap(h("Elektroanlage"), bTabelle(bF("Elektroanlage")));
+    const verb = kap(h("Stromverbrauch"), vb ? `<table class="b-tab"><tr><th>Haushalt${vb.eauto ? " inkl. E-Auto" : ""}</th><td>${r(vb.haushalt, 100)} kWh/Jahr</td></tr>
+      ${vb.heizStrom ? `<tr><th>${vb.wp ? "Wärmepumpe" : "Elektroheizung"}</th><td>${r(vb.heizStrom, 100)} kWh/Jahr</td></tr>` : ""}
+      <tr><th>Total</th><td><b>${r(vb.total, 100)} kWh/Jahr</b></td></tr><tr><th>Grundlage</th><td>${esc(vb.quelle || "Typwerte BFE (Personenzahl bzw. Wohnungen) und Heizung laut Gebäuderegister")}</td></tr></table>
+      ${bHat("plaene") ? `<p><b>Weitere Pläne:</b> ${bW("plaene")}</p>` : ""}` : `<p class="muted">Nicht berechnet.</p>`);
+    const modell = $("#modell svg") && !$("#modell-karte").hidden ? `<div class="b-bild">${$("#modell").innerHTML}</div><p class="muted">${bKlon("#modell-text")}</p>` : "";
+    const luft = $("#ortho-img") && $("#ortho-img").src ? `<div class="b-ortho ortho-bild">${bKlon(document.querySelector(".ortho-bild"))}</div><p class="muted">${esc($("#ortho-quelle").textContent)}</p>` : "";
+    const pv = kap(h("Solaranlage"), `<div class="b-kpis">${[["Ertrag gewählte Flächen", $("#k-yield").textContent + " kWh/Jahr"], ["Anlagengrösse", $("#k-kwp").textContent + " kWp"], ["Dachfläche", $("#k-area").textContent + " m²"]].map(([t, x]) => `<div><small>${t}</small><b>${x}</b></div>`).join("")}</div>
+      ${modell}<div class="${luft ? "b-pv" : ""}">${luft ? `<div>${luft}</div>` : ""}<div><h3>Dachflächen</h3>${bKlon($("#t-roofs").closest("table").parentElement)}</div></div>
+      <h3>Varianten und Speicher</h3>${bKlon("#varianten")}`);
+    const ausf = kap(h("Ausführung"), bTabelle(bF("Ausführung")) + bKlon("#planung"));
+    const bew = kap(h("Bewilligung, Denkmal und Ortsbild"), `<div class="b-2"><div><h3>Bauzone</h3>${bKlon("#zone")}</div><div><h3>Denkmal und Ortsbild</h3>${bKlon("#schutz")}</div></div>`);
+    const foerd = kap(h("Förderung und Strompreis"), `<div class="b-2"><div><h3>Förderung vom Bund</h3>${bKlon("#foerderung")}</div><div><h3>Elektrizitätswerk</h3>${bKlon("#ew")}</div></div>`);
+    const check = kap(h("Checkliste für Offerten"), `<p>Eine vollständige Offerte enthält mindestens:</p><ul class="b-check">${bCheckliste.map(x => `<li>${x}</li>`).join("")}</ul>`);
+    const fotos = BER.fotos.length ? kap(h("Fotos"), `<div class="b-fotogrid">${BER.fotos.map(f => `<figure><img src="${f.data}" alt=""><figcaption><b>${esc(f.kat)}</b>${f.text ? " – " + esc(f.text) : ""}</figcaption></figure>`).join("")}</div>`) : "";
+    const links = kap(h("Links"), `<ul>${bLinks.map(([t, u]) => `<li>${t}: <a href="${u}">${u.replace("https://", "")}</a></li>`).join("")}</ul>`);
+    const fuss = `<p class="note">Dieser Bericht ist eine Impulsberatung: Die Werte sind Richtwerte aus öffentlichen Daten des Bundes und den Angaben vor Ort und ersetzen weder Offerte noch Detailplanung. Erstellt mit dem Solarcheck mypv.biber.solar · Biber Energy Network · biber.solar</p>`;
+    const b = $("#bericht");
+    b.innerHTML = kopf + fazit + geb + heiz + el + verb + pv + ausf + bew + foerd + check + fotos + links + fuss;
+    return b;
+  }
+
+  function bDrucken() {
+    const b = bBericht();
+    if (!b) return;
+    const titel = document.title;
+    document.title = `Impulsberatung Solar – ${BER.label}${BER.d.datum ? " – " + BER.d.datum : ""}`;
+    document.body.classList.add("drucke-bericht");
+    const fertig = () => { document.body.classList.remove("drucke-bericht"); document.title = titel; window.removeEventListener("afterprint", fertig); };
+    window.addEventListener("afterprint", fertig);
+    const bilder = [...b.querySelectorAll("img")].filter(i => !i.complete);
+    Promise.all(bilder.map(i => new Promise(ok => { i.onload = i.onerror = ok; setTimeout(ok, 8000); }))).then(() => setTimeout(() => window.print(), 100));
+  }
+
+  async function bExport() {
+    const fotos = await bFotosVon(BER.label).catch(() => []);
+    bSpeichern();
+    const blob = new Blob([JSON.stringify({ format: "mypv-beratung", v: 1, label: BER.label, d: BER.d, fotos })], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `Impulsberatung ${BER.label.replace(/[\\/:*?"<>|]/g, "")}${BER.d.datum ? " " + BER.d.datum : ""}.json`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  }
+  async function bImport(file) {
+    let j;
+    try { j = JSON.parse(await file.text()); } catch (e) { bMeldung("Datei nicht lesbar."); return; }
+    if (!j || j.format !== "mypv-beratung" || !j.label || typeof j.d !== "object") { bMeldung("Das ist keine Beratungsdatei vom Solarcheck."); return; }
+    if (localStorage.getItem(BKEY + j.label) && !confirm(`Für «${j.label}» gibt es auf diesem Gerät schon eine Beratung. Ersetzen?`)) return;
+    for (const f of await bFotosVon(j.label).catch(() => [])) await bFotoWeg(f.id);
+    for (const f of j.fotos || []) if (typeof f.data === "string" && f.data.startsWith("data:image/"))
+      await bFotoPut({ id: f.id || j.label + "|" + Math.random(), label: j.label, kat: String(f.kat || "Anderes"), text: String(f.text || ""), data: f.data, t: Number(f.t) || Date.now() });
+    localStorage.setItem(BKEY + j.label, JSON.stringify({ ...j.d, t: Date.now() }));
+    bOeffnen(j.label);
+  }
+  async function bLoeschen() {
+    if (!confirm(`Beratung für «${BER.label}» mit allen Fotos auf diesem Gerät löschen?`)) return;
+    localStorage.removeItem(BKEY + BER.label);
+    for (const f of await bFotosVon(BER.label).catch(() => [])) await bFotoWeg(f.id);
+    bLaden(BER.label); bZeigen();
+  }
+  const bOeffnen = label => { location.hash = encodeURIComponent(label); location.reload(); };
+
+  async function bFotosNeu(files) {
+    const kat = $("#b-kat").value;
+    for (const file of files) {
+      bMeldung("Foto wird verkleinert …");
+      try { const x = await bVerkleinern(file);
+        await bFotoPut({ id: BER.label + "|" + Date.now() + "|" + Math.random().toString(36).slice(2, 7), label: BER.label, kat, text: "", data: x.data, t: Date.now() });
+        BER.d.t = BER.d.t || 1; bSpeichern();
+      } catch (e) { bMeldung("Foto nicht gespeichert: " + e.message + (e.name === "QuotaExceededError" ? " (Speicher voll)" : "")); }
+    }
+    bFotosZeigen();
+  }
+
+  function bModus(an) {
+    BER.an = an;
+    try { an ? localStorage.setItem(BMODUS, "1") : localStorage.removeItem(BMODUS); } catch (e) {}
+    $("#b-modus").textContent = an ? "Beratungsmodus ausschalten" : "Beratungsmodus (für Berater)";
+    $(".tag").textContent = an ? "Solarcheck · Beratungsmodus" : "Solarcheck · Beta";
+    if (an && AUSWAHL && BER.label !== AUSWAHL.label) bLaden(AUSWAHL.label);
+    if (AUSWAHL && !$("#nach-wahl").hidden) { bZeigen(); renderVarianten(AUSWAHL.surfaces, AUSWAHL.g, AUSWAHL.ew); }
+  }
+
+  function bInit() {
+    const neuRechnen = new Set(["strom", "eautoKm", "wpGeplant"]);
+    const form = $("#beratung-form");
+    const wert = e => { const k = e.target.dataset.b; if (!k) return null;
+      BER.d[k] = e.target.type === "checkbox" ? e.target.checked : e.target.value; BER.d.t = BER.d.t || 1; bSpeichern(); return k; };
+    form.addEventListener("input", e => { if (e.target.type !== "checkbox" && e.target.tagName !== "SELECT") wert(e); });
+    form.addEventListener("change", e => {
+      if (e.target.dataset.b) { const k = wert(e); if (neuRechnen.has(k) && AUSWAHL) renderVarianten(AUSWAHL.surfaces, AUSWAHL.g, AUSWAHL.ew); return; }
+      if (e.target.id === "b-kamera" || e.target.id === "b-datei") { bFotosNeu([...e.target.files]); e.target.value = ""; return; }
+      const fig = e.target.closest("figure[data-id]");
+      if (fig && e.target.dataset.f) { const f = BER.fotos.find(x => x.id === fig.dataset.id); if (f) { f[e.target.dataset.f] = e.target.value; bFotoPut(f); } }
+    });
+    form.addEventListener("click", async e => {
+      if (e.target.id === "b-vorschlag") return bVorschlag();
+      const fig = e.target.closest("figure[data-id]");
+      if (fig && e.target.dataset.f === "weg" && confirm("Foto löschen?")) { await bFotoWeg(fig.dataset.id); bFotosZeigen(); }
+    });
+    $("#b-pdf").addEventListener("click", bDrucken);
+    $("#b-export").addEventListener("click", bExport);
+    $("#b-import").addEventListener("change", e => { if (e.target.files[0]) bImport(e.target.files[0]); e.target.value = ""; });
+    $("#b-loeschen").addEventListener("click", bLoeschen);
+    $("#b-liste").addEventListener("click", e => { const a = e.target.closest("a[data-l]"); if (a) { e.preventDefault(); bOeffnen(a.dataset.l); } });
+    $("#b-modus").addEventListener("click", e => { e.preventDefault(); bModus(!BER.an); if (BER.an && !AUSWAHL) q.focus(); });
+    let an = false;
+    try { an = new URLSearchParams(location.search).has("beratung") || localStorage.getItem(BMODUS) === "1"; } catch (e) {}
+    if (an) bModus(true);
+  }
+  bInit();
 
   /* ---------- Deep link: mypv.biber.solar/#Adresse ---------- */
   window.addEventListener("load", async () => {

@@ -721,6 +721,21 @@ systemctl --user daemon-reload && systemctl --user enable --now training.timer
 Testseite für Leads (13.12.2026): Adresse mit Autocomplete eingeben, danach zeigt die Seite Dachflächen auf dem
 Luftbild, Stromertrag, Anlagengrösse (ca.), Gebäudetyp, Baujahr, Heizung, Bauzone, Elektrizitätswerk mit Strompreis und passende Empfehlungen
 (z. B. Öl/Gas → PV + Wärmepumpe, ZEV ab 3 Wohnungen). Button «Beratung anfragen» öffnet ein vorausgefülltes Mail.
+- **Impulsberatung vor Ort** (seit 22.12.2026, Patrick: Solarcheck zur Impulsberatung wie der EKZ-Besuchsbericht
+  erweitern): Link «Beratungsmodus (für Berater)» in der Fusszeile oder `?beratung` in der URL schaltet die Karte
+  «Impulsberatung vor Ort» ein (bleibt im Gerät eingeschaltet, `localStorage mypv-beratungsmodus`). Formular `BFELD`:
+  Besuch, Gebäude und Dach, Heizung und Warmwasser, Elektroanlage (Anschlusssicherung, Zählerplatz, Verteilung,
+  Internet), Verbrauch und Pläne, Ausführung, Fazit; Fotos (Kamera oder Datei, Kategorie und Legende, verkleinert auf
+  1600 px JPEG). Gemessener Verbrauch, geplantes E-Auto (0.18 kWh/km) und geplante Wärmepumpe ersetzen in den Varianten
+  die Typwerte (`verbrauchVorOrt`, gemessener Wert im Verhältnis Haushalt/Heizung des Modells aufgeteilt). «Vorschlag
+  aus der Berechnung einsetzen» schreibt Fazit und nächste Schritte aus «Wirtschaftlich ideal», Elektro-, Asbest- und
+  Zugangsangaben, Kernzone/Schutz. «Bericht als PDF» baut `#bericht` (Kapitel Fazit, Gebäude, Heizung, Elektro,
+  Verbrauch, Solaranlage mit 3D/Luftbild/Varianten, Ausführung/Planung, Bewilligung, Förderung/EW, Offert-Checkliste,
+  Fotos, Links; eigene Gliederung und Texte, Biber-Design) und öffnet den Druckdialog (`body.drucke-bericht`, Druck-CSS
+  A4) → «Als PDF sichern». **Daten nur im Gerät**: Formular in `localStorage` (`mypv-beratung:<Adresse>`, inkl. Dachwahl,
+  Personen, Steuersatz, Heizöl-Angabe), Fotos als data-URL in IndexedDB `mypv-beratung` (CSP erlaubt `data:`, nicht
+  `blob:`); nichts geht an den Server, darum keine Ergänzung der Datenschutzerklärung. Übertragen auf ein anderes Gerät
+  mit «Als Datei sichern» / «Datei laden» (JSON inkl. Fotos); weitere Beratungen des Geräts als Liste unten.
 - **Dachflächen wählen** (seit 15.12.2026, `renderWahl`, `WAHL`): nach der Adresse zuerst nur die Karte «Dachflächen
   wählen» – zoombare Leaflet-Karte (seit 22.12.2026, `wahlMap`; Luftbild ZH bzw. swisstopo, darüber halbtransparent
   der Sonnendach-WMS `ch.bfe.solarenergie-eignung-daecher` mit allen Dächern in eigener Pane) mit den Flächen der
