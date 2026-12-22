@@ -740,7 +740,8 @@
     UMFELD = await loadUmfeld(E, N, egid).catch(e => { console.warn("Umfeld", e); return null; });
     step("ort", zone && ew ? "ok" : "warn");
     await rmpGeladen;
-    MODELL3D = await lade3D(E, N, egid).catch(e => { console.warn("3D", e); return null; });
+    [MODELL3D, DSMD] = await Promise.all([lade3D(E, N, egid).catch(e => { console.warn("3D", e); return null; }),
+      ladeDSM(E, N).catch(e => { console.warn("swissSURFACE3D", e); return null; })]);
     HOEHE = await hoeheP;
     show(label, a, E, N, roofs, gwr, zone, ew, schutz);
     setTimeout(() => $("#progress").classList.remove("show"), 600);
@@ -1435,7 +1436,10 @@
     // Wirtschaftlich ideal: Flächen nach spezifischem Ertrag, schrittweise dazu, jeweils mit bestem Speicher
     // Grösse in Schritten; die letzte Fläche darf teilweise belegt werden
     const sortiert = nutzbar.slice().sort((a, b) => spez(b) - spez(a));
-    const maxKwp = sortiert.reduce((t, s) => t + s.a.flaeche * kwpM2(s.a), 0);
+    // höchstens so viel, wie laut 3D-Entwurf (Randabstand, Dachaufbauten aus swissSURFACE3D) wirklich Platz hat
+    const wkey0 = [...WAHL].map(a => String(flKey(a))).sort().join("|");
+    const platzKwp = BELEG.key === wkey0 && BELEG.platz ? BELEG.platz * MODUL.kwp : Infinity;
+    const maxKwp = Math.min(platzKwp, sortiert.reduce((t, s) => t + s.a.flaeche * kwpM2(s.a), 0));
     const schritte = [3, 5, 7.5, 10, 12.5, 15, 20, 25, 30, 40, 50, 60, 80, 100, 150, 200, 300].filter(k => k < maxKwp).concat([maxKwp]);
     const belegen = ziel => { const out = []; let rest = ziel;
       for (const s of sortiert) { if (rest <= 0.01) break; const k = s.a.flaeche * kwpM2(s.a), an = Math.min(1, rest / k); out.push({ a: s.a, anteil: an }); rest -= k * an; }
@@ -1500,6 +1504,11 @@
     try { render3D(surfaces, g, wahlV); } catch (e) { console.warn("3D-Entwurf", e); $("#modell-karte").hidden = true; DACH3D = null; }
     try { renderPlanung(g, wahlV, vb); } catch (e) { console.warn("Planung", e); }
     belegRegler(surfaces, g, ew, wahlV, ideal, maxMod);
+    // Der 3D-Entwurf kennt den Platz erst nach dem ersten Zeichnen: passt «ideal» nicht aufs Dach, einmal neu rechnen
+    if (!renderVarianten.nochmal && BELEG.platz && isFinite(maxKwp) && platzKwp === Infinity && ideal && ideal.kwp > BELEG.platz * MODUL.kwp + 0.01) {
+      renderVarianten.nochmal = true;
+      try { renderVarianten(surfaces, g, ew); } finally { renderVarianten.nochmal = false; }
+    }
     bSpeichern();
   }
 
@@ -1773,6 +1782,80 @@
   }
 
   // Ungefähre Umrechnung WGS84 → LV95 (swisstopo-Näherungsformeln, ca. 1 m genau) – nur zum Zuordnen von Flächen
+  /* ---------- Höhenmodell swissSURFACE3D (swisstopo, 0.5 m, über mypv-api /api/dsm) ----------
+     Erkennt Dachaufbauten: je gewählter Dachfläche eine Ebene robust an die Höhenzellen anpassen; Zellen mehr als
+     HIND_HOCH darüber (Kamin, Lukarne, Lüftung, Baum) oder HIND_TIEF darunter (Dacheinschnitt, Terrasse) sind Hindernisse.
+     Module halten HIND_ABST Abstand. Bündige Dachfenster sieht das Höhenmodell nicht. */
+  let DSMD = null, HIND = null;
+  const HIND_HOCH = 0.35, HIND_TIEF = 0.6, HIND_ABST = 0.2;
+  async function ladeDSM(E, N) {
+    const d = await getJSON(`/api/dsm?e=${Math.round(E)}&n=${Math.round(N)}`);
+    const bin = atob(d.b64), z = new Float32Array(d.w * d.h);
+    for (let i = 0; i < z.length; i++) { const v = bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8); z[i] = v === 65535 ? NaN : d.z0 + v / 100; }
+    return { e0: d.e0, n0: d.n0, res: d.res, w: d.w, h: d.h, jahr: d.jahr, z };
+  }
+  function lv95ZuWgs(E, N) {
+    const y = (E - 2600000) / 1e6, x = (N - 1200000) / 1e6;
+    return [(2.6779094 + 4.728982 * y + 0.791484 * y * x + 0.1306 * y * x * x - 0.0436 * y * y * y) * 100 / 36,
+            (16.9023892 + 3.238272 * x - 0.270978 * y * y - 0.002528 * x * x - 0.0447 * y * y * x - 0.014 * x * x * x) * 100 / 36];
+  }
+  const imVieleck = (p, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i], [xj, yj] = poly[j];
+    if ((yi > p[1]) !== (yj > p[1]) && p[0] < (xj - xi) * (p[1] - yi) / (yj - yi) + xi) c = !c; } return c; };
+  const abstandVieleck = (p, poly) => imVieleck(p, poly) ? 0 : Math.min(...poly.map((a, i) => { const b = poly[(i + 1) % poly.length];
+    const vx = b[0] - a[0], vy = b[1] - a[1], l2 = vx * vx + vy * vy || 1, u = Math.max(0, Math.min(1, ((p[0] - a[0]) * vx + (p[1] - a[1]) * vy) / l2));
+    return Math.hypot(a[0] + u * vx - p[0], a[1] + u * vy - p[1]); }));
+  // flaechen: [{bb: [x0, y0, x1, y1] lokal, innen(x, y), z(x, y) Dachhöhe im Modell, n Normale}]; zuLv/zuLokal: lokal ↔ LV95
+  function hindernisse(flaechen, zuLv, zuLokal) {
+    const D = DSMD; if (!D) return null;
+    const pts = []; let unsicher = 0, geprueft = 0;
+    flaechen.forEach(f => {
+      const ek = [[f.bb[0], f.bb[1]], [f.bb[2], f.bb[1]], [f.bb[0], f.bb[3]], [f.bb[2], f.bb[3]]].map(([x, y]) => zuLv(x, y));
+      const i0 = Math.max(0, Math.floor((Math.min(...ek.map(e => e[0])) - D.e0) / D.res)), i1 = Math.min(D.w - 1, Math.ceil((Math.max(...ek.map(e => e[0])) - D.e0) / D.res));
+      const j0 = Math.max(0, Math.floor((D.n0 - Math.max(...ek.map(e => e[1]))) / D.res)), j1 = Math.min(D.h - 1, Math.ceil((D.n0 - Math.min(...ek.map(e => e[1]))) / D.res));
+      const z = [];
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const v = D.z[j * D.w + i]; if (v !== v) continue;
+        const [x, y] = zuLokal(D.e0 + (i + 0.5) * D.res, D.n0 - (j + 0.5) * D.res);
+        if (f.innen(x, y)) z.push([x, y, v]); }
+      if (z.length < 12) return;
+      geprueft++;
+      const mx = z.reduce((t, p) => t + p[0], 0) / z.length, my = z.reduce((t, p) => t + p[1], 0) / z.length;
+      // Ebene z = a + b·(x − mx) + c·(y − my), kleinste Quadrate, Ausreisser schrittweise weglassen
+      const fit = P => { let sxx = 0, sxy = 0, syy = 0, sx = 0, sy = 0, sz = 0, sxz = 0, syz = 0; const n = P.length;
+        P.forEach(([x, y, v]) => { x -= mx; y -= my; sx += x; sy += y; sz += v; sxx += x * x; sxy += x * y; syy += y * y; sxz += x * v; syz += y * v; });
+        const M = [[n, sx, sy], [sx, sxx, sxy], [sy, sxy, syy]], r = [sz, sxz, syz];
+        const det = m => m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+        const d = det(M); if (Math.abs(d) < 1e-9) return null;
+        return [0, 1, 2].map(k => det(M.map((row, i) => row.map((v, j) => j === k ? r[i] : v))) / d); };
+      const rest = (e, p) => p[2] - (e[0] + e[1] * (p[0] - mx) + e[2] * (p[1] - my));
+      let nutz = z, e = null;
+      for (const grenze of [1.5, 0.6, 0.25, 0.2]) { e = fit(nutz); if (!e) return; const neu = z.filter(p => Math.abs(rest(e, p)) < grenze); if (neu.length < 8) return; nutz = neu; }
+      e = fit(nutz);
+      const sd = Math.sqrt(nutz.reduce((t, p) => t + rest(e, p) ** 2, 0) / nutz.length);
+      // passt die Fläche nicht zum Höhenmodell (Umbau seit der Befliegung, Fläche falsch zugeordnet), lieber nichts aussparen
+      if (!e || sd > 0.15 || nutz.length < z.length * 0.6) { unsicher++; return; }
+      z.forEach(p => { const r = rest(e, p); if (r > HIND_HOCH || r < -HIND_TIEF) pts.push({ x: p[0], y: p[1], r, f }); });
+    });
+    const G = new Map(), key = (x, y) => `${Math.floor(x)},${Math.floor(y)}`;
+    pts.forEach(p => { const k = key(p.x, p.y); if (!G.has(k)) G.set(k, []); G.get(k).push(p); });
+    const R = D.res / 2 + HIND_ABST;
+    const trifft = ecken => { const xs = ecken.map(e => e[0]), ys = ecken.map(e => e[1]);
+      for (let gx = Math.floor(Math.min(...xs) - R); gx <= Math.floor(Math.max(...xs) + R); gx++)
+        for (let gy = Math.floor(Math.min(...ys) - R); gy <= Math.floor(Math.max(...ys) + R); gy++)
+          for (const p of G.get(`${gx},${gy}`) || []) if (abstandVieleck([p.x, p.y], ecken) < R) return true;
+      return false; };
+    // zusammenhängende Gruppen zählen (Nachbarzellen)
+    const wurzel = pts.map((_, i) => i), find = i => wurzel[i] === i ? i : (wurzel[i] = find(wurzel[i]));
+    pts.forEach((p, i) => { for (let gx = Math.floor(p.x) - 1; gx <= Math.floor(p.x) + 1; gx++) for (let gy = Math.floor(p.y) - 1; gy <= Math.floor(p.y) + 1; gy++)
+      (G.get(`${gx},${gy}`) || []).forEach(q => { if (Math.hypot(q.x - p.x, q.y - p.y) < D.res * 1.6) wurzel[find(i)] = find(pts.indexOf(q)); }); });
+    const gruppen = new Set(pts.map((_, i) => find(i))).size;
+    const zellen = pts.map(p => { const h = D.res / 2 - 0.02, n = p.f.n;
+      return { pts: [[-h, -h], [h, -h], [h, h], [-h, h]].map(([a, b]) => [p.x + a, p.y + b, p.f.z(p.x + a, p.y + b) + 0.12]), typ: "hindernis", n, zuletzt: true }; });
+    return { trifft, gruppen, zellen, unsicher, geprueft, jahr: D.jahr };
+  }
+  const hindText = () => !HIND ? "" : HIND.geprueft ? ` Höhenmodell swissSURFACE3D${HIND.jahr ? " " + HIND.jahr : ""}: ${HIND.gruppen ? `${HIND.gruppen} Dachaufbau${HIND.gruppen > 1 ? "ten" : ""} (Kamine, Lukarnen, Lüftungen, Bäume) erkannt und ausgespart (grau)` : "keine Dachaufbauten auf den gewählten Flächen erkannt"}${HIND.unsicher ? `; ${HIND.unsicher} Fläche${HIND.unsicher > 1 ? "n passen" : " passt"} nicht zum Höhenmodell und ${HIND.unsicher > 1 ? "wurden" : "wurde"} nicht geprüft` : ""}. Bündige Dachfenster sind darin nicht sichtbar.` : "";
+
   function wgsZuLv95(lon, lat) {
     const p = (lat * 3600 - 169028.66) / 10000, l = (lon * 3600 - 26782.5) / 10000;
     return [2600072.37 + 211455.93 * l - 10938.51 * l * p - 0.36 * l * p * p - 44.54 * l * l * l,
@@ -1908,7 +1991,17 @@
     const randOk = (p, F) => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [.7, .7], [.7, -.7], [-.7, .7], [-.7, -.7]]
       .every(([a, b]) => innen([p[0] + a * MODUL.rand, p[1] + b * MODUL.rand], F));
     let rest = soll, platz = 0;
-    flaechen.map(F => ({ F, ...lage(F) })).filter(x => x.rang > 0).sort((a, b) => b.rang - a.rang || b.F.fl - a.F.fl)
+    const kand = flaechen.map(F => ({ F, ...lage(F) })).filter(x => x.rang > 0);
+    HIND = null;
+    try {
+      HIND = hindernisse(kand.map(({ F, nur }) => { const P = F.T.flat();
+        const ebene = (x, y) => F.p[2] - (F.n[0] * (x - F.p[0]) + F.n[1] * (y - F.p[1])) / F.n[2];
+        return { bb: [Math.min(...P.map(p => p[0])), Math.min(...P.map(p => p[1])), Math.max(...P.map(p => p[0])), Math.max(...P.map(p => p[1]))],
+          innen: (x, y) => innen([x, y], F) && (!nur || nur.some(Q => imPoly([x, y], Q))), z: ebene, n: F.n }; }),
+        (x, y) => [x + M.E, y + M.N], (E, N) => [E - M.E, N - M.N]);
+    } catch (e) { console.warn("Hindernisse", e); HIND = null; }
+    if (HIND) HIND.zellen.forEach(z => polys.push(z));
+    kand.sort((a, b) => b.rang - a.rang || b.F.fl - a.F.fl)
       .forEach(({ F, nur }) => {
         const ok = nur ? (p, F) => randOk(p, F) && nur.some(P => imPoly(p, P)) : randOk;
         const alle = felder(F, Infinity, ok); platz += alle.length;
@@ -1933,7 +2026,7 @@
       for (let v = v0 + MODUL.rand - 0.3 + o; v + lv <= v1 + 1e-6 && out.length < ziel; v += schritt) {
         for (let u = u0; u + mb <= u1 + 1e-6 && out.length < ziel; ) {
           const ecken = [[u, v], [u + mb, v], [u + mb, v + lv], [u, v + lv]].map(([a, b]) => zurueck(a, b));
-          if (ecken.every(ok)) { out.push({ ecken, lv }); u += mb + 0.02; } else u += fein;
+          if (ecken.every(ok) && !(HIND && HIND.trifft(ecken))) { out.push({ ecken, lv }); u += mb + 0.02; } else u += fein;
         }
       }
       if (out.length > best.length) best = out;
@@ -2053,6 +2146,13 @@
     const randAb = (pt, poly) => Math.min(...poly.map((a, i) => { const b = poly[(i + 1) % poly.length];
       const vx = b[0] - a[0], vy = b[1] - a[1], l2 = vx * vx + vy * vy || 1, u = Math.max(0, Math.min(1, ((pt[0] - a[0]) * vx + (pt[1] - a[1]) * vy) / l2));
       return Math.hypot(a[0] + u * vx - pt[0], a[1] + u * vy - pt[1]); }));
+    HIND = null;
+    try {
+      HIND = hindernisse(daecher.filter(D => erlaubt(D.s.a)).map(D => ({
+        bb: [Math.min(...D.pts.map(p => p[0])), Math.min(...D.pts.map(p => p[1])), Math.max(...D.pts.map(p => p[0])), Math.max(...D.pts.map(p => p[1]))],
+        innen: (x, y) => innen([x, y], D.pts), z: (x, y) => D.z([x, y]), n: [D.d[0] * Math.sin(D.tilt * Math.PI / 180), D.d[1] * Math.sin(D.tilt * Math.PI / 180), Math.cos(D.tilt * Math.PI / 180)] })),
+        (x, y) => wgsZuLv95(x / kx + lon0, y / ky + lat0), (E, N) => m(lv95ZuWgs(E, N)));
+    } catch (e) { console.warn("Hindernisse", e); HIND = null; }
     daecher.forEach(D => {
       polys.push({ pts: D.p3, typ: "dach", flach: D.flach });
       if (!erlaubt(D.s.a)) return;
@@ -2075,6 +2175,7 @@
     BELEG.platz = daecher.reduce((t, D) => t + (D.feld ? D.feld.length : 0), 0);
     daecher.filter(D => D.feld).sort((a, b) => b.s.a.stromertrag / b.s.a.flaeche - a.s.a.stromertrag / a.s.a.flaeche)
       .forEach(D => D.feld.slice(0, Math.max(0, rest)).forEach(m => { polys.push(m); module++; rest--; D.mod = (D.mod || 0) + 1; }));
+    if (HIND) HIND.zellen.forEach(z => polys.push(z));
     const masse = daecher.map(D => { const tr = D.tilt * Math.PI / 180, sn = D.flach ? 0 : Math.sin(tr);
       const grund = Math.abs(D.pts.reduce((t, p, i) => { const q = D.pts[(i + 1) % D.pts.length]; return t + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
       const c = D.p3.reduce((a, p) => a.map((x, i) => x + p[i] / D.p3.length), [0, 0, 0]);
@@ -2118,7 +2219,7 @@
     const normale = pts => { const [a, b, c] = pts; const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
       const nn = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...nn) || 1; return nn.map(x => x / l); };
     const proj = polys.map(P => { const r = P.pts.map(rot);
-      const tiefe = r.reduce((t, p) => t + p[2], 0) / r.length - (P.typ === "modul" ? 0.3 : P.typ === "dach" ? 0.1 : 0);
+      const tiefe = r.reduce((t, p) => t + p[2], 0) / r.length - (P.typ === "modul" || P.typ === "hindernis" ? 0.3 : P.typ === "dach" ? 0.1 : 0);
       return { ...P, r, tiefe }; });
     const mitte = proj.filter(P => !P.nb);                             // Ausschnitt nach dem Zielgebäude, Nachbarn werden beschnitten
     const xs = mitte.flatMap(P => P.r.map(p => p[0])), ys = mitte.flatMap(P => P.r.map(p => p[1]));
@@ -2127,7 +2228,7 @@
     const ox = (W - (Math.max(...xs) + Math.min(...xs)) * sk) / 2, oy = (H - (Math.max(...ys) + Math.min(...ys)) * sk) / 2;
     const farbe = P => { let nrm = normale(P.pts); if (nrm[2] < 0 && P.typ !== "wand") nrm = nrm.map(x => -x);
       const h = Math.abs(nrm[0] * licht[0] + nrm[1] * licht[1] + nrm[2] * licht[2]) * 0.55 + 0.45;
-      const basis = P.typ === "modul" ? [22, 42, 82] : P.nb ? (P.typ === "dach" ? [205, 205, 202] : [228, 228, 224])
+      const basis = P.typ === "modul" ? [22, 42, 82] : P.typ === "hindernis" ? [92, 92, 96] : P.nb ? (P.typ === "dach" ? [205, 205, 202] : [228, 228, 224])
         : P.typ === "dach" ? (P.flach ? [170, 172, 168] : [168, 92, 70]) : [236, 230, 218];
       return `rgb(${basis.map(c => Math.round(Math.min(255, c * h))).join(",")})`; };
     // Module zuletzt (sonst schneiden grosse Dachdreiecke sie an); Module auf abgewandten Dachseiten weglassen
@@ -2237,6 +2338,7 @@
       ? `<b>Entwurf «${ideal.eigen ? "Ihre Belegung" : "Wirtschaftlich ideal"}»:</b> ${module} Module, ca. ${fmt(module * MODUL.kwp, 1)} kWp${ideal.kap ? `, Speicher ${fmt(ideal.kap, ideal.kap % 1 ? 1 : 0)} kWh` : ""}.${module * MODUL.kwp < ideal.kwp * 0.85 ? ` Die Rechnung geht von ${fmt(ideal.kwp, 1)} kWp aus; im Entwurf mit Randabstand passen nicht alle Module aufs Dach.` : ""} Gebäudehöhe und Modulfelder geschätzt – Kamine, Fenster und Abstände klärt die Planung vor Ort.`
       : `<b>Entwurf:</b> Gebäude aus den Dachflächen von Sonnendach.ch, Höhe geschätzt.${ideal ? ` Auf den gewählten Flächen hat mit ${fmt(MODUL.rand * 100)} cm Randabstand kein Modulfeld Platz (die Rechnung geht von ${fmt(ideal.kwp, 1)} kWp aus) – bitte eine grössere Fläche wählen.` : ""}`;
     if (!echt && MODELL3D && MODELL3D.aussen) $("#modell-text").innerHTML += ` <br><small>Echte 3D-Gebäudemodelle (swissBUILDINGS3D) sind im Moment nur im Umkreis von ${REGION3D.km} km um ${REGION3D.name} verfügbar – hier ist das Gebäude aus den Dachflächen geschätzt.</small>`;
+    if (module) $("#modell-text").innerHTML += `<small>${esc(hindText())}</small>`;
     if (echt) $("#modell-text").innerHTML = $("#modell-text").innerHTML.replace("Gebäudehöhe und Modulfelder geschätzt", "Gebäude und Nachbarn aus swissBUILDINGS3D (swisstopo), Modulfelder geschätzt").replace("Gebäude aus den Dachflächen von Sonnendach.ch, Höhe geschätzt.", "Gebäude und Nachbarn aus swissBUILDINGS3D (swisstopo).");
     karte.hidden = false;
     $("#modell-links").onclick = () => { modellDreh -= 45; render3D(LETZT3D[0], LETZT3D[1], LETZT3D[2]); };

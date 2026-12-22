@@ -26,6 +26,13 @@ Wege:
   POST   /api/beratung/eingang/zuordnen?l=       {namen: [...]} → Fotos dieser Beratung zuordnen
   POST   /api/beratung/eingang/ignorieren        {namen: [...]}
 
+Höhenmodell (seit 22.12.2026, öffentlich ohne Anmeldung, Proxy-Weg /api/dsm):
+  GET    /api/dsm?e=<LV95 E>&n=<LV95 N>          Oberflächenmodell swissSURFACE3D Raster (swisstopo, 0.5 m) im
+         Umkreis von 75 m: {e0, n0 (Nordwest-Ecke), res, w, h, z0, jahr, b64 (uint16 LE, cm über z0, 65535 = leer)}.
+  Die Seite erkennt damit Kamine, Lukarnen, Dachaufbauten und Bäume auf den Dachflächen und spart sie bei der
+  Belegung aus. Kacheln (1 km², ca. 12 MB) holt der Dienst bei Bedarf von data.geo.admin.ch (STAC) und behält die
+  letzten DSM_MAX in /dsm (= mypv/dsm-cache/, nicht im Repo, nicht in der Sicherung).
+
 Eingang (seit 22.12.2026): Das Handy (FolderSync) lädt Drohnenfotos per WebDAV in eingang/ (Container mypv-eingang,
 dufs, nur hochladen). Alle 30 s liest dieser Dienst neue JPEGs (fertig = 45 s unverändert), GPS und Aufnahmezeit
 (EXIF, Pillow aus ./pakete), legt ein Vorschaubild an und ordnet das Foto der nächsten Beratung mit Ort (d.ort,
@@ -42,6 +49,9 @@ import math
 import shutil
 import threading
 import time
+import base64
+import struct
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
@@ -54,6 +64,11 @@ EINGANG = os.path.join(DATEN, "eingang")
 INDEX = os.path.join(DATEN, "eingang-index.json")
 VORSCHAU = os.path.join(DATEN, "eingang-vorschau")
 RADIUS_M = 250
+DSM = os.environ.get("DSM", "/dsm")
+DSM_MAX = 150                    # Kacheln im Zwischenspeicher (je ca. 12 MB)
+DSM_R = 75                       # m um den Punkt
+STAC = "https://data.geo.admin.ch/api/stac/v0.9/collections/ch.swisstopo.swisssurface3d-raster/items"
+DSM_SPERRE = threading.Lock()
 SPERRE = threading.RLock()       # beratung.json und eingang-index.json: Anfragen und Eingang-Prüfung schreiben beide
 
 
@@ -243,6 +258,99 @@ def eingang_schleife():
         time.sleep(30)
 
 
+# --- Höhenmodell swissSURFACE3D
+def lv95_zu_wgs(e, n):
+    """Näherungsformel swisstopo (Genauigkeit ~1 m, reicht für die Kachelsuche)."""
+    y, x = (e - 2600000) / 1e6, (n - 1200000) / 1e6
+    lon = 2.6779094 + 4.728982 * y + 0.791484 * y * x + 0.1306 * y * x * x - 0.0436 * y ** 3
+    lat = 16.9023892 + 3.238272 * x - 0.270978 * y * y - 0.002528 * x * x - 0.0447 * y * y * x - 0.0140 * x ** 3
+    return lon * 100 / 36, lat * 100 / 36
+
+
+def dsm_kachel(te, tn):
+    """Pfad der Kachel (te, tn in km) im Zwischenspeicher; holt sie bei Bedarf. None = keine Daten."""
+    os.makedirs(DSM, exist_ok=True)
+    idx_pfad = os.path.join(DSM, "index.json")
+    with DSM_SPERRE:
+        idx = lesen(idx_pfad, {})
+        k = f"{te}-{tn}"
+        if k in idx:
+            if not idx[k]:
+                return None
+            pfad = os.path.join(DSM, idx[k]["datei"])
+            if os.path.exists(pfad):
+                os.utime(pfad)
+                return pfad
+        lon, lat = lv95_zu_wgs(te * 1000 + 500, tn * 1000 + 500)
+        url = f"{STAC}?bbox={lon - 0.0005:.5f},{lat - 0.0005:.5f},{lon + 0.0005:.5f},{lat + 0.0005:.5f}&limit=20"
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "mypv-solarcheck"}), timeout=20) as r:
+            items = json.load(r).get("features", [])
+        best = None
+        for it in items:
+            if not it.get("id", "").endswith(f"_{k}"):
+                continue
+            for a in it.get("assets", {}).values():
+                href = a.get("href", "")
+                if href.endswith(".tif") and href.startswith("https://data.geo.admin.ch/") and "_0.5_" in href:
+                    jahr = (it.get("properties", {}).get("datetime") or "")[:4]
+                    if not best or jahr > best[0]:
+                        best = (jahr, href)
+        if not best:
+            idx[k] = None
+            schreiben_atomar(idx_pfad, json.dumps(idx).encode())
+            return None
+        datei = f"{k}-{best[0]}.tif"
+        pfad = os.path.join(DSM, datei)
+        with urllib.request.urlopen(urllib.request.Request(best[1], headers={"User-Agent": "mypv-solarcheck"}), timeout=120) as r, \
+                open(pfad + ".tmp", "wb") as f:
+            shutil.copyfileobj(r, f, 1 << 20)
+        os.replace(pfad + ".tmp", pfad)
+        idx[k] = {"datei": datei, "jahr": best[0]}
+        # Zwischenspeicher begrenzen: älteste (zuletzt benutzte) Kacheln weg
+        tifs = sorted((os.path.getmtime(os.path.join(DSM, x)), x) for x in os.listdir(DSM) if x.endswith(".tif"))
+        for _, x in tifs[:max(0, len(tifs) - DSM_MAX)]:
+            os.remove(os.path.join(DSM, x))
+            for kk, v in list(idx.items()):
+                if v and v.get("datei") == x:
+                    del idx[kk]
+        schreiben_atomar(idx_pfad, json.dumps(idx).encode())
+        return pfad
+
+
+def dsm_ausschnitt(e, n):
+    from PIL import Image
+    res = 0.5
+    w = h_ = int(2 * DSM_R / res)
+    e0 = math.floor((e - DSM_R) / res) * res
+    n0 = math.ceil((n + DSM_R) / res) * res
+    bild = Image.new("F", (w, h_), -9999.0)
+    jahre = set()
+    idx = None
+    for te in range(int(e0 // 1000), int((e0 + w * res) // 1000) + 1):
+        for tn in range(int((n0 - h_ * res) // 1000), int(n0 // 1000) + 1):
+            pfad = dsm_kachel(te, tn)
+            if not pfad:
+                continue
+            idx = idx or lesen(os.path.join(DSM, "index.json"), {})
+            jahre.add((idx.get(f"{te}-{tn}") or {}).get("jahr", ""))
+            with Image.open(pfad) as k:
+                kw, kh = k.size                                  # 2000 × 2000, Nordwest-Ecke (te·1000, tn·1000 + 1000)
+                x0 = round((e0 - te * 1000) / res)
+                y0 = round((tn * 1000 + 1000 - n0) / res)
+                box = (max(0, x0), max(0, y0), min(kw, x0 + w), min(kh, y0 + h_))
+                if box[0] >= box[2] or box[1] >= box[3]:
+                    continue
+                bild.paste(k.crop(box), (box[0] - x0, box[1] - y0))
+    werte = struct.unpack(f"={w * h_}f", bild.tobytes())
+    gueltig = [v for v in werte if v > -1000]
+    if not gueltig:
+        return None
+    z0 = math.floor(min(gueltig))
+    roh = struct.pack(f"<{len(werte)}H", *[min(65534, max(0, round((v - z0) * 100))) if v > -1000 else 65535 for v in werte])
+    return {"e0": e0, "n0": n0, "res": res, "w": w, "h": h_, "z0": z0, "jahr": max(jahre) if jahre else "",
+            "b64": base64.b64encode(roh).decode()}
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "mypv-api"
     protocol_version = "HTTP/1.1"
@@ -251,11 +359,11 @@ class Handler(BaseHTTPRequestHandler):
         if not fmt.startswith('"GET'):
             print(self.command, urlsplit(self.path).path, *a[1:2], flush=True)
 
-    def antwort(self, code, daten=None, roh=None, typ="application/json; charset=utf-8"):
+    def antwort(self, code, daten=None, roh=None, typ="application/json; charset=utf-8", cache="private, no-store"):
         body = roh if roh is not None else json.dumps(daten if daten is not None else {}, ensure_ascii=False).encode()
         self.send_response(code)
         self.send_header("Content-Type", typ)
-        self.send_header("Cache-Control", "private, no-store")
+        self.send_header("Cache-Control", cache)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
@@ -294,6 +402,19 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if pfad in ("/", "/api/beratung/ping"):
                 return self.antwort(200, {"ok": True})
+            if pfad == "/api/dsm":
+                q = parse_qs(urlsplit(self.path).query)
+                e, n = float((q.get("e") or ["0"])[0]), float((q.get("n") or ["0"])[0])
+                if not (2480000 < e < 2840000 and 1070000 < n < 1300000):
+                    raise ValueError("Koordinaten")
+                try:
+                    d = dsm_ausschnitt(e, n)
+                except Exception as ex:                       # swisstopo nicht erreichbar o. ä.
+                    print("DSM-Fehler", type(ex).__name__, flush=True)   # ohne Koordinaten (Datenschutz)
+                    return self.antwort(502, {"fehler": "swissSURFACE3D nicht erreichbar"})
+                if not d:
+                    return self.antwort(404, {"fehler": "keine Höhendaten"})
+                return self.antwort(200, d, cache="public, max-age=86400")
             if pfad == "/api/beratung/liste":
                 out = []
                 basis = os.path.join(DATEN, "b")

@@ -150,7 +150,10 @@
     <h3>Solarcheck</h3>
     <p>Gibst du eine Adresse ein, fragt dein Browser die Dach-, Gebäude- und Zonendaten direkt bei den öffentlichen
       Geodiensten des Bundes (api3.geo.admin.ch, swisstopo) und der Kantone (geodienste.ch, maps.zh.ch) ab. Diese Dienste
-      sehen dabei die Adresse und deine IP-Adresse. Auf unserem Server wird nichts davon gespeichert.</p>
+      sehen dabei die Adresse und deine IP-Adresse. Für den 3D-Entwurf schickt dein Browser die Koordinaten des Gebäudes
+      an unseren Server; dieser holt das Höhenmodell swissSURFACE3D bei swisstopo (data.geo.admin.ch) und fragt dort nur
+      die ganze Kachel von 1 km² ab, ohne Adresse und ohne deine IP-Adresse. Diese Abfragen protokollieren wir nicht.
+      Auf unserem Server wird nichts davon gespeichert (nur die Kacheln selbst, ohne Bezug zu dir).</p>
     <h3>Impulsberatung vor Ort</h3>
     <p>Besuchen wir dich für eine Impulsberatung, erfasst unsere Beraterin oder unser Berater die Angaben im Solarcheck
       und erstellt daraus deinen Bericht.</p>

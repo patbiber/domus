@@ -147,7 +147,10 @@
     <h3>Solar check</h3>
     <p>When you enter an address, your browser requests roof, building and zoning data directly from the public geodata
       services of the Confederation (api3.geo.admin.ch, swisstopo) and the cantons (geodienste.ch, maps.zh.ch). These
-      services see the address and your IP address. Nothing of this is stored on our server.</p>
+      services see the address and your IP address. For the 3D draft, your browser sends the building's coordinates to our
+      server, which fetches the swissSURFACE3D elevation model from swisstopo (data.geo.admin.ch), requesting only the
+      whole 1 km² tile, without the address and without your IP address. We do not log these requests. Nothing of this
+      is stored on our server (only the tiles themselves, with no link to you).</p>
     <h3>On-site consultation</h3>
     <p>When we visit you for an initial consultation, our advisor records the details in the solar check and creates
       your report from them.</p>

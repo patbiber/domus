@@ -12,7 +12,7 @@ mkdir -p "$ZIEL" /var/lib/domus
 melde() { echo "$(date +%s) $1" > /var/lib/domus/sicherung; }   # «Zeit ok|fehler»: homi zeigt die letzte Sicherung an (mittag.sh holt es)
 HEUTE=$(date +%F)
 LETZTE=$(ls -1d "$ZIEL"/20??-??-?? 2>/dev/null | grep -v "$HEUTE" | tail -1 || true)
-rsync -aHAX --numeric-ids --delete ${LETZTE:+--link-dest="$LETZTE"} --exclude='/backups/reserve-stand/*.neu' \
+rsync -aHAX --numeric-ids --delete ${LETZTE:+--link-dest="$LETZTE"} --exclude='/backups/reserve-stand/*.neu' --exclude='/mypv/dsm-cache/' \
   "$DOMUS/" "$ZIEL/$HEUTE/" || [ $? -eq 24 ] || { echo "rsync Code $?" | runuser -u claude -- mail -s "domus-reserve: Sicherung fehlgeschlagen" root; melde fehler; exit 1; }
 for d in "$ZIEL"/20??-??-??; do
   tag=$(basename "$d")

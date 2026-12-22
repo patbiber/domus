@@ -890,6 +890,15 @@ Luftbild, Stromertrag, Anlagengrösse (ca.), Gebäudetyp, Baujahr, Heizung, Bauz
   tan(Neigung)). Gefälle und Module immer parallel zum Dachrand (längste Kante quer zur Sonnendach-Ausrichtung; die
   Ausrichtung selbst weicht oft 10–20° ab). Module 1.13 × 1.72 m, 0.5 m Randabstand, hochkant oder quer (was mehr
   passt), Anzahl aus der Variante «Wirtschaftlich ideal» (0.43 kWp/Modul); Flachdach Ost-West (siehe oben).
+  Dachaufbauten aus swissSURFACE3D (seit 22.12.2026, `ladeDSM`/`hindernisse`, global `DSMD`/`HIND`): die Seite holt
+  über `GET /api/dsm?e=&n=` (mypv-api, öffentlich, Proxy-Location ohne Anmeldung und ohne Access-Log, Rate-Limit) das
+  Oberflächenmodell swisstopo 0.5 m im Umkreis von 75 m. mypv-api lädt die 1-km²-Kacheln über STAC
+  (data.geo.admin.ch, neuester Jahrgang) in `mypv/dsm-cache/` (max. 150 Kacheln à ca. 12 MB, nicht im Repo, nicht in
+  Backup/Reserve) und schneidet mit Pillow aus. Je gewählter Dachfläche wird eine Ebene robust angepasst (Ausreisser
+  schrittweise weg); Zellen > 0.35 m darüber (Kamin, Lukarne, Lüftung, Baum) oder > 0.6 m darunter sind Hindernisse,
+  Module halten 0.2 m Abstand (`modulRaster` prüft `HIND.trifft`), grau im Entwurf, Anzahl Gruppen im Text. Passt
+  eine Fläche nicht zum Höhenmodell (Streuung > 0.15 m), wird sie nicht geprüft. «Wirtschaftlich ideal» ist auf den
+  Platz im 3D-Entwurf begrenzt (zweiter Durchlauf von `renderVarianten`). Datenschutz 6b nennt die Abfrage.
   Regler «Belegung» unter dem Entwurf (seit 22.12.2026, `belegRegler`, Zustand `BELEG`): Module mit Regler bzw. − / +
   von 1 bis «Platz für max.» (so viele Module passen mit Randabstand auf die gewählten Flächen, aus dem 3D-Entwurf)
   mehr oder weniger; rechnet live (ca. 0.5 s) eine Zeile «Ihre Belegung» (beste Flächen zuerst, bester Speicher),

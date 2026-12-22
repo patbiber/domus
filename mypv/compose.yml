@@ -42,6 +42,7 @@ services:
       - ./api/server.py:/app/server.py:ro
       - ./api/pakete:/app/pakete:ro      # Pillow (EXIF/GPS, Vorschaubilder); neu: docker run --rm --user 1000:1000 -e HOME=/tmp -v ./api/pakete:/p python:3.13-alpine pip install --target /p pillow
       - ./beratungen:/data
+      - ./dsm-cache:/dsm                 # swissSURFACE3D-Kacheln (Zwischenspeicher, nicht im Repo/Backup)
     networks:
       - proxy_default
     logging:                           # Docker-Log begrenzen: höchstens 3 × 10 MB
