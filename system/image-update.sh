@@ -30,7 +30,9 @@ gesund() {    # gesund <projekt>: 0 = läuft, sonst Fehler; wartet bis 5 Minuten
       homeassistant) code=$(curl -s -o /dev/null -m 5 -w '%{http_code}' http://127.0.0.1:8123/) ; [ "$code" = 200 ] && return 0 ;;
       energie)       curl -s -m 5 http://127.0.0.1:8099/api/status | grep -q '"zeit"' && return 0 ;;
       energy)        docker exec nginx wget -q -O - http://energy:8080/api/health 2>/dev/null | grep -q '"ok": true' && return 0 ;;
-      biber-solar|biber-solar-test|training|mypv|shine)   # intern über das Proxy-Netz prüfen
+      mypv)          docker exec nginx wget -q -O /dev/null http://mypv/ 2>/dev/null \
+                       && docker exec nginx wget -q -O - http://mypv-api:8000/ 2>/dev/null | grep -q '"ok"' && return 0 ;;
+      biber-solar|biber-solar-test|training|shine)   # intern über das Proxy-Netz prüfen
                      docker exec nginx wget -q -O /dev/null "http://$(cd "$p" && docker compose ps --format '{{.Name}}' | head -1)/" 2>/dev/null && return 0 ;;
       projekte)      docker exec nginx wget -q -O - http://vikunja:3456/api/v1/info 2>/dev/null | grep -q '"version"' && return 0 ;;
       umami)         docker exec nginx wget -q -O - http://umami:3000/api/heartbeat 2>/dev/null | grep -q ok && return 0 ;;

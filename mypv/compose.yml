@@ -1,6 +1,7 @@
 # https://mypv.biber.solar: Solarcheck (Test, seit 13.12.2026). Adresse mit Autocomplete eingeben, die Seite holt im
 # Browser Dach- (Sonnendach.ch, BFE) und Gebäudedaten (GWR, BFS) direkt über die öffentliche API api3.geo.admin.ch.
-# Rein statisch, kein Backend, keine Daten auf dem NUC. Inhalt liegt im Repo unter ./www (Leaflet selbst gehostet).
+# Inhalt liegt im Repo unter ./www (Leaflet selbst gehostet). Seit 22.12.2026 dazu mypv-api: Ablage der
+# Impulsberatungen (Beratungsmodus, nur nach Anmeldung über homi-login) in ./beratungen (nicht im Repo).
 # Kein eigener Port: erreichbar nur über den Proxy (nginx in proxy/) im Netz proxy_default.
 services:
   web:
@@ -15,6 +16,29 @@ services:
     volumes:
       - ./www:/usr/share/nginx/html:ro
       - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    networks:
+      - proxy_default
+    logging:                           # Docker-Log begrenzen: höchstens 3 × 10 MB
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  api:
+    container_name: mypv-api
+    image: python:3.13-alpine
+    restart: unless-stopped
+    env_file: ../.env
+    user: "1000:1000"
+    working_dir: /app
+    command: python -u server.py
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    volumes:
+      - ./api/server.py:/app/server.py:ro
+      - ./beratungen:/data
     networks:
       - proxy_default
     logging:                           # Docker-Log begrenzen: höchstens 3 × 10 MB

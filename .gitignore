@@ -75,3 +75,6 @@ projekte/data/
 mypv/www/daten/
 mypv/sb3d/zip/
 mypv/sb3d/lauf.log
+
+# Impulsberatungen (Kundendaten, Fotos) – mypv-api
+mypv/beratungen/

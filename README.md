@@ -19,7 +19,7 @@ Jeder Dienst hat einen eigenen Ordner mit eigener `compose.yml`:
 | `biber-solar/` | Hauptseite https://biber.solar aus github.com/patbiber/biber-solar, main (nginx-Container, Veröffentlichung alle 5 min) | läuft (seit 03.10.2026) |
 | `energy/` | https://homi.solar (früher energy.biber.solar): homi-Verkaufsseite mit simulierter Live-Demo, KI-Demo und Anfrageformular | läuft (seit 05.10.2026) |
 | `training/` | https://training.biber.solar: MkDocs-Material-Seite aus github.com/patbiber/solartech (Build bei neuem Commit, nginx-Container) | läuft (seit 03.10.2026) |
-| `mypv/` | https://mypv.biber.solar: Solarcheck (Test) – Adresse eingeben, Dach- und Gebäudedaten (Sonnendach.ch, GWR) direkt im Browser über api3.geo.admin.ch (statisch, nginx-Container) | Test (seit 13.12.2026) |
+| `mypv/` | https://mypv.biber.solar: Solarcheck (Test) – Adresse eingeben, Dach- und Gebäudedaten (Sonnendach.ch, GWR) direkt im Browser über api3.geo.admin.ch (statisch, nginx-Container); seit 22.12.2026 Impulsberatung mit Ablage auf dem NUC (`mypv-api`, Anmeldung homi-login) | Test (seit 13.12.2026) |
 | `shine/` | https://shine.biber.solar: Konzeptseite «Shine» (Mineral-Sonnenfluid SPF 50, als Konzept markiert, kein Verkauf, noindex), DE + `/en/`, statisch in `shine/www/` (nginx-Container `shine`, nur über den Proxy) | läuft (seit 16.12.2026) |
 | `biber-solar-test/` | Vorschau https://test.biber.solar = Arbeitskopie von biber-solar (Änderungen ansehen, dann pushen) | läuft |
 | `system/` | Neustart-Bericht, wöchentliches Docker-Image-Update mit Prüfung und Zurückrollen, Überwachung der öffentlichen IP (systemd-User-Dienste) | läuft |
@@ -734,8 +734,21 @@ Luftbild, Stromertrag, Anlagengrösse (ca.), Gebäudetyp, Baujahr, Heizung, Bauz
   Fotos, Links; eigene Gliederung und Texte, Biber-Design) und öffnet den Druckdialog (`body.drucke-bericht`, Druck-CSS
   A4) → «Als PDF sichern». **Daten nur im Gerät**: Formular in `localStorage` (`mypv-beratung:<Adresse>`, inkl. Dachwahl,
   Personen, Steuersatz, Heizöl-Angabe), Fotos als data-URL in IndexedDB `mypv-beratung` (CSP erlaubt `data:`, nicht
-  `blob:`); nichts geht an den Server, darum keine Ergänzung der Datenschutzerklärung. Übertragen auf ein anderes Gerät
-  mit «Als Datei sichern» / «Datei laden» (JSON inkl. Fotos); weitere Beratungen des Geräts als Liste unten.
+  `blob:`). Übertragen ohne Server mit «Als Datei sichern» / «Datei laden» (JSON inkl. Fotos, ohne Originale);
+  weitere Beratungen (Gerät und Server) als Liste unten.
+- **Ablage auf dem NUC** (seit 22.12.2026, Patrick: Fotos auch von der Drohne in voller Auflösung auf den Server,
+  nichts verlieren, wenn das Handy weg ist): Container `mypv-api` (`mypv/api/server.py`, Python-Standardbibliothek,
+  read-only, Benutzer 1000, nur im Netz `proxy_default`) speichert in `mypv/beratungen/` (nicht im Repo, 700):
+  `b/<sha256(Adresse)[:24]>/beratung.json` (Formular, Foto-Liste mit Zeichnungen) und `fotos/<sha256(id)[:24]>-data|bild|orig`
+  (verkleinert, mit Zeichnung, Original ≤ 80 MB; nur JPEG/PNG/HEIC/WebP). Löschen verschiebt nach `papierkorb/`
+  (von Hand leeren). Zugang: Proxy lässt `/api/beratung/` nur mit homi-login-Sitzung der Instanz `mypv` durch
+  (`auth_request`, `login/data/instanzen/mypv.json`, heute nur Patrick; Anmeldeseite `/login/` mit Code per Mail bzw.
+  Passkey, Texte sagen noch «homi»); die API verlangt für PUT/DELETE zusätzlich `X-Mypv: 1`, `Origin` mypv.biber.solar
+  und `Sec-Fetch-Site: same-origin`. Seite: zuerst lokal speichern, angemeldet 2.5 s nach jeder Änderung abgleichen
+  (`bSync`: PUT Formular + Liste, dann fehlende Fotodateien; `f.hoch` merkt, was oben ist; Original danach im Gerät
+  gelöscht), beim Öffnen einer Adresse neueren Serverstand übernehmen (`bServerLaden`, Vergleich `d.t`). Datenschutz:
+  Abschnitt 6b in `energy/www/datenschutz.html` / `en/privacy.html` (Aufbewahrung bis 2 Jahre nach der Beratung);
+  Fusszeile verlinkt sie. Backup: `mypv/beratungen` in `system/backup-extern.sh`, Reserve über die nächtliche rsync-Kopie.
 - **Fotos beschriften** (seit 22.12.2026, Patrick: «nach 5 Monaten weiss ich nicht mehr, wo was hinkommt»): «✏️
   Einzeichnen» bzw. Tipp aufs Foto (nach «Foto aufnehmen» automatisch) öffnet einen Vollbild-Editor für das Handy
   (`#zeichnen`, Canvas, Pointer-Events): Leitungen mit dem Finger nachfahren (DC rot, AC blau, Daten/LAN grün gestrichelt,
@@ -768,7 +781,7 @@ Luftbild, Stromertrag, Anlagengrösse (ca.), Gebäudetyp, Baujahr, Heizung, Bauz
   Richtung mit der grössten Kantenlänge im Umriss der Fläche (nicht der Dreiecke), davon die Achse näher an Ost.
   Wirtschaftlichkeit: 0.16 kWp/m² (`A.kwpProM2Flach`, statt 0.147), Ertrag pro kWp × 0.98 gegenüber Sonnendach
   (rechnet Flachdächer horizontal, `A.owErtrag`); Rangfolge der Flächen nach Ertrag pro kWp.
-- Rein statisch: `mypv/www/index.html` (eine Datei, kein Build) + Leaflet 1.9.4 selbst gehostet unter `www/vendor/leaflet/`.
+- Seite statisch (Ablage der Beratungen siehe oben, `mypv-api`): `mypv/www/index.html` (eine Datei, kein Build) + Leaflet 1.9.4 selbst gehostet unter `www/vendor/leaflet/`.
 - Daten holt der **Browser** direkt beim Bund (api3.geo.admin.ch, CORS offen, kein Key): `SearchServer` (Adresse →
   LV95, EGID aus `featureId`), Sonnendach-Layer `ch.bfe.solarenergie-eignung-daecher` (`find` über `gwr_egid`, sonst
   `identify` → `building_id` → `find`), GWR-Layer `ch.bfs.gebaeude_wohnungs_register` (Feature `<egid>_<edid>`).

@@ -469,7 +469,7 @@
 
     <div class="card beratung" id="beratung-karte" hidden>
       <h3>Impulsberatung vor Ort</h3>
-      <p class="muted">Angaben vom Besuch erfassen und als Bericht (PDF) abgeben. Alles bleibt <b>nur auf diesem Gerät</b> gespeichert – nichts wird hochgeladen. Für ein anderes Gerät «Als Datei sichern» und dort laden.</p>
+      <p class="muted">Angaben vom Besuch erfassen und als Bericht (PDF) abgeben. Alles wird zuerst auf diesem Gerät gespeichert (geht auch ohne Netz). Angemeldet sichert die Seite Angaben und Fotos – auch Originale in voller Auflösung, z. B. von der Drohne – automatisch auf dem NUC; so sind sie auf jedem Gerät verfügbar.</p>
       <div id="beratung-form"></div>
       <div class="b-knoepfe" style="margin-top:16px">
         <button type="button" class="btn" id="b-pdf">📄 Bericht als PDF</button>
@@ -478,6 +478,7 @@
         <button type="button" class="btn-sek" id="b-loeschen">🗑 Beratung löschen</button>
       </div>
       <p id="b-status"></p>
+      <p id="b-server" class="muted" style="font-size:13px;margin-top:4px"></p>
       <div id="b-liste" style="margin-top:12px"></div>
     </div>
 
@@ -496,7 +497,7 @@
 
 <footer>
   <div class="wrap">
-    <span>© Biber Energy Network · <a href="https://biber.solar">biber.solar</a> · <a href="?beratung" id="b-modus">Beratungsmodus (für Berater)</a></span>
+    <span>© Biber Energy Network · <a href="https://biber.solar">biber.solar</a> · <a href="?beratung" id="b-modus">Beratungsmodus (für Berater)</a> · <a href="https://homi.solar/datenschutz.html" rel="noopener">Datenschutz</a></span>
     <span>Daten: BFE Sonnendach.ch · BFS GWR · ElCom · ARE · geodienste.ch · GIS-ZH · swisstopo</span>
   </div>
 </footer>
@@ -915,6 +916,11 @@
     AUSWAHL = { label, a, E, N, surfaces, g, zone, ew, schutz };
     $("#nach-wahl").hidden = true;
     renderWahl(surfaces, a, zone && zone.kanton, false);
+    if (BER.an) bServerLaden(label, () => {    // neuerer Stand von einem anderen Gerät: Dachwahl und Anzeige nachführen
+      const w = new Set(BER.d.wahl || []), s = surfaces.filter(x => w.has(String(flKey(x.a))));
+      if (s.length) WAHL = new Set(s.map(x => x.a));
+      if ($("#nach-wahl").hidden) renderWahl(surfaces, a, zone && zone.kanton, false); else auswerten();
+    });
     $("#results").classList.add("show");
     setTimeout(() => $("#results").scrollIntoView({ behavior: "smooth", block: "start" }), 80);
   }
@@ -2312,6 +2318,7 @@
     try { localStorage.setItem(BKEY + BER.label, JSON.stringify(BER.d)); } catch (e) { bMeldung("Speichern fehlgeschlagen: " + e.message); return; }
     if (BER.d.berater) localStorage.setItem(BBERATER, BER.d.berater);
     const s = $("#b-status"); if (s) s.textContent = "Gespeichert auf diesem Gerät · " + new Date().toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit" });
+    bSync();
   }
   const bMeldung = t => { const s = $("#b-status"); if (s) s.textContent = t; };
 
@@ -2369,7 +2376,8 @@
         <label class="btn-sek">🖼 Fotos wählen<input type="file" accept="image/*" multiple id="b-datei" hidden></label></div></fieldset>`;
     bFotosZeigen();
     bListe();
-    bMeldung(BER.d.t ? "Gespeichert auf diesem Gerät" : "Noch nichts erfasst – gespeichert wird ab der ersten Eingabe, nur auf diesem Gerät.");
+    bMeldung(BER.d.t ? "Gespeichert auf diesem Gerät" : "Noch nichts erfasst – gespeichert wird ab der ersten Eingabe.");
+    bServerZeile();
   }
 
   async function bFotosZeigen() {
@@ -2379,20 +2387,22 @@
     $("#b-fotos").innerHTML = BER.fotos.length ? BER.fotos.map(f => `<figure data-id="${esc(f.id)}"><img src="${f.bild || f.data}" alt="" data-f="zeichnen" style="cursor:pointer">
       <button type="button" class="btn-sek" data-f="zeichnen">✏️ ${f.anno && f.anno.length ? "Zeichnung bearbeiten" : "Einzeichnen"}</button>
       ${f.anno && f.anno.length ? `<p class="z-leg">${esc(zLegende(f.anno).join(" · "))}</p>` : ""}
+      <p class="z-leg">${f.hoch && f.hoch.data && (!f.bild || f.hoch.bild) && !f.orig ? `☁︎ auf dem Server${f.origOben ? " (mit Original)" : ""}` : f.orig ? "nur im Gerät (mit Original)" : "nur im Gerät"}</p>
       <select data-f="kat" aria-label="Kategorie">${FOTO_KAT.map(x => `<option${x === f.kat ? " selected" : ""}>${x}</option>`).join("")}</select>
       <input data-f="text" value="${esc(f.text || "")}" placeholder="Bildlegende" aria-label="Bildlegende">
       <button type="button" class="btn-sek" data-f="weg" aria-label="Foto löschen">🗑</button></figure>`).join("")
       : `<p class="muted">Noch keine Fotos. Typisch: Haus, Dach, Zähler, Verteilung, Heizung, Leitungsweg, Standort Wechselrichter. Auf jedem Foto lassen sich Wechselrichter, Batterie, Kernbohrungen und Leitungen einzeichnen.</p>`;
   }
 
-  function bListe() {
+  async function bListe() {
     const alle = [];
     for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i);
       if (k && k.startsWith(BKEY)) { try { const d = JSON.parse(localStorage.getItem(k)); alle.push([k.slice(BKEY.length), d]); } catch (e) {} } }
+    for (const x of await bServerListe()) if (!alle.some(([l]) => l === x.label)) alle.push([x.label, { kunde: x.kunde, datum: x.datum, t: (x.t || 0) * 1000, oben: true }]);
     alle.sort((a, b) => (b[1].t || 0) - (a[1].t || 0));
     const andere = alle.filter(([l]) => l !== BER.label);
     $("#b-liste").innerHTML = andere.length ? `<p class="muted" style="margin-bottom:6px">Weitere Beratungen auf diesem Gerät:</p><ul>${andere.map(([l, d]) =>
-      `<li><a href="?beratung#${encodeURIComponent(l)}" data-l="${esc(l)}">${esc(l)}</a> <small>${esc(d.kunde || "")}${d.datum ? " · " + esc(new Date(d.datum).toLocaleDateString("de-CH")) : ""}</small></li>`).join("")}</ul>` : "";
+      `<li><a href="?beratung#${encodeURIComponent(l)}" data-l="${esc(l)}">${esc(l)}</a> <small>${esc(d.kunde || "")}${d.datum ? " · " + esc(new Date(d.datum).toLocaleDateString("de-CH")) : ""}${d.oben ? " · ☁︎ nur auf dem Server" : ""}</small></li>`).join("")}</ul>` : "";
   }
 
   function bVorschlag() {
@@ -2507,7 +2517,7 @@
   }
 
   async function bExport() {
-    const fotos = await bFotosVon(BER.label).catch(() => []);
+    const fotos = (await bFotosVon(BER.label).catch(() => [])).map(({ orig, hoch, origOben, ...f }) => f);
     bSpeichern();
     const blob = new Blob([JSON.stringify({ format: "mypv-beratung", v: 1, label: BER.label, d: BER.d, fotos })], { type: "application/json" });
     const a = document.createElement("a");
@@ -2530,7 +2540,8 @@
     bOeffnen(j.label);
   }
   async function bLoeschen() {
-    if (!confirm(`Beratung für «${BER.label}» mit allen Fotos auf diesem Gerät löschen?`)) return;
+    if (!confirm(`Beratung für «${BER.label}» mit allen Fotos ${SRV.an ? "auf diesem Gerät und auf dem Server (Papierkorb)" : "auf diesem Gerät"} löschen?`)) return;
+    if (SRV.an) { try { const r = await srv("b?" + qs({ l: BER.label }), { method: "DELETE" }); if (!r.ok) throw new Error(r.status); } catch (e) { bMeldung("Löschen auf dem Server fehlgeschlagen: " + e.message); return; } }
     localStorage.removeItem(BKEY + BER.label);
     for (const f of await bFotosVon(BER.label).catch(() => [])) await bFotoWeg(f.id);
     bLaden(BER.label); bZeigen();
@@ -2542,7 +2553,8 @@
     for (const file of files) {
       bMeldung("Foto wird verkleinert …");
       try { const x = await bVerkleinern(file);
-        neu = { id: BER.label + "|" + Date.now() + "|" + Math.random().toString(36).slice(2, 7), label: BER.label, kat, text: "", data: x.data, t: Date.now() };
+        neu = { id: BER.label + "|" + Date.now() + "|" + Math.random().toString(36).slice(2, 7), label: BER.label, kat, text: "", data: x.data, t: Date.now(),
+          orig: file.size > 0 && file.size <= 80 * 1024 * 1024 ? file.slice(0, file.size, file.type || "image/jpeg") : undefined };
         await bFotoPut(neu);
         BER.d.t = BER.d.t || 1; bSpeichern();
       } catch (e) { bMeldung("Foto nicht gespeichert: " + e.message + (e.name === "QuotaExceededError" ? " (Speicher voll)" : "")); }
@@ -2556,8 +2568,127 @@
     try { an ? localStorage.setItem(BMODUS, "1") : localStorage.removeItem(BMODUS); } catch (e) {}
     $("#b-modus").textContent = an ? "Beratungsmodus ausschalten" : "Beratungsmodus (für Berater)";
     $(".tag").textContent = an ? "Solarcheck · Beratungsmodus" : "Solarcheck · Beta";
+    if (an) bServerPruefen().then(x => { if (x && BER.label) { bListe(); bServerLaden(BER.label); } });
     if (an && AUSWAHL && BER.label !== AUSWAHL.label) bLaden(AUSWAHL.label);
     if (AUSWAHL && !$("#nach-wahl").hidden) { bZeigen(); renderVarianten(AUSWAHL.surfaces, AUSWAHL.g, AUSWAHL.ew); }
+  }
+
+  /* ----- Ablage auf dem NUC (seit 22.12.2026): mypv-api, Anmeldung über homi-login ----- */
+  // Vor Ort wird zuerst im Gerät gespeichert (geht auch ohne Netz); angemeldet gleicht die Seite danach automatisch ab:
+  // Formular + Foto-Liste (PUT b), je Foto verkleinert (data), mit Zeichnung (bild) und das Original (orig, z. B.
+  // Drohnenbild in voller Auflösung). f.hoch merkt sich, was schon oben ist; das Original wird danach im Gerät gelöscht.
+  const SRV = { an: null, laeuft: false, nochmal: false, timer: null, stand: "" };
+  const API_B = "/api/beratung/";
+  const qs = (o) => Object.entries(o).map(([k, v]) => k + "=" + encodeURIComponent(v)).join("&");
+  async function srv(pfad, opt = {}) {
+    const r = await fetch(API_B + pfad, { credentials: "same-origin", ...opt, headers: { "X-Mypv": "1", ...(opt.headers || {}) } });
+    if (r.status === 401) { SRV.an = false; bServerZeile(); throw new Error("nicht angemeldet"); }
+    return r;
+  }
+  function dataZuBlob(url) {
+    const [kopf, b64] = url.split(","), typ = (kopf.match(/data:([^;]+)/) || [])[1] || "image/jpeg";
+    const bin = atob(b64), u = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    return new Blob([u], { type: typ });
+  }
+  const blobZuData = b => new Promise((ok, err) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = () => err(fr.error); fr.readAsDataURL(b); });
+
+  function bServerZeile(text) {
+    if (text != null) SRV.stand = text;
+    const el = $("#b-server"); if (!el) return;
+    const ziel = encodeURIComponent(location.pathname + "?beratung" + location.hash);
+    el.innerHTML = SRV.an === true ? `☁︎ Server: angemeldet${SRV.stand ? " · " + esc(SRV.stand) : ""} · <a href="#" data-s="sync">Jetzt sichern</a> · <a href="#" data-s="ab">Abmelden</a>`
+      : SRV.an === false ? `☁︎ Server: nicht angemeldet – <a href="/login/?ziel=${ziel}">Anmelden</a>, dann werden Beratungen und Fotos (in voller Auflösung) automatisch auf dem NUC gesichert.`
+      : "☁︎ Server: wird geprüft …";
+  }
+  async function bServerPruefen() {
+    try { const r = await fetch(API_B + "ping", { credentials: "same-origin" }); SRV.an = r.ok; } catch (e) { SRV.an = null; SRV.stand = "offline"; }
+    bServerZeile();
+    return SRV.an;
+  }
+
+  // Abgleich anstossen (gebündelt, 2.5 s nach der letzten Änderung)
+  function bSync(sofort) {
+    if (!BER.an || SRV.an !== true || !BER.label || !BER.d.t) return;
+    clearTimeout(SRV.timer);
+    SRV.timer = setTimeout(bSyncJetzt, sofort ? 0 : 2500);
+  }
+  async function bSyncJetzt() {
+    if (SRV.laeuft) { SRV.nochmal = true; return; }
+    SRV.laeuft = true; SRV.nochmal = false;
+    const label = BER.label;
+    try {
+      bServerZeile("sichere …");
+      const fotos = await bFotosVon(label);
+      const meta = fotos.map(f => ({ id: f.id, kat: f.kat, text: f.text, anno: f.anno || [], t: f.t }));
+      const r = await srv("b?" + qs({ l: label }), { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ d: BER.d, fotos: meta }) });
+      if (!r.ok) throw new Error("Server " + r.status);
+      let offen = 0, n = 0;
+      for (const f of fotos) {
+        f.hoch = f.hoch || {};
+        const teile = [["data", f.data], ["bild", f.bild], ["orig", f.orig]].filter(([a, v]) => v && !f.hoch[a]);
+        offen += teile.length;
+        for (const [art, v] of teile) {
+          bServerZeile(`Foto ${++n}/${offen} wird hochgeladen …`);
+          const body = typeof v === "string" ? dataZuBlob(v) : v;
+          const u = await srv("foto?" + qs({ l: label, id: f.id, art }), { method: "PUT", headers: { "Content-Type": body.type || "application/octet-stream" }, body });
+          if (!u.ok) throw new Error(`Foto ${art}: ${u.status === 413 ? "zu gross (max. 80 MB)" : u.status === 400 ? (await u.json().catch(() => ({}))).fehler || "abgelehnt" : "Server " + u.status}`);
+          // frischen Stand holen (inzwischen beschriftet?) und nur das Hochgeladene vermerken
+          const akt = (await bFotosVon(label)).find(x => x.id === f.id);
+          if (!akt) continue;
+          akt.hoch = { ...(akt.hoch || {}), [art]: (art !== "bild" || akt.bild === f.bild) ? 1 : 0 };
+          if (art === "orig") { delete akt.orig; akt.origOben = true; }
+          await bFotoPut(akt);
+          f.hoch[art] = 1;
+        }
+      }
+      bServerZeile("gesichert " + new Date().toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit" }));
+      if (label === BER.label && !$("#beratung-karte").hidden) bFotosZeigen();
+    } catch (e) {
+      if (SRV.an !== false) bServerZeile("Sichern fehlgeschlagen (" + e.message + ") – bleibt im Gerät, nächster Versuch bei der nächsten Änderung");
+    } finally {
+      SRV.laeuft = false;
+      if (SRV.nochmal) bSync(true);
+    }
+  }
+
+  // Beim Öffnen einer Adresse: ist der Stand auf dem Server neuer, übernehmen (anderes Gerät)
+  async function bServerLaden(label, danach) {
+    if (SRV.an === null) await bServerPruefen();
+    if (SRV.an !== true) return;
+    try {
+      const r = await srv("b?" + qs({ l: label }));
+      if (r.status === 404) { if (BER.d.t) bSync(true); return; }
+      if (!r.ok) return;
+      const b = await r.json();
+      if (label !== BER.label) return;
+      const lokal = BER.d.t || 0, oben = (b.d && b.d.t) || 0;
+      if (oben <= lokal) { if (oben < lokal) bSync(true); return; }
+      bServerZeile("lade vom Server …");
+      BER.d = b.d;
+      if (BER.d.personen) A.personen = BER.d.personen;
+      if (BER.d.steuerSatz != null) A.steuerSatz = BER.d.steuerSatz;
+      if (BER.d.heizvb) HEIZVB = BER.d.heizvb;
+      try { localStorage.setItem(BKEY + label, JSON.stringify(BER.d)); } catch (e) {}
+      const hier = await bFotosVon(label), ids = new Set(b.fotos.map(f => f.id));
+      for (const f of hier) if (!ids.has(f.id) && f.hoch && f.hoch.data) await bFotoWeg(f.id);   // oben gelöscht
+      for (const m of b.fotos) {
+        const da = b.dateien[m.id] || [], alt = hier.find(x => x.id === m.id);
+        const neu = { ...(alt || {}), ...m, label, hoch: { ...((alt && alt.hoch) || {}), data: 1, bild: da.includes("bild") ? 1 : 0 }, origOben: da.includes("orig") || (alt && alt.origOben) };
+        const holen = async art => blobZuData(await (await srv("foto?" + qs({ l: label, id: m.id, art }))).blob());
+        if (!neu.data && da.includes("data")) neu.data = await holen("data");
+        if (da.includes("bild") && (!alt || JSON.stringify(alt.anno || []) !== JSON.stringify(m.anno || []) || !alt.bild)) neu.bild = await holen("bild");
+        if (!da.includes("bild")) delete neu.bild;
+        if (neu.data) await bFotoPut(neu);
+      }
+      bServerZeile("vom Server geladen");
+      if (danach) danach();
+    } catch (e) { if (SRV.an !== false) bServerZeile("Server nicht erreichbar – Stand im Gerät"); }
+  }
+
+  async function bServerListe() {
+    if (SRV.an !== true) return [];
+    try { const r = await srv("liste"); return r.ok ? await r.json() : []; } catch (e) { return []; }
   }
 
   function bInit() {
@@ -2570,18 +2701,23 @@
       if (e.target.dataset.b) { const k = wert(e); if (neuRechnen.has(k) && AUSWAHL) renderVarianten(AUSWAHL.surfaces, AUSWAHL.g, AUSWAHL.ew); return; }
       if (e.target.id === "b-kamera" || e.target.id === "b-datei") { bFotosNeu([...e.target.files], e.target.id === "b-kamera"); e.target.value = ""; return; }
       const fig = e.target.closest("figure[data-id]");
-      if (fig && e.target.dataset.f) { const f = BER.fotos.find(x => x.id === fig.dataset.id); if (f) { f[e.target.dataset.f] = e.target.value; bFotoPut(f); } }
+      if (fig && e.target.dataset.f) { const f = BER.fotos.find(x => x.id === fig.dataset.id); if (f) { f[e.target.dataset.f] = e.target.value; bFotoPut(f).then(() => bSync()); } }
     });
     form.addEventListener("click", async e => {
       if (e.target.id === "b-vorschlag") return bVorschlag();
       const fig = e.target.closest("figure[data-id]");
       if (fig && e.target.dataset.f === "zeichnen") { const f = BER.fotos.find(x => x.id === fig.dataset.id); if (f) zOeffnen(f); return; }
-      if (fig && e.target.dataset.f === "weg" && confirm("Foto löschen?")) { await bFotoWeg(fig.dataset.id); bFotosZeigen(); }
+      if (fig && e.target.dataset.f === "weg" && confirm("Foto löschen?")) { await bFotoWeg(fig.dataset.id); bFotosZeigen(); bSync(); }
     });
     $("#b-pdf").addEventListener("click", bDrucken);
     $("#b-export").addEventListener("click", bExport);
     $("#b-import").addEventListener("change", e => { if (e.target.files[0]) bImport(e.target.files[0]); e.target.value = ""; });
     $("#b-loeschen").addEventListener("click", bLoeschen);
+    $("#b-server").addEventListener("click", async e => { const a = e.target.closest("[data-s]"); if (!a) return; e.preventDefault();
+      if (a.dataset.s === "sync") bSync(true);
+      if (a.dataset.s === "ab" && confirm("Auf diesem Gerät vom Server abmelden? Die Beratungen bleiben im Gerät und auf dem Server.")) {
+        await fetch("/login/abmelden", { method: "POST", credentials: "same-origin" }).catch(() => {}); SRV.an = false; bServerZeile(); }
+    });
     $("#b-liste").addEventListener("click", e => { const a = e.target.closest("a[data-l]"); if (a) { e.preventDefault(); bOeffnen(a.dataset.l); } });
     $("#b-modus").addEventListener("click", e => { e.preventDefault(); bModus(!BER.an); if (BER.an && !AUSWAHL) q.focus(); });
     let an = false;
@@ -2728,6 +2864,7 @@
         const ctx = c.getContext("2d"); ctx.drawImage(Z.img, 0, 0); zMalen(ctx, Z.W, Z.H, Z.anno, -1);
         f.bild = c.toDataURL("image/jpeg", 0.85);
       } else delete f.bild;
+      f.hoch = { ...(f.hoch || {}), bild: 0 };
       try { await bFotoPut(f); BER.d.t = BER.d.t || 1; bSpeichern(); } catch (e) { alert("Speichern fehlgeschlagen: " + e.message); return; }
     }
     zSchliessen(); bFotosZeigen();
