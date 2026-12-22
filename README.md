@@ -901,7 +901,8 @@ Luftbild, Stromertrag, Anlagengrösse (ca.), Gebäudetyp, Baujahr, Heizung, Bauz
   tan(Neigung)). Gefälle und Module immer parallel zum Dachrand (längste Kante quer zur Sonnendach-Ausrichtung; die
   Ausrichtung selbst weicht oft 10–20° ab). Module 1.13 × 1.72 m, 0.5 m Randabstand, hochkant oder quer (was mehr
   passt), Anzahl aus der Variante «Wirtschaftlich ideal» (0.43 kWp/Modul); Flachdach Ost-West (siehe oben).
-  Dachaufbauten aus swissSURFACE3D (seit 22.12.2026, `ladeDSM`/`hindernisse`, global `DSMD`/`HIND`): die Seite holt
+  Dachaufbauten aus swissSURFACE3D (seit 22.12.2026, `ladeDSM`/`hindernisse`, global `DSMD`/`HIND`/`SURF`; nur auf Wunsch:
+  Knopf «⛰ Dachaufbauten» beim Entwurf, standardmässig aus, bei jeder neuen Adresse wieder aus – Patrick): erst dann holt die Seite
   über `GET /api/dsm?e=&n=` (mypv-api, öffentlich, Proxy-Location ohne Anmeldung und ohne Access-Log, Rate-Limit) das
   Oberflächenmodell swisstopo 0.5 m im Umkreis von 75 m. mypv-api lädt die 1-km²-Kacheln über STAC
   (data.geo.admin.ch, neuester Jahrgang) in `mypv/dsm-cache/` (max. 150 Kacheln à ca. 12 MB, nicht im Repo, nicht in
