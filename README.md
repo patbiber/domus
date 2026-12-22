@@ -722,8 +722,14 @@ Testseite für Leads (13.12.2026): Adresse mit Autocomplete eingeben, danach zei
 Luftbild, Stromertrag, Anlagengrösse (ca.), Gebäudetyp, Baujahr, Heizung, Bauzone, Elektrizitätswerk mit Strompreis und passende Empfehlungen
 (z. B. Öl/Gas → PV + Wärmepumpe, ZEV ab 3 Wohnungen). Button «Beratung anfragen» öffnet ein vorausgefülltes Mail.
 - **Dachflächen wählen** (seit 15.12.2026, `renderWahl`, `WAHL`): nach der Adresse zuerst nur die Karte «Dachflächen
-  wählen» – Luftbild mit den Sonnendach-Flächen (Nummern wie in der Tabelle) und Liste mit Kästchen; antippen schaltet
-  um. Vorschlag: gut geeignete Flächen, sonst die mittleren, sonst alle; Knöpfe «Vorschlag», «Alle». Erst «OK –
+  wählen» – zoombare Leaflet-Karte (seit 22.12.2026, `wahlMap`; Luftbild ZH bzw. swisstopo, darüber halbtransparent
+  der Sonnendach-WMS `ch.bfe.solarenergie-eignung-daecher` mit allen Dächern in eigener Pane) mit den Flächen der
+  Adresse (Nummern wie in der Tabelle) und Liste mit Kästchen; antippen schaltet um. **Anderes Dach wählen** (Patrick
+  22.12.2026: falsches Dach, Nachbarhaus): Tipp auf ein Dach ohne geladene Fläche → Sonnendach-`identify` am Punkt →
+  alle Flächen dieses Gebäudeteils (`building_id`) werden angehängt und angewählt (`dachHinzu`, in der Liste «anderes
+  Dach»); das 3D-Modell nimmt Gebäudeteile unter gewählten Flächen automatisch dazu. Flächen werden über `flKey`
+  (`building_id` + `df_nummer`) unterschieden – `df_nummer` allein wiederholt sich bei Häusern aus mehreren Gebäudeteilen
+  (vorher fielen z. B. an der Oberdorfstrasse 69 in Hittnau die beiden grossen Flächen weg). Vorschlag: gut geeignete Flächen, sonst die mittleren, sonst alle; Knöpfe «Vorschlag», «Alle». Erst «OK –
   berechnen» zeigt den Rest (`auswerten`, `#nach-wahl`); danach «OK – neu berechnen». Alles rechnet nur mit den
   gewählten Flächen: Kennzahlen, Monatsertrag, Förderung, Varianten («Ganzes Dach» = alle gewählten), 3D-Entwurf
   (echtes Modell: 3D-Fläche wird über die Lage den Sonnendach-Polygonen zugeordnet; überdeckt sie gewählte und
@@ -788,7 +794,7 @@ Luftbild, Stromertrag, Anlagengrösse (ca.), Gebäudetyp, Baujahr, Heizung, Bauz
   übernommen: private Datenbank ohne offene Lizenz – vorher Erlaubnis bzw. Datenzugang bei energiefranken anfragen.
 - **Denkmal und Ortsbild** (seit 13.12.2026): KGS-Inventar des Bundes (`ch.babs.kulturgueter`, Punkt ≤ 12 m oder gleiche
   Adresse, ohne Sammlungen); im Kanton ZH zusätzlich der kantonale/regionale Ortsbildschutz (`maps.zh.ch/wms/OrtsbildschutzZH`,
-  Layer `ortsbildperimeter-flaeche`). Das Denkmalinventar ZH (`ArchDenkmalZH`) liefert öffentlich keine Daten, der
+  Layer `ortsbildperimeter-flaeche`). Das Denkmalinventar ZH (`ArchDenkmalZH`) liefert per GetFeatureInfo öffentlich keine Daten (GetMap zeigt die Objekte als Punkte), der
   ISOS-Perimeter ZH deckt ganze Städte ab (zu grob) – beide nicht verwendet. Treffer → Hinweis Baubewilligung + Empfehlung.
 - **Varianten und Speicher** (seit 13.12.2026): Schätzmodell im Browser (`renderVarianten`, Annahmen gesammelt in `A`).
   Verbrauch: Haushalt nach BFE (EFH je nach gewählter Personenzahl, Standard 3 Pers. = 4 375 kWh) bzw. 2 750 kWh pro
