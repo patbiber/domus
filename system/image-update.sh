@@ -31,6 +31,7 @@ gesund() {    # gesund <projekt>: 0 = läuft, sonst Fehler; wartet bis 5 Minuten
       energie)       curl -s -m 5 http://127.0.0.1:8099/api/status | grep -q '"zeit"' && return 0 ;;
       energy)        docker exec nginx wget -q -O - http://energy:8080/api/health 2>/dev/null | grep -q '"ok": true' && return 0 ;;
       mypv)          docker exec nginx wget -q -O /dev/null http://mypv/ 2>/dev/null \
+                       && docker exec nginx wget -q -O /dev/null http://mypv-test/ 2>/dev/null \
                        && docker exec nginx wget -q -O - http://mypv-api:8000/ 2>/dev/null | grep -q '"ok"' && return 0 ;;
       biber-solar|biber-solar-test|training|shine)   # intern über das Proxy-Netz prüfen
                      docker exec nginx wget -q -O /dev/null "http://$(cd "$p" && docker compose ps --format '{{.Name}}' | head -1)/" 2>/dev/null && return 0 ;;

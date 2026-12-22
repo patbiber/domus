@@ -19,7 +19,7 @@ Jeder Dienst hat einen eigenen Ordner mit eigener `compose.yml`:
 | `biber-solar/` | Hauptseite https://biber.solar aus github.com/patbiber/biber-solar, main (nginx-Container, Veröffentlichung alle 5 min) | läuft (seit 03.10.2026) |
 | `energy/` | https://homi.solar (früher energy.biber.solar): homi-Verkaufsseite mit simulierter Live-Demo, KI-Demo und Anfrageformular | läuft (seit 05.10.2026) |
 | `training/` | https://training.biber.solar: MkDocs-Material-Seite aus github.com/patbiber/solartech (Build bei neuem Commit, nginx-Container) | läuft (seit 03.10.2026) |
-| `mypv/` | https://mypv.biber.solar: Solarcheck (Test) – Adresse eingeben, Dach- und Gebäudedaten (Sonnendach.ch, GWR) direkt im Browser über api3.geo.admin.ch (statisch, nginx-Container); seit 22.12.2026 Impulsberatung mit Ablage auf dem NUC (`mypv-api`, Anmeldung homi-login) | Test (seit 13.12.2026) |
+| `mypv/` | https://mypv.biber.solar (Vorschau https://test.mypv.biber.solar, Container `mypv-test`): Solarcheck – Seite seit 22.12.2026 im Repo biber-solar (Ordner `mypv/`, Freigabe wie biber.solar), hier Backend, nginx, Daten; Adresse eingeben, Dach- und Gebäudedaten (Sonnendach.ch, GWR) direkt im Browser über api3.geo.admin.ch (statisch, nginx-Container); seit 22.12.2026 Impulsberatung mit Ablage auf dem NUC (`mypv-api`, Anmeldung homi-login) | Test (seit 13.12.2026) |
 | `shine/` | https://shine.biber.solar: Konzeptseite «Shine» (Mineral-Sonnenfluid SPF 50, als Konzept markiert, kein Verkauf, noindex), DE + `/en/`, statisch in `shine/www/` (nginx-Container `shine`, nur über den Proxy) | läuft (seit 16.12.2026) |
 | `biber-solar-test/` | Vorschau https://test.biber.solar = Arbeitskopie von biber-solar (Änderungen ansehen, dann pushen) | läuft |
 | `system/` | Neustart-Bericht, wöchentliches Docker-Image-Update mit Prüfung und Zurückrollen, Überwachung der öffentlichen IP (systemd-User-Dienste) | läuft |
@@ -751,7 +751,9 @@ Luftbild, Stromertrag, Anlagengrösse (ca.), Gebäudetyp, Baujahr, Heizung, Bauz
   (`bSync`: PUT Formular + Liste, dann fehlende Fotodateien; `f.hoch` merkt, was oben ist; Original danach im Gerät
   gelöscht), beim Öffnen einer Adresse neueren Serverstand übernehmen (`bServerLaden`, Vergleich `d.t`). Datenschutz:
   Abschnitt 6b in `energy/www/datenschutz.html` / `en/privacy.html` (Aufbewahrung bis 2 Jahre nach der Beratung);
-  Fusszeile verlinkt sie. Backup: `mypv/beratungen` in `system/backup-extern.sh`, Reserve über die nächtliche rsync-Kopie.
+  Fusszeile verlinkt sie. Backup: `mypv/beratungen` in `system/backup-extern.sh`, Reserve über die nächtliche rsync-Kopie. Die Seite selbst ist
+  wie biber.solar gesichert (Repo biber-solar: GitHub abends, Reserve-Kopie von `biber-solar*/site`); `mypv/daten`
+  lässt sich jederzeit neu erzeugen (`sb3d/aufbereiten.sh`, `strompreise.py`), `mypv/dsm-cache` ist reiner Zwischenspeicher.
 - **Drohnenfotos vom Handy** (seit 22.12.2026, Android): FolderSync auf dem Handy lädt neue Bilder aus dem Ordner von
   DJI Fly per WebDAV nach `https://mypv.biber.solar/eingang/` (Container `mypv-eingang`, dufs 0.48, read-only,
   Konfiguration `mypv/eingang.yaml` nicht im Repo: Benutzer `drohne`, Passwort-Hash; Klartext für die Einrichtung in
@@ -796,7 +798,16 @@ Luftbild, Stromertrag, Anlagengrösse (ca.), Gebäudetyp, Baujahr, Heizung, Bauz
   Richtung mit der grössten Kantenlänge im Umriss der Fläche (nicht der Dreiecke), davon die Achse näher an Ost.
   Wirtschaftlichkeit: 0.16 kWp/m² (`A.kwpProM2Flach`, statt 0.147), Ertrag pro kWp × 0.98 gegenüber Sonnendach
   (rechnet Flachdächer horizontal, `A.owErtrag`); Rangfolge der Flächen nach Ertrag pro kWp.
-- Seite statisch (Ablage der Beratungen siehe oben, `mypv-api`): `mypv/www/index.html` (eine Datei, kein Build) + Leaflet 1.9.4 selbst gehostet unter `www/vendor/leaflet/`.
+- **Repo, Vorschau und Freigabe wie biber.solar** (Patrick 22.12.2026): Die Seite liegt im Repo biber-solar
+  (github.com/patbiber/biber-solar), Ordner `mypv/` – `mypv/index.html` (eine Datei, kein Build) + Leaflet 1.9.4 unter
+  `mypv/vendor/leaflet/`, Manifest und Icons. Ändern in `biber-solar-test/site/mypv/` und dort committen → Vorschau
+  **https://test.mypv.biber.solar** (Container `mypv-test`, Proxy `proxy/conf.d/test.mypv.biber.solar.conf`, noindex,
+  nur lesend; ohne Beratungs-Ablage/Login/Drohnen-Eingang, `/api/dsm` geht). Nach Patricks «ok»
+  `git -C biber-solar-test/site branch -f freigegeben main` + `biber-solar/update.sh` → live (Container `mypv` liest
+  `biber-solar/site/mypv`), GitHub abends. Achtung: die Freigabe gilt fürs ganze Repo (biber.solar und mypv),
+  vorher `git log freigegeben..main` prüfen. biber.solar leitet `/mypv` auf mypv.biber.solar um (beide nginx.conf).
+  Laufzeitdaten bleiben in domus `mypv/daten/` (nicht im Git; beide Container: `/srv/daten`, nginx-Alias `/daten/`).
+  Backend (mypv-api), nginx.conf und Proxy bleiben in domus.
 - Daten holt der **Browser** direkt beim Bund (api3.geo.admin.ch, CORS offen, kein Key): `SearchServer` (Adresse →
   LV95, EGID aus `featureId`), Sonnendach-Layer `ch.bfe.solarenergie-eignung-daecher` (`find` über `gwr_egid`, sonst
   `identify` → `building_id` → `find`), GWR-Layer `ch.bfs.gebaeude_wohnungs_register` (Feature `<egid>_<edid>`).
@@ -878,7 +889,7 @@ Luftbild, Stromertrag, Anlagengrösse (ca.), Gebäudetyp, Baujahr, Heizung, Bauz
   die Minimalvergütung (6 Rp. bis 30 kW, darüber 180/kW Rp. bis 150 kW, Art. 12 Abs. 1bis EnV); die Differenz zahlt
   das Werk als Minimalvergütungsprämie. Gerechnet mit den RMP des letzten vollständigen Jahres je Monat der simulierten
   Einspeisung. Automatisch: `strompreise.py` holt bei jedem Wochenlauf die BFE-Open-Data-Datei
-  https://www.bfe-ogd.ch/ogd60_rmp_quartalspreise.csv (Spalte `Price_pv_CHF_MWh`) und schreibt `www/daten/rmp.json`;
+  https://www.bfe-ogd.ch/ogd60_rmp_quartalspreise.csv (Spalte `Price_pv_CHF_MWh`) und schreibt `mypv/daten/rmp.json`;
   sobald Mitte Januar Q4 erscheint, rechnet die Seite mit dem neuen Jahr. Die Werte 2025 in `RMP` sind nur Rückfall. Link auf das Swissolar-
   Faktenblatt «Dynamische Abnahmevergütung» (ab 2027 Börsenpreis je Viertelstunde, Minimalvergütung bleibt).
   Ersetzt die pauschalen 6 Rp.; VESE-pvtarif bräuchte einen Lizenzschlüssel.
@@ -918,11 +929,11 @@ Luftbild, Stromertrag, Anlagengrösse (ca.), Gebäudetyp, Baujahr, Heizung, Bauz
   Blau: waagrechtes Mass von unter der Traufe bis unter den First je Schrägfläche (Spalte «Traufe–First waagrecht»),
   als zweite Masskette 3.4 m vor einer freien Giebelseite (nicht an einen anderen Gebäudeteil angebaut); beim
   Satteldach ergeben beide Flächen zusammen die Gebäudetiefe. Beschriftungen weichen entlang der Linie aus. Wände nur an Aussenkanten. Ansicht von der besten Fläche aus, 30° seitlich, 35° von oben, drehbar.
-- **Echte 3D-Gebäude** (seit 14.12.2026, Region 30 km um Bubikon): `mypv/sb3d/aufbereiten.sh` holt über die
-  STAC-API von swisstopo die neueste swissBUILDINGS3D-3.0-Kachel jedes Kartenblatts im Umkreis (248 Blätter, ca.
-  2.8 GB ZIP in `sb3d/zip/`, nicht im Git; nur Fehlendes wird nachgeladen), liest im GDAL-Container die Dächer (Layer
+- **Echte 3D-Gebäude** (seit 14.12.2026; Region seit 22.12.2026 60 km um Bubikon, vorher 30 km): `mypv/sb3d/aufbereiten.sh` holt über die
+  STAC-API von swisstopo die neueste swissBUILDINGS3D-3.0-Kachel jedes Kartenblatts im Umkreis (860 Blätter bei 60 km,
+  ZIP in `sb3d/zip/`, nicht im Git; nur Fehlendes wird nachgeladen), liest im GDAL-Container die Dächer (Layer
   `Roof`, Dreiecke) mit Geländehöhe (`Building_solid`, über `GEBAEUDEEINHEIT`) und schreibt 1-km-Kacheln
-  `www/daten/3d/<E_km>_<N_km>.json` (dm-Koordinaten, ca. 550 MB, nginx liefert gzip). Die Seite (`lade3D`,
+  `mypv/daten/3d/<E_km>_<N_km>.json` (dm-Koordinaten, nginx liefert gzip; `REGION3D` in der Seite muss zu `RADIUS_KM` passen). Die Seite (`lade3D`,
   `render3DEcht`) lädt die Kacheln um die Adresse, nimmt das Gebäude über die EGID, fasst die Dreiecke nach Ebene
   zu Dachflächen zusammen (Normale < 12°, flächengewichtet), gibt jeder den spezifischen Ertrag der passenden
   Sonnendach-Fläche (Ausrichtung, Neigung, nächste Lage) und legt die Module parallel zur Traufe (= senkrecht zur Ebenen-Normale); Wände = Dachrand bis Gelände, Nachbarn grau.
@@ -943,12 +954,11 @@ Luftbild, Stromertrag, Anlagengrösse (ca.), Gebäudetyp, Baujahr, Heizung, Bauz
   (`geo.zh.ch/maps?x=…&y=…&scale=500`); dort die Eigentumsauskunft von Hand.
 - **Elektrizitätswerk und Strompreis** (seit 13.12.2026): die ElCom-API (GraphQL) lässt Browser nicht zu (OPTIONS → 400),
   darum holt `mypv/strompreise.py` jeden Montag 05:20 (User-Timer `mypv-strompreise`) die H4-Preise (Haushalt
-  4 500 kWh/Jahr) aller Gemeinden für dieses und nächstes Jahr nach `mypv/www/daten/strompreise.json` (Laufzeit-Datei,
+  4 500 kWh/Jahr) aller Gemeinden für dieses und nächstes Jahr nach `mypv/daten/strompreise.json` (Laufzeit-Datei,
   nicht im Git). Zwei Werte je Werk (zwei Produkte) → der höhere. Die Seite sucht über die BFS-Nr. (GWR `ggdenr`,
   sonst Bauzone) und zeigt Werk, Preis mit Energie/Netz/Abgaben/Messtarif und Veränderung zum Vorjahr.
 - Container `mypv` (nginx, read-only) im Netz `proxy_default`; Proxy `proxy/conf.d/mypv.biber.solar.conf` mit CSP
   (nur geo.admin.ch, geodienste.ch und maps.zh.ch erlaubt, auch für Bilder), nur GET/HEAD, `noindex` während der Testphase. DNS über den Wildcard `*.biber.solar`.
-- Ändern: `mypv/www/index.html` bearbeiten und committen – nginx liefert die Datei sofort aus (kein Neustart nötig).
 - Offen: Mailadresse des Buttons (`info@biber.solar`) prüfen, englische Fassung, `noindex` entfernen wenn live.
 
 ```bash

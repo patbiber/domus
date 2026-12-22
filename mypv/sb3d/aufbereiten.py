@@ -2,9 +2,9 @@
 """swissBUILDINGS3D 3.0 (swisstopo) für den 3D-Entwurf des Solarchecks aufbereiten.
 
 Läuft im GDAL-Container (siehe aufbereiten.sh). Holt über die STAC-API von swisstopo die neueste Kachel jedes
-Kartenblatts im Umkreis RADIUS_KM um ZENTRUM (Standard: 30 km um Bubikon), lädt die File-Geodatabase, liest die
+Kartenblatts im Umkreis RADIUS_KM um ZENTRUM (Standard: 60 km um Bubikon, seit 22.12.2026; vorher 30 km), lädt die File-Geodatabase, liest die
 Dächer (Layer «Roof», TIN = Dreiecke) mit Geländehöhe (Layer «Building_solid», verknüpft über GEBAEUDEEINHEIT) und
-schreibt sie in 1-km-Kacheln: www/daten/3d/<E_km>_<N_km>.json (E_km/N_km = LV95-Koordinate // 1000).
+schreibt sie in 1-km-Kacheln: daten/3d/<E_km>_<N_km>.json (E_km/N_km = LV95-Koordinate // 1000).
 
 Format je Kachel: {"o": [E0, N0], "b": [[egid, boden_dm, [x,y,z, x,y,z, x,y,z, …]], …]}
   - Koordinaten in Dezimetern, x/y relativ zum Kachel-Ursprung (E0, N0 in m), z absolut (m ü. M. × 10)
@@ -26,10 +26,10 @@ from osgeo import ogr
 ogr.UseExceptions()
 STAC = "https://data.geo.admin.ch/api/stac/v1/collections/ch.swisstopo.swissbuildings3d_3_0/items"
 ZENTRUM = (8.8058, 47.2699)      # Bubikon (lon, lat)
-RADIUS_KM = float(os.environ.get("RADIUS_KM", 30))
+RADIUS_KM = float(os.environ.get("RADIUS_KM", 60))
 HIER = os.path.dirname(os.path.abspath(__file__))
 ZIP = os.path.join(HIER, "zip")
-ZIEL = os.path.join(HIER, "..", "www", "daten", "3d")
+ZIEL = os.path.join(HIER, "..", "daten", "3d")
 
 
 def kacheln():

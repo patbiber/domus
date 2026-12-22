@@ -14,11 +14,34 @@ services:
       - /var/cache/nginx
       - /var/run
     volumes:
-      - ./www:/usr/share/nginx/html:ro
+      - ../biber-solar/site/mypv:/usr/share/nginx/html:ro   # freigegebener Stand (Repo biber-solar, Ordner mypv/)
+      - ./daten:/srv/daten:ro                                # 3D-Gebäude, Strompreise (Laufzeitdaten, nicht im Repo)
       - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
     networks:
       - proxy_default
     logging:                           # Docker-Log begrenzen: höchstens 3 × 10 MB
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Vorschau test.mypv.biber.solar (seit 22.12.2026): Arbeitskopie biber-solar-test/site/mypv, wie test.biber.solar
+  test:
+    container_name: mypv-test
+    image: nginx:stable-alpine
+    restart: unless-stopped
+    env_file: ../.env
+    read_only: true
+    tmpfs:
+      - /var/cache/nginx
+      - /var/run
+    volumes:
+      - ../biber-solar-test/site/mypv:/usr/share/nginx/html:ro
+      - ./daten:/srv/daten:ro
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    networks:
+      - proxy_default
+    logging:
       driver: json-file
       options:
         max-size: "10m"

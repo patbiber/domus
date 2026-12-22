@@ -2,7 +2,7 @@
 """Strompreise je Gemeinde für den Solarcheck (mypv.biber.solar) aus der ElCom-Strompreis-API.
 
 Die ElCom-API (GraphQL) lässt Browser nicht direkt zu (Vorabfrage OPTIONS → 400), darum holt der NUC die Preise
-einmal pro Woche für alle Gemeinden und legt sie als statische Datei ab: www/daten/strompreise.json
+einmal pro Woche für alle Gemeinden und legt sie als statische Datei ab: daten/strompreise.json
 (Laufzeit-Datei, nicht im Git). Kategorie H4 = Haushalt mit 4 500 kWh/Jahr (5-Zimmer-Wohnung mit Elektroherd und
 Tumbler, ohne Elektroboiler) – die übliche Vergleichsgrösse der ElCom.
 
@@ -11,7 +11,7 @@ Format: {"stand": "JJJJ-MM-TT", "kategorie": "H4", "jahre": ["2027", "2026"],
 Preise in Rp./kWh wie bei der ElCom; liefert ein EW zwei Werte (zwei Produkte), bleibt der höhere (Standard).
 
 Dazu die Referenz-Marktpreise Photovoltaik je Quartal (BFE, Open Data, Art. 15 EnFV) für die Einspeisevergütung:
-www/daten/rmp.json = {"stand", "jahr": letztes vollständiges Jahr, "q": [Q1..Q4 in Rp./kWh]}. Das BFE veröffentlicht
+daten/rmp.json = {"stand", "jahr": letztes vollständiges Jahr, "q": [Q1..Q4 in Rp./kWh]}. Das BFE veröffentlicht
 ein Quartal bis zum 10. Arbeitstag danach – Q4 also Mitte Januar; der Wochenlauf übernimmt das neue Jahr von selbst."""
 import csv
 import datetime
@@ -22,7 +22,7 @@ import sys
 import urllib.request
 
 API = "https://www.strompreis.elcom.admin.ch/api/graphql"
-ZIEL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "www", "daten", "strompreise.json")
+ZIEL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "daten", "strompreise.json")
 FELDER = ("total", "energy", "gridusage", "charge", "aidfee")
 RMP_CSV = "https://www.bfe-ogd.ch/ogd60_rmp_quartalspreise.csv"
 RMP_ZIEL = os.path.join(os.path.dirname(ZIEL), "rmp.json")
