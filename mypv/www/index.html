@@ -158,6 +158,15 @@
   .modell-fuss{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 18px}
   .modell-fuss p{margin:0;font-size:14px;color:var(--muted)}
   .modell-knoepfe{display:flex;gap:8px;flex:none}
+  .beleg{padding:4px 18px 16px;border-top:1px solid var(--line, #e3e8ef)}
+  .beleg-zeile{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding-top:12px}
+  .beleg-zeile label{font-size:15px;min-width:210px}
+  .beleg-zeile label span{color:var(--muted)}
+  .beleg-zeile input[type=range]{flex:1;min-width:160px;accent-color:#1255a0;height:32px}
+  .beleg-zeile .btn-sek{min-width:44px}
+  .beleg-kpi{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:8px;font-size:14px;color:var(--muted)}
+  .beleg-kpi b{color:var(--ink, #14213a)}
+  @media print{.beleg{display:none}}
   .modell-knoepfe button[aria-pressed="true"]{background:var(--green-l)}
   #modell-masse{padding:0 18px 14px;overflow-x:auto}
   #modell-masse table{border-collapse:collapse;font-size:14px;min-width:420px}
@@ -377,6 +386,16 @@
         <div class="modell-knoepfe"><button type="button" class="btn-sek" id="modell-masse-knopf" aria-pressed="false" title="Dachflächen vermassen: Kantenlängen, Grundfläche und Neigung">📐 Masse</button><button type="button" class="btn-sek" id="modell-links" aria-label="Ansicht nach links drehen">⟲</button><button type="button" class="btn-sek" id="modell-rechts" aria-label="Ansicht nach rechts drehen">⟳</button></div>
       </div>
       <div id="modell-masse" hidden></div>
+      <div class="beleg" id="beleg" hidden>
+        <div class="beleg-zeile">
+          <label for="beleg-regler"><b>Belegung</b> <span id="beleg-zahl"></span></label>
+          <button type="button" class="btn-sek" id="beleg-minus" aria-label="Ein Modul weniger">−</button>
+          <input type="range" id="beleg-regler" min="1" max="10" step="1" value="1">
+          <button type="button" class="btn-sek" id="beleg-plus" aria-label="Ein Modul mehr">+</button>
+          <button type="button" class="btn-sek" id="beleg-ideal" title="Zurück zur wirtschaftlich idealen Grösse">Ideal</button>
+        </div>
+        <div class="beleg-kpi" id="beleg-kpi"></div>
+      </div>
     </div>
 
     <div class="grid g-main">
@@ -1336,7 +1355,7 @@
     const start = new Date().getFullYear() + 1;
     const bars = v.kum.map((x, j) => `<rect x="${pad + j * bw + 1}" y="${Math.min(y(x), y(0))}" width="${bw - 2}" height="${Math.max(1, Math.abs(y(x) - y(0)))}" fill="${x >= 0 ? "var(--green)" : "#d9534f"}" opacity="${j === v.amort ? 1 : .75}"><title>${start + j}: ${fmt(Math.round(x / 100) * 100)} Fr.</title></rect>`).join("");
     const lab = [0, 5, 10, 15, 20, 25].filter(j => j < n).map(j => `<text x="${pad + (j + .5) * bw}" y="${H - 4}" font-size="11" text-anchor="middle" fill="var(--muted)">${start + j}</text>`).join("");
-    return `<div style="margin-top:18px"><p style="margin:0 0 6px"><b>Break-even «Wirtschaftlich ideal»:</b> ${isFinite(v.amort) ? `nach ${v.amort} Jahren, also etwa <b>${start + v.amort}</b> (Inbetriebnahme ${start}).` : `nicht innert ${A.jahrePV} Jahren.`} Nach ${A.jahrePV} Jahren bleiben ca. <b>${fmt(Math.round(v.bilanz / 500) * 500)} Fr.</b> ${v.bilanz >= 0 ? "Gewinn" : "Verlust"}.</p>
+    return `<div style="margin-top:18px"><p style="margin:0 0 6px"><b>Break-even «${v.eigen ? "Ihre Belegung" : "Wirtschaftlich ideal"}»:</b> ${isFinite(v.amort) ? `nach ${v.amort} Jahren, also etwa <b>${start + v.amort}</b> (Inbetriebnahme ${start}).` : `nicht innert ${A.jahrePV} Jahren.`} Nach ${A.jahrePV} Jahren bleiben ca. <b>${fmt(Math.round(v.bilanz / 500) * 500)} Fr.</b> ${v.bilanz >= 0 ? "Gewinn" : "Verlust"}.</p>
       <svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:640px;display:block" role="img" aria-label="Kumulierter Geldfluss pro Jahr">
         <line x1="${pad}" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="var(--line)"/>${bars}${lab}
         <text x="2" y="${y(0) + 4}" font-size="11" fill="var(--muted)">0</text></svg>
@@ -1365,7 +1384,18 @@
     let ideal = null;
     for (const k of schritte) { const v = besterSpeicher(belegen(k)); if (v && (!ideal || v.gewinn > ideal.gewinn)) ideal = v; }
     const ganz = gut.length ? bewerten(gut, vb, 0, preis, st) : null;
-    LETZT_VAR = { ideal, ganz, vb };
+    const wkey = [...WAHL].map(a => String(flKey(a))).sort().join("|");
+    if (BELEG.key !== wkey) { if (BELEG.key !== null) BELEG.kwp = null; BELEG.key = wkey; BELEG.platz = 0; }
+    const maxMod = Math.max(1, Math.floor(maxKwp / MODUL.kwp + 1e-6));
+    let eigen = null;
+    if (BELEG.kwp) {
+      const n = Math.max(1, Math.min(Math.round(BELEG.kwp / MODUL.kwp), BELEG.platz || maxMod, maxMod));
+      BELEG.kwp = n * MODUL.kwp;
+      eigen = besterSpeicher(belegen(Math.min(BELEG.kwp, maxKwp)));
+      if (eigen) { eigen.eigen = true; eigen.module = n; }
+    }
+    const wahlV = eigen || ideal;
+    LETZT_VAR = { ideal: wahlV, opt: ideal, eigen: !!eigen, ganz, vb };
     let ganzSp = gut.length ? besterSpeicher(gut) : null, faust = false;
     if (ganzSp && !ganzSp.kap) {   // lohnt sich keiner: Faustregel ≈ 1 kWh pro 1 000 kWh Jahresverbrauch zeigen
       const k = A.speicher.filter(x => x > 0).reduce((b, x) => Math.abs(x - vb.total / 1000) < Math.abs(b - vb.total / 1000) ? x : b, 5);
@@ -1376,7 +1406,7 @@
       ["Ganzes Dach + Speicher", faust ? "Faustregel-Grösse (rechnet sich hier nicht)" : "Speichergrösse mit dem besten Ergebnis", ganzSp && ganzSp.kap ? ganzSp : null],
       ["Nur Südseite", "Flächen Richtung Süd (±45°), ohne Flachdach", sued.length ? bewerten(sued, vb, 0, preis, st) : null],
       ["Wirtschaftlich ideal", "Grösse und Speicher mit dem höchsten Ertrag nach Kosten, beste Flächen zuerst", ideal]
-    ];
+    ].concat(eigen ? [["Ihre Belegung", `${eigen.module} Module (Regler beim 3D-Entwurf), Speicher mit dem besten Ergebnis`, eigen]] : []);
     const amort = v => isFinite(v.amort) ? fmt(v.amort, 0) + " J." : `> ${A.jahrePV} J.`;
     const ref = ideal || ganz;
     // Speicher-Empfehlung
@@ -1395,22 +1425,50 @@
       </dl>
       <div class="tscroll"><table>
         <thead><tr><th>Variante</th><th class="n">kWp</th><th class="n">Speicher</th><th class="n hide-m">Ertrag kWh</th><th class="n">Eigen&shy;verbrauch</th><th class="n hide-m">Autarkie</th><th class="n hide-m">Steuer&shy;ersparnis</th><th class="n">Kosten nach Förderung${regel.pv && A.steuerSatz ? " und Steuern" : ""}</th><th class="n hide-m">Ersparnis/Jahr</th><th class="n">Break-even</th></tr></thead>
-        <tbody>${zeilen.map(([t, d, v]) => v ? `<tr${t === "Wirtschaftlich ideal" ? ' style="background:var(--green-l)"' : ""}><td><b>${t}</b><br><small style="color:var(--muted)">${d}</small></td>
+        <tbody>${zeilen.map(([t, d, v]) => v ? `<tr${t === "Ihre Belegung" ? ' style="background:#fff4d6"' : t === "Wirtschaftlich ideal" && !eigen ? ' style="background:var(--green-l)"' : ""}><td><b>${t}</b><br><small style="color:var(--muted)">${d}</small></td>
           <td class="n">${fmt(v.kwp, 1)}</td><td class="n">${v.kap ? fmt(v.kap, v.kap % 1 ? 1 : 0) + " kWh" : "–"}</td><td class="n hide-m">${fmt(Math.round(v.ertrag / 100) * 100)}</td>
           <td class="n">${fmt(v.eigenQ * 100)} %</td><td class="n hide-m">${fmt(v.autarkie * 100)} %</td><td class="n hide-m">${v.steuer ? fmt(Math.round(v.steuer / 100) * 100) + " Fr." : "–"}</td><td class="n">${fmt(Math.round(v.netto / 500) * 500)} Fr.</td>
           <td class="n hide-m">${fmt(Math.round(v.ersparnis / 10) * 10)} Fr.</td><td class="n">${amort(v)}</td></tr>`
           : `<tr class="dim"><td><b>${t}</b><br><small>${t === "Nur Südseite" ? "keine geeignete Südfläche" : "kein Speicher empfohlen"}</small></td><td colspan="9"></td></tr>`).join("")}</tbody>
       </table></div>
-      ${ideal ? breakEvenChart(ideal) : ""}
+      ${wahlV ? breakEvenChart(wahlV) : ""}
       <p class="muted" style="margin-top:12px">${sp}${ideal && ideal.gewinn < 0 ? " Weil eingespeister Strom wenig einbringt, rechnet sich eine grosse Anlage hier nur knapp; mehr Eigenverbrauch (Wärmepumpe, E-Auto, Speicher mit Steuerung nach Börsenpreis) verbessert die Rechnung deutlich." : ""}</p>
       <p class="note">Grobe Schätzung, ersetzt keine Offerte: Verbrauch ${vb.quelle ? "aus den Angaben vor Ort (gemessener Verbrauch im Verhältnis Haushalt/Heizung des Modells aufgeteilt)" : "aus Personen bzw. Wohnungszahl (BFE-Typwerte) und Heizung (Gebäuderegister, Wärmebedarf Sonnendach)"}, Stundensimulation mit typischen Tagen je Monat. Kosten ca. ${fmt(A.pvFix)} Fr. + ${fmt(A.pvProKwp)} Fr./kWp für PV und ${fmt(A.spFix)} Fr. + ${A.spProKwh} Fr./kWh für Speicher, abzüglich Einmalvergütung; ${A.zins * 100} % Zins, ${A.jahrePV} Jahre PV, ${A.jahreSP} Jahre Speicher, Unterhalt ${A.betrieb * 100} % pro Jahr. «Wirtschaftlich ideal» = höchster jährlicher Ertrag nach Kapital- und Unterhaltskosten. Break-even: Jahr, in dem die Einsparungen die Investition nach Förderung und Steuern decken (Strompreise wie heute, ${A.degradation * 100} % Ertragsverlust pro Jahr, Speicherersatz nach ${A.jahreSP} Jahren, ohne Zins). Steuerabzug nach Swissolar-Merkblatt Nr. 9; die Steuer auf eingespeisten Strom ist nicht eingerechnet. Mit der Abschaffung des Eigenmietwerts entfällt der Abzug ab 2029 bei der Bundessteuer; die Kantone dürfen ihn bis 2050 weiterführen – wer bis Ende 2028 baut und bezahlt, ist auf der sicheren Seite. ${vb.eauto ? `E-Auto eingerechnet (${EAUTO_KWH_KM} kWh/km, Laden gleichmässig übers Jahr).` : "E-Auto nicht eingerechnet."}</p>`;
     const sel = $("#steuersatz");
     if (sel) sel.addEventListener("change", () => { A.steuerSatz = Number(sel.value); renderVarianten(surfaces, g, ew); });
     const pers = $("#personen");
     if (pers) pers.addEventListener("change", () => { A.personen = Number(pers.value); renderVarianten(surfaces, g, ew); });
-    try { render3D(surfaces, g, ideal); } catch (e) { console.warn("3D-Entwurf", e); $("#modell-karte").hidden = true; DACH3D = null; }
-    try { renderPlanung(g, ideal, vb); } catch (e) { console.warn("Planung", e); }
+    try { render3D(surfaces, g, wahlV); } catch (e) { console.warn("3D-Entwurf", e); $("#modell-karte").hidden = true; DACH3D = null; }
+    try { renderPlanung(g, wahlV, vb); } catch (e) { console.warn("Planung", e); }
+    belegRegler(surfaces, g, ew, wahlV, ideal, maxMod);
     bSpeichern();
+  }
+
+  // Regler «Belegung»: Module von Hand mehr oder weniger, rechnet Varianten, 3D, Planung und Bericht live nach
+  let belegTimer = 0;
+  function belegRegler(surfaces, g, ew, v, ideal, maxMod) {
+    const box = $("#beleg"), r = $("#beleg-regler");
+    if (!v || !ideal) { box.hidden = true; return; }
+    const max = Math.max(1, Math.min(maxMod, BELEG.platz || maxMod)), n = Math.round(v.kwp / MODUL.kwp), opt = Math.round(ideal.kwp / MODUL.kwp);
+    box.hidden = false; r.max = max; r.value = Math.min(n, max);
+    r.style.background = "";
+    $("#beleg-zahl").textContent = `${n} Module · ${fmt(n * MODUL.kwp, 1)} kWp${BELEG.kwp ? "" : " (ideal)"}`;
+    $("#beleg-ideal").disabled = !BELEG.kwp;
+    $("#beleg-kpi").innerHTML = [["Speicher", v.kap ? fmt(v.kap, v.kap % 1 ? 1 : 0) + " kWh" : "–"], ["Ertrag", fmt(Math.round(v.ertrag / 100) * 100) + " kWh/J."],
+      ["Eigenverbrauch", fmt(v.eigenQ * 100) + " %"], ["Autarkie", fmt(v.autarkie * 100) + " %"], ["Kosten netto", fmt(Math.round(v.netto / 500) * 500) + " Fr."],
+      ["Break-even", isFinite(v.amort) ? v.amort + " J." : "> " + A.jahrePV + " J."]].map(([t, x]) => `<span>${t} <b>${x}</b></span>`).join("")
+      + (BELEG.kwp ? `<span>Ideal wären ${opt} Module (${fmt(opt * MODUL.kwp, 1)} kWp)</span>` : "") + `<span>Platz für max. ${max} Module</span>`;
+    const setzen = (k, sofort) => {
+      k = Math.max(1, Math.min(max, k)); r.value = k;
+      $("#beleg-zahl").textContent = `${k} Module · ${fmt(k * MODUL.kwp, 1)} kWp`;
+      BELEG.kwp = k === opt ? null : k * MODUL.kwp;
+      clearTimeout(belegTimer);
+      belegTimer = setTimeout(() => renderVarianten(surfaces, g, ew), sofort ? 0 : 180);
+    };
+    r.oninput = () => setzen(Number(r.value));
+    $("#beleg-minus").onclick = () => setzen(Number(r.value) - 1, true);
+    $("#beleg-plus").onclick = () => setzen(Number(r.value) + 1, true);
+    $("#beleg-ideal").onclick = () => setzen(opt, true);
   }
 
   /* ---------- Planung und Ablauf: Hinweise aus Dach, Baujahr und Anlagengrösse (Solarteur-Skript Patrick) ---------- */
@@ -1789,11 +1847,13 @@
     // Randabstand: Punkt und acht Nachbarpunkte im Abstand MODUL.rand müssen auf der Fläche liegen
     const randOk = (p, F) => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [.7, .7], [.7, -.7], [-.7, .7], [-.7, -.7]]
       .every(([a, b]) => innen([p[0] + a * MODUL.rand, p[1] + b * MODUL.rand], F));
-    let rest = soll;
+    let rest = soll, platz = 0;
     flaechen.map(F => ({ F, ...lage(F) })).filter(x => x.rang > 0).sort((a, b) => b.rang - a.rang || b.F.fl - a.F.fl)
-      .forEach(({ F, nur }) => { if (rest <= 0) return;
+      .forEach(({ F, nur }) => {
         const ok = nur ? (p, F) => randOk(p, F) && nur.some(P => imPoly(p, P)) : randOk;
-        felder(F, rest, ok).forEach(m => { polys.push(m); module++; rest--; F.mod = (F.mod || 0) + 1; }); });
+        const alle = felder(F, Infinity, ok); platz += alle.length;
+        alle.slice(0, Math.max(0, rest)).forEach(m => { polys.push(m); module++; rest--; F.mod = (F.mod || 0) + 1; }); });
+    BELEG.platz = platz;
     const masse = flaechen.filter(F => F.fl >= 3).map(F => ({ kanten: umrissKanten(F.T), n: F.n, neig: F.neig, mod: F.mod || 0,
       dach: F.fl, grund: F.fl * F.n[2], mitte: schwerpunkt(F.T) }));
     const zt = ziel.flatMap(b => b.tri), z0 = Math.min(...ziel.map(b => b.boden));
@@ -1952,6 +2012,7 @@
     });
     // beste Seite (höchster spezifischer Ertrag) zuerst ganz belegen, Rest auf die nächstbeste
     let rest = ideal ? Math.round(ideal.kwp / MODUL.kwp) : 0;
+    BELEG.platz = daecher.reduce((t, D) => t + (D.feld ? D.feld.length : 0), 0);
     daecher.filter(D => D.feld).sort((a, b) => b.s.a.stromertrag / b.s.a.flaeche - a.s.a.stromertrag / a.s.a.flaeche)
       .forEach(D => D.feld.slice(0, Math.max(0, rest)).forEach(m => { polys.push(m); module++; rest--; D.mod = (D.mod || 0) + 1; }));
     const masse = daecher.map(D => { const tr = D.tilt * Math.PI / 180, sn = D.flach ? 0 : Math.sin(tr);
@@ -2113,7 +2174,7 @@
     }
     knopf.onclick = () => { modellMasse = !modellMasse; render3D(LETZT3D[0], LETZT3D[1], LETZT3D[2]); };
     $("#modell-text").innerHTML = ideal && module
-      ? `<b>Entwurf «Wirtschaftlich ideal»:</b> ${module} Module, ca. ${fmt(module * MODUL.kwp, 1)} kWp${ideal.kap ? `, Speicher ${fmt(ideal.kap, ideal.kap % 1 ? 1 : 0)} kWh` : ""}.${module * MODUL.kwp < ideal.kwp * 0.85 ? ` Die Rechnung geht von ${fmt(ideal.kwp, 1)} kWp aus; im Entwurf mit Randabstand passen nicht alle Module aufs Dach.` : ""} Gebäudehöhe und Modulfelder geschätzt – Kamine, Fenster und Abstände klärt die Planung vor Ort.`
+      ? `<b>Entwurf «${ideal.eigen ? "Ihre Belegung" : "Wirtschaftlich ideal"}»:</b> ${module} Module, ca. ${fmt(module * MODUL.kwp, 1)} kWp${ideal.kap ? `, Speicher ${fmt(ideal.kap, ideal.kap % 1 ? 1 : 0)} kWh` : ""}.${module * MODUL.kwp < ideal.kwp * 0.85 ? ` Die Rechnung geht von ${fmt(ideal.kwp, 1)} kWp aus; im Entwurf mit Randabstand passen nicht alle Module aufs Dach.` : ""} Gebäudehöhe und Modulfelder geschätzt – Kamine, Fenster und Abstände klärt die Planung vor Ort.`
       : `<b>Entwurf:</b> Gebäude aus den Dachflächen von Sonnendach.ch, Höhe geschätzt.${ideal ? ` Auf den gewählten Flächen hat mit ${fmt(MODUL.rand * 100)} cm Randabstand kein Modulfeld Platz (die Rechnung geht von ${fmt(ideal.kwp, 1)} kWp aus) – bitte eine grössere Fläche wählen.` : ""}`;
     if (!echt && MODELL3D && MODELL3D.aussen) $("#modell-text").innerHTML += ` <br><small>Echte 3D-Gebäudemodelle (swissBUILDINGS3D) sind im Moment nur im Umkreis von ${REGION3D.km} km um ${REGION3D.name} verfügbar – hier ist das Gebäude aus den Dachflächen geschätzt.</small>`;
     if (echt) $("#modell-text").innerHTML = $("#modell-text").innerHTML.replace("Gebäudehöhe und Modulfelder geschätzt", "Gebäude und Nachbarn aus swissBUILDINGS3D (swisstopo), Modulfelder geschätzt").replace("Gebäude aus den Dachflächen von Sonnendach.ch, Höhe geschätzt.", "Gebäude und Nachbarn aus swissBUILDINGS3D (swisstopo).");
@@ -2231,6 +2292,9 @@
   const BKEY = "mypv-beratung:", BMODUS = "mypv-beratungsmodus", BBERATER = "mypv-berater";
   const BER = { an: false, label: null, d: {}, fotos: [] };
   let LETZT_VAR = null;
+  // Belegung von Hand (Regler unter dem 3D-Entwurf): kwp = null heisst «Wirtschaftlich ideal»; platz = Module, die mit
+  // Randabstand auf die gewählten Flächen passen (aus dem 3D-Entwurf); key = Dachwahl, bei neuer Wahl zurücksetzen
+  let BELEG = { kwp: null, platz: 0, key: null };
   const FOTO_KAT = ["Haus", "Dach", "Drohne", "Dachaufbau / Hindernisse", "HAK / Zähler", "HV / Verteilung", "Leitungsweg", "Standort Wechselrichter / Speicher", "Heizung / Boiler", "Ladestation", "Anderes"];
   // Reihenfolge wie der Weg durchs Haus (Patrick 22.12.2026): Dach, HAK, HV, Heizung, Ladestation, besondere Wünsche.
   // Schlüssel bleiben gleich (gespeicherte Beratungen), nur Gruppen und Reihenfolge sind neu.
@@ -2324,11 +2388,12 @@
     if (BER.d.personen) A.personen = BER.d.personen;
     if (BER.d.steuerSatz != null) A.steuerSatz = BER.d.steuerSatz;
     if (BER.d.heizvb) HEIZVB = BER.d.heizvb;
+    BELEG = { kwp: BER.d.belegKwp || null, platz: 0, key: null };
   }
   // Gespeichert wird erst, wenn im Formular etwas erfasst wurde (sonst entstünde für jede angeschaute Adresse ein Eintrag)
   function bSpeichern() {
     if (!BER.an || !BER.label || !BER.d.t) return;
-    Object.assign(BER.d, { t: Date.now(), wahl: [...WAHL].map(a => String(flKey(a))), personen: A.personen, steuerSatz: A.steuerSatz, heizvb: HEIZVB });
+    Object.assign(BER.d, { t: Date.now(), wahl: [...WAHL].map(a => String(flKey(a))), personen: A.personen, steuerSatz: A.steuerSatz, heizvb: HEIZVB, belegKwp: BELEG.kwp });
     // Ort der Beratung: der Server ordnet Drohnenfotos aus dem Eingang per GPS der nächsten Beratung zu
     if (AUSWAHL && AUSWAHL.label === BER.label && isFinite(Number(AUSWAHL.a.lat))) BER.d.ort = { lat: Number(AUSWAHL.a.lat), lon: Number(AUSWAHL.a.lon) };
     try { localStorage.setItem(BKEY + BER.label, JSON.stringify(BER.d)); } catch (e) { bMeldung("Speichern fehlgeschlagen: " + e.message); return; }
@@ -2427,8 +2492,9 @@
     const V = LETZT_VAR, v = V && V.ideal, d = BER.d, Z = AUSWAHL;
     if (!v) { bMeldung("Zuerst «OK – berechnen»."); return; }
     const r = (x, s) => fmt(Math.round(x / s) * s);
-    const t = [`Das Dach eignet sich für eine Solaranlage. Wirtschaftlich am besten ist eine Anlage mit rund ${fmt(v.kwp, 1)} kWp${v.kap ? ` und einem Speicher von ${fmt(v.kap, v.kap % 1 ? 1 : 0)} kWh` : " ohne Speicher"}: Sie liefert etwa ${r(v.ertrag, 100)} kWh Strom pro Jahr, davon werden rund ${fmt(v.eigenQ * 100)} % im Haus selbst genutzt (Autarkie ${fmt(v.autarkie * 100)} %).`,
+    const t = [`Das Dach eignet sich für eine Solaranlage. ${V.eigen ? `Vorgeschlagen ist eine Anlage mit ${Math.round(v.kwp / MODUL.kwp)} Modulen, rund` : "Wirtschaftlich am besten ist eine Anlage mit rund"} ${fmt(v.kwp, 1)} kWp${v.kap ? ` und einem Speicher von ${fmt(v.kap, v.kap % 1 ? 1 : 0)} kWh` : " ohne Speicher"}: Sie liefert etwa ${r(v.ertrag, 100)} kWh Strom pro Jahr, davon werden rund ${fmt(v.eigenQ * 100)} % im Haus selbst genutzt (Autarkie ${fmt(v.autarkie * 100)} %).`,
       `Kosten nach Förderung${v.steuer ? " und Steuerabzug" : ""} ca. ${r(v.netto, 500)} Fr., Einsparung ca. ${r(v.ersparnis, 10)} Fr. pro Jahr, Break-even ${isFinite(v.amort) ? `nach etwa ${v.amort} Jahren` : `nicht innert ${A.jahrePV} Jahren`}.`];
+    if (V.eigen && V.opt) t.push(`Wirtschaftlich am besten wären rund ${fmt(V.opt.kwp, 1)} kWp (Break-even ${isFinite(V.opt.amort) ? `nach etwa ${V.opt.amort} Jahren` : `nicht innert ${A.jahrePV} Jahren`}).`);
     if (V.ganz && V.ganz.kwp > v.kwp * 1.15) t.push(`Das ganze Dach (${fmt(V.ganz.kwp, 1)} kWp) ist ebenfalls möglich; es lohnt sich vor allem mit mehr Eigenverbrauch (Wärmepumpe, E-Auto).`);
     if (V.vb && (V.vb.wpNeu || V.vb.eauto)) t.push(`Gerechnet ist mit ${[V.vb.wpNeu ? "der geplanten Wärmepumpe" : "", V.vb.eauto ? "dem geplanten E-Auto" : ""].filter(Boolean).join(" und ")}.`);
     const amp = Number(String(d.sicherung || "").replace(/\D.*/, "")) || 0, kwAnschluss = amp * 400 * Math.sqrt(3) / 1000;
@@ -2500,7 +2566,7 @@
       <table class="b-tab b-meta">${[["Kundin / Kunde", "kunde"], ["Kontakt", "kontakt"], ["Anwesend", "anwesend"], ["Berater/in", "berater"]].filter(([, k]) => bHat(k)).map(([t, k]) => `<tr><th>${t}</th><td>${bW(k)}</td></tr>`).join("")}</table>`;
     const kennz = v ? `<div class="b-kpis">${[["Anlage", fmt(v.kwp, 1) + " kWp"], ["Speicher", v.kap ? fmt(v.kap, v.kap % 1 ? 1 : 0) + " kWh" : "–"], ["Ertrag", r(v.ertrag, 100) + " kWh/Jahr"],
       ["Eigenverbrauch", fmt(v.eigenQ * 100) + " %"], ["Kosten netto", r(v.netto, 500) + " Fr."], ["Break-even", isFinite(v.amort) ? v.amort + " Jahre" : "> " + A.jahrePV + " J."]]
-      .map(([t, x]) => `<div><small>${t}</small><b>${x}</b></div>`).join("")}</div><p class="muted">Variante «Wirtschaftlich ideal» – Details in Kapitel «Solaranlage».</p>` : "";
+      .map(([t, x]) => `<div><small>${t}</small><b>${x}</b></div>`).join("")}</div><p class="muted">Variante «${V.eigen ? "Gewählte Belegung" : "Wirtschaftlich ideal"}» – Details in Kapitel «Solaranlage».</p>` : "";
     const fazit = kap(h("Fazit und weiteres Vorgehen"), (bHat("fazit") ? `<p>${bW("fazit")}</p>` : "") + kennz + (bHat("schritte") ? `<h3>Nächste Schritte</h3><p>${bW("schritte")}</p>` : ""));
     const geb = kap(h("Gebäude und Dach"), `<div class="b-2"><div><h3>Gebäuderegister</h3><dl class="facts">${bKlon("#facts")}</dl></div><div><h3>Vor Ort</h3>${bTabelle(bF("1 · Dach"))}</div></div>`);
     const el = kap(h("Hausanschluss und Hauptverteilung"), `<div class="b-2"><div><h3>HAK</h3>${bTabelle(bF("2 · HAK (Hausanschlusskasten)"))}</div><div><h3>HV</h3>${bTabelle(bF("3 · HV (Hauptverteilung)"))}</div></div>`);

@@ -731,7 +731,7 @@ Luftbild, Stromertrag, Anlagengrösse (ca.), Gebäudetyp, Baujahr, Heizung, Bauz
   Stromverbrauch, Fazit; Bericht-Kapitel und Fotokategorien in derselben Reihenfolge; Fotos (Kamera oder Datei, Kategorie und Legende, verkleinert auf
   1600 px JPEG). Gemessener Verbrauch, geplantes E-Auto (0.18 kWh/km) und geplante Wärmepumpe ersetzen in den Varianten
   die Typwerte (`verbrauchVorOrt`, gemessener Wert im Verhältnis Haushalt/Heizung des Modells aufgeteilt). «Vorschlag
-  aus der Berechnung einsetzen» schreibt Fazit und nächste Schritte aus «Wirtschaftlich ideal», Elektro-, Asbest- und
+  aus der Berechnung einsetzen» schreibt Fazit und nächste Schritte aus «Wirtschaftlich ideal» (bzw. der von Hand gewählten Belegung), Elektro-, Asbest- und
   Zugangsangaben, Kernzone/Schutz. «Bericht als PDF» baut `#bericht` (Kapitel Fazit, Gebäude, Heizung, Elektro,
   Verbrauch, Solaranlage mit 3D/Luftbild/Varianten, Ausführung/Planung, Bewilligung, Förderung/EW, Offert-Checkliste,
   Fotos, Links; eigene Gliederung und Texte, Biber-Design) und öffnet den Druckdialog (`body.drucke-bericht`, Druck-CSS
@@ -885,6 +885,11 @@ Luftbild, Stromertrag, Anlagengrösse (ca.), Gebäudetyp, Baujahr, Heizung, Bauz
   tan(Neigung)). Gefälle und Module immer parallel zum Dachrand (längste Kante quer zur Sonnendach-Ausrichtung; die
   Ausrichtung selbst weicht oft 10–20° ab). Module 1.13 × 1.72 m, 0.5 m Randabstand, hochkant oder quer (was mehr
   passt), Anzahl aus der Variante «Wirtschaftlich ideal» (0.43 kWp/Modul); Flachdach Ost-West (siehe oben).
+  Regler «Belegung» unter dem Entwurf (seit 22.12.2026, `belegRegler`, Zustand `BELEG`): Module mit Regler bzw. − / +
+  von 1 bis «Platz für max.» (so viele Module passen mit Randabstand auf die gewählten Flächen, aus dem 3D-Entwurf)
+  mehr oder weniger; rechnet live (ca. 0.5 s) eine Zeile «Ihre Belegung» (beste Flächen zuerst, bester Speicher),
+  3D, Break-even-Diagramm, Planung, Fazit-Vorschlag und Bericht nach (`LETZT_VAR.ideal` = gewählte, `.opt` = ideale
+  Variante); «Ideal» setzt zurück, neue Dachwahl ebenfalls; im Beratungsmodus als `belegKwp` gespeichert.
   Belegung (seit 15.12.2026): die Seite mit dem höchsten spezifischen Ertrag zuerst ganz, der Rest auf die
   nächstbeste (nur gewählte Flächen). Modulraster `modulRaster`: Reihen in
   mehreren Versätzen, jede Reihe von links lückenlos aufgefüllt (schiefe Giebel, Kehlen). Knopf «📐 Masse» blendet
