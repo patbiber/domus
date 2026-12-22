@@ -849,6 +849,11 @@ Luftbild, Stromertrag, Anlagengrösse (ca.), Gebäudetyp, Baujahr, Heizung, Bauz
   Kommunale/kantonale Förderung: Link auf energiefranken.ch mit der PLZ der Adresse. Die Daten dort sind strukturiert
   (JSON im Seitenquelltext, z. B. Uerikon: Gemeindewerke Stäfa 50 % der EIV, max. 10 000 Fr.), werden aber bewusst nicht
   übernommen: private Datenbank ohne offene Lizenz – vorher Erlaubnis bzw. Datenzugang bei energiefranken anfragen.
+- **Umfeld** (seit 22.12.2026, `loadUmfeld`/`renderUmfeld`, Karte unter Förderung/Denkmal): bestehende PV-Anlagen aus dem
+  Register `ch.bfe.elektrizitaetsproduktionsanlagen` (BFE/Pronovo) im Umkreis von 150 m, eigenes Gebäude über die EGID
+  (dann Empfehlung «Bestehende Anlage erweitern»); Drohnen-Einschränkungen `ch.bazl.einschraenkungen-drohnen` am
+  Gebäude (nur im Beratungsmodus sichtbar): rot bei Einschränkung unter 120 m (mit Stelle, Telefon, Vorlauf), grün sonst;
+  Zonen ab 120 m (CTR) nur als Hinweis. Beide Abfragen direkt aus dem Browser an api3.geo.admin.ch (CSP schon erlaubt).
 - **Denkmal und Ortsbild** (seit 13.12.2026): KGS-Inventar des Bundes (`ch.babs.kulturgueter`, Punkt ≤ 12 m oder gleiche
   Adresse, ohne Sammlungen); im Kanton ZH zusätzlich der kantonale/regionale Ortsbildschutz (`maps.zh.ch/wms/OrtsbildschutzZH`,
   Layer `ortsbildperimeter-flaeche`). Das Denkmalinventar ZH (`ArchDenkmalZH`) liefert per GetFeatureInfo öffentlich keine Daten (GetMap zeigt die Objekte als Punkte), der

@@ -476,6 +476,17 @@
       </div>
     </div>
 
+    <div class="grid g-2">
+      <div class="card">
+        <h3>Solaranlagen in der Umgebung</h3>
+        <div id="anlagen"></div>
+      </div>
+      <div class="card" id="drohne-karte" hidden>
+        <h3>Drohnenflug (für Berater)</h3>
+        <div id="drohne-zonen"></div>
+      </div>
+    </div>
+
     <div class="card" style="margin-top:16px">
       <h3>Varianten und Speicher</h3>
       <div id="varianten"></div>
@@ -726,6 +737,7 @@
     const bfs = (gwr && gwr.ggdenr) || bfsZone;
     const ew = await loadEW(bfs).catch(e => { console.warn(e); return null; });
     const schutz = await loadSchutz(E, N, label, zone && zone.kanton).catch(e => { console.warn(e); return null; });
+    UMFELD = await loadUmfeld(E, N, egid).catch(e => { console.warn("Umfeld", e); return null; });
     step("ort", zone && ew ? "ok" : "warn");
     await rmpGeladen;
     MODELL3D = await lade3D(E, N, egid).catch(e => { console.warn("3D", e); return null; });
@@ -879,6 +891,52 @@
     return out;
   }
   const geschuetzt = s => !!s && (s.kgs.length > 0 || !!s.ortsbild);
+
+  /* ---------- Umfeld: bestehende Anlagen (BFE/Pronovo) und Drohnen-Einschränkungen (BAZL) ---------- */
+  // Anlagen: Register der Elektrizitätsproduktionsanlagen, PV im Umkreis von 150 m; eigenes Gebäude über die EGID.
+  // Drohnen: Einschränkungsgebiete des BAZL am Gebäude (Flughäfen, Kontrollzonen, Schutzgebiete).
+  let UMFELD = null;
+  const UMKREIS_ANLAGEN = 150;
+  async function loadUmfeld(E, N, egid) {
+    const ext = `${E - 300},${N - 300},${E + 300},${N + 300}`;
+    const q = (layer, tol, geo) => getJSON(`${API}/MapServer/identify?geometryType=esriGeometryPoint&geometry=${E},${N}&layers=all:${layer}` +
+      `&tolerance=${tol}&mapExtent=${ext}&imageDisplay=600,600,96&returnGeometry=${geo}${geo ? "&geometryFormat=geojson" : ""}&sr=2056&lang=de`).catch(() => null);
+    const [pa, dr] = await Promise.all([q("ch.bfe.elektrizitaetsproduktionsanlagen", UMKREIS_ANLAGEN, true), q("ch.bazl.einschraenkungen-drohnen", 0, false)]);
+    const kw = t => parseFloat(String(t || "").replace(",", ".")) || 0;
+    const anlagen = pa && pa.results ? pa.results.map(r => { const a = r.properties || r.attributes || {}, c = (r.geometry && r.geometry.coordinates) || [E, N];
+      return { adr: a.address || "", egid: Number(a.egid) || 0, kw: kw(a.total_power), start: a.beginning_of_operation || "", art: a.sub_category_de || "",
+        neig: [].concat(a.detail_inclination || []), richt: [].concat(a.detail_orientation_de || []), ab: Math.hypot(c[0] - E, c[1] - N) }; })
+      .filter(x => /photovoltaik/i.test(x.art)).sort((x, y) => x.ab - y.ab) : null;
+    const zonen = dr && dr.results ? dr.results.map(r => { const a = r.attributes || r.properties || {}, l = (k) => [].concat(a[k] || []);
+      const unten = a.air_vol_lower_limit == null ? 0 : Number(a.air_vol_lower_limit);
+      return { name: a.zone_name_de, grund: a.zone_reason_id, text: a.zone_restriction_de, info: a.zone_message_de, ab: unten,
+        stelle: l("auth_name_de")[0] || "", url: l("auth_url_de").find(u => /^https:\/\//.test(u)) || "", tel: l("auth_phone")[0] || "",
+        vorlauf: (String(l("auth_intervalbefore")[0] || "").match(/P(\d+)D/) || [])[1] || "", dauernd: a.time_permanent === "Yes" }; }) : null;
+    return { anlagen, eigen: anlagen && egid ? anlagen.filter(x => x.egid === Number(egid)) : [], zonen };
+  }
+  function renderUmfeld() {
+    const U = UMFELD, el = $("#anlagen"), dz = $("#drohne-zonen");
+    const jahr = d => (String(d).match(/(\d{4})$/) || [])[1] || "";
+    if (!U || !U.anlagen) el.innerHTML = `<p class="muted">Das Anlagenregister konnte nicht abgefragt werden.</p>`;
+    else {
+      const eig = U.eigen, rest = U.anlagen.filter(x => !eig.includes(x)), tot = rest.reduce((t, x) => t + x.kw, 0);
+      el.innerHTML = (eig.length ? `<p class="zone-name" style="font-size:17px">Dieses Gebäude hat schon eine Anlage</p>
+          <p class="muted">${eig.map(x => `${fmt(x.kw, 1)} kW, in Betrieb seit ${esc(jahr(x.start) || x.start)}${x.richt.length ? " · " + esc(x.richt.join(", ")) : ""}`).join("<br>")}. Eine Erweiterung ist möglich; der Solarcheck rechnet die gewählten Flächen als neue Anlage.</p>`
+        : `<p class="zone-name" style="font-size:17px">${rest.length ? `${rest.length} Anlage${rest.length > 1 ? "n" : ""} im Umkreis von ${UMKREIS_ANLAGEN} m` : "Noch keine Anlage in der Nähe"}</p>`)
+        + (rest.length ? `${eig.length ? `<p class="muted" style="margin-top:10px">In der Nähe (${UMKREIS_ANLAGEN} m): ${rest.length} Anlage${rest.length > 1 ? "n" : ""}, zusammen ${fmt(tot, 0)} kW.</p>` : `<p class="muted">Zusammen ${fmt(tot, 0)} kW.</p>`}
+          <table class="mini" style="margin-top:8px;width:100%;font-size:14px"><tbody>${rest.slice(0, 6).map(x => `<tr><td>${esc(x.adr.replace(/,.*$/, ""))}</td><td style="text-align:right;white-space:nowrap">${fmt(x.kw, 1)} kW</td><td style="text-align:right;color:var(--muted)">${esc(jahr(x.start))}</td></tr>`).join("")}</tbody></table>` : "")
+        + `<p class="muted" style="margin-top:10px;font-size:12px">Quelle: Register der Elektrizitätsproduktionsanlagen (BFE, Daten Pronovo). Anlagen ohne Förderung oder ohne Meldung fehlen dort.</p>`;
+    }
+    $("#drohne-karte").hidden = !BER.an;
+    if (!U || !U.zonen) { dz.innerHTML = `<p class="muted">Die Drohnenkarte des BAZL konnte nicht abgefragt werden.</p>`; return; }
+    const hart = U.zonen.filter(z => !(z.ab >= 120)), oben = U.zonen.filter(z => z.ab >= 120);
+    const karte = `https://map.geo.admin.ch/?layers=ch.bazl.einschraenkungen-drohnen&E=${Math.round(AUSWAHL ? AUSWAHL.E : 0)}&N=${Math.round(AUSWAHL ? AUSWAHL.N : 0)}&zoom=9`;
+    dz.innerHTML = (hart.length ? `<p class="zone-name" style="font-size:17px;color:#b42318">Einschränkung am Gebäude</p>`
+        : `<p class="zone-name" style="font-size:17px;color:#15803d">Dachflug unter 120 m ohne Einschränkung</p><p class="muted">${oben.length ? "Einschränkungen gelten erst ab 120 m über Grund." : "Kein Einschränkungsgebiet des BAZL am Gebäude."}</p>`)
+      + hart.map(z => `<div style="margin-top:10px"><b>${esc(z.name)}</b><p class="muted">${esc(z.text)}${z.dauernd ? "" : " (zeitlich begrenzt)"} ${esc(z.info || "")}${z.stelle ? `<br>Bewilligung: ${z.url ? `<a href="${esc(z.url)}" target="_blank" rel="noopener">${esc(z.stelle)}</a>` : esc(z.stelle)}${z.tel ? ", " + esc(z.tel.replace(/^0041(\d{2})(\d{3})(\d{2})(\d{2})$/, "+41 $1 $2 $3 $4").replace(/^0041/, "+41 ")) : ""}${z.vorlauf ? ` · Vorlauf ${z.vorlauf} Tage` : ""}` : ""}</p></div>`).join("")
+      + (oben.length ? `<p class="muted" style="margin-top:8px;font-size:13px">Ab 120 m: ${oben.map(z => esc(z.name)).join(", ")}.</p>` : "")
+      + `<p class="muted" style="margin-top:10px;font-size:12px">Quelle: <a href="${karte}" target="_blank" rel="noopener">Einschränkungen für Drohnen (BAZL)</a>. Die Gebiete gelten meist für Drohnen über 250 g: Gewicht der Drohne mit Zubehör und die Regeln vor dem Flug selbst prüfen; Einverständnis des Kunden einholen.</p>`;
+  }
 
   /* ---------- Einmalvergütung (Pronovo) ---------- */
   // Ansätze angebaute/freistehende Anlagen nach EnFV Anhang 2.1 Ziff. 2.9 (Stand 1.7.2026) und Änderung vom Nov. 2026
@@ -1092,6 +1150,7 @@
     renderFoerderung(kwpGood, (label.match(/\b(\d{4})\b(?!.*\b\d{4}\b)/) || [])[1]);
     renderVarianten(surfaces, g, ew);
     renderSchutz(schutz, zone && zone.kanton);
+    renderUmfeld();
     renderRecos(g, { yieldGood, areaGood, best, surfaces: surfaces.length, zone, schutz });
     renderMap(surfaces, E, N, a, zone && zone.kanton);
     renderOrtho(surfaces, E, N, a, zone && zone.kanton, label);
@@ -1646,6 +1705,7 @@
     }
     if (istKernzone(s.zone)) r.push(["gold", `${s.zone.name}: Baugesuch einplanen`, `Kernzone: ${(KANTON_SOLAR[s.zone.kanton] || {}).pflicht === "alle" ? "Eine Solaranlage braucht hier ein Baugesuch" : "Eine Solaranlage braucht hier oft ein Baugesuch"}, und die kantonalen Richtlinien zur Gestaltung gelten (siehe Bauzone unten). Wir klären die Anforderungen vor der Offerte mit der Gemeinde ab.`]);
     if (geschuetzt(s.schutz) && !istKernzone(s.zone)) r.push(["gold", "Schutzobjekt: Baugesuch einplanen", "Das Gebäude ist als Kulturgut oder Teil eines geschützten Ortsbilds verzeichnet. Eine Solaranlage braucht hier eine Baubewilligung mit Auflagen der Denkmalpflege. Wir klären die Anforderungen vor der Offerte ab."]);
+    if (UMFELD && UMFELD.eigen && UMFELD.eigen.length) r.push(["blue", "Bestehende Anlage erweitern", `Auf dem Gebäude ist schon eine Anlage mit ${fmt(UMFELD.eigen.reduce((t, x) => t + x.kw, 0), 1)} kW registriert. Freie Dachflächen lassen sich dazunehmen; Wechselrichter und Anschluss prüfen wir dabei mit.`]);
     if (fossil) r.push(["gold", `${e === 7530 ? "Ölheizung" : "Gasheizung"}: PV + Wärmepumpe als Paket`, "Mit einer Wärmepumpe nutzen Sie Ihren Solarstrom auch zum Heizen. Zusammen geplant sinken Energiekosten und CO₂ deutlich, und Förderbeiträge sind oft höher."]);
     if (elecDirect) r.push(["gold", "Elektroheizung ersetzen", "Elektroheizungen verbrauchen viel Strom, gerade im Winter. Eine Wärmepumpe braucht rund dreimal weniger, kombiniert mit PV ist das Sparpotenzial besonders gross."]);
     if (hasHP) r.push(["blue", "Ideal zu Ihrer Wärmepumpe", "Mit PV und intelligentem Energiemanagement läuft Ihre Wärmepumpe möglichst mit eigenem Solarstrom. Ein Speicher erhöht den Eigenverbrauch zusätzlich."]);
@@ -2662,6 +2722,7 @@
     if (an) bServerPruefen().then(x => { if (x && BER.label) { bListe(); bServerLaden(BER.label); } });
     if (an && AUSWAHL && BER.label !== AUSWAHL.label) bLaden(AUSWAHL.label);
     if (AUSWAHL && !$("#nach-wahl").hidden) { bZeigen(); renderVarianten(AUSWAHL.surfaces, AUSWAHL.g, AUSWAHL.ew); }
+    $("#drohne-karte").hidden = !an;
   }
 
   /* ----- Ablage auf dem NUC (seit 22.12.2026): mypv-api, Anmeldung über homi-login ----- */
