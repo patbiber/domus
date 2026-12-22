@@ -727,7 +727,9 @@ Luftbild, Stromertrag, Anlagengrösse (ca.), Gebäudetyp, Baujahr, Heizung, Bauz
   Adresse (Nummern wie in der Tabelle) und Liste mit Kästchen; antippen schaltet um. **Anderes Dach wählen** (Patrick
   22.12.2026: falsches Dach, Nachbarhaus): Tipp auf ein Dach ohne geladene Fläche → Sonnendach-`identify` am Punkt →
   alle Flächen dieses Gebäudeteils (`building_id`) werden angehängt und angewählt (`dachHinzu`, in der Liste «anderes
-  Dach»); das 3D-Modell nimmt Gebäudeteile unter gewählten Flächen automatisch dazu. Flächen werden über `flKey`
+  Dach»); das 3D-Modell nimmt Gebäudeteile unter gewählten Flächen bei jeder Berechnung neu dazu (abgewählte andere
+  Dächer werden wieder grau); liegt eine gewählte Fläche mehr als 45 m vom 3D-Mittelpunkt, lädt «OK – berechnen» das
+  3D-Modell um die Mitte der gewählten Flächen neu (`modellFuerWahl`, sonst fehlten Gebäude jenseits von 70 m). Flächen werden über `flKey`
   (`building_id` + `df_nummer`) unterschieden – `df_nummer` allein wiederholt sich bei Häusern aus mehreren Gebäudeteilen
   (vorher fielen z. B. an der Oberdorfstrasse 69 in Hittnau die beiden grossen Flächen weg). Vorschlag: gut geeignete Flächen, sonst die mittleren, sonst alle; Knöpfe «Vorschlag», «Alle». Erst «OK –
   berechnen» zeigt den Rest (`auswerten`, `#nach-wahl`); danach «OK – neu berechnen». Alles rechnet nur mit den

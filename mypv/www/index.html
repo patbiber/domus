@@ -872,7 +872,10 @@
     $("#wahl-liste").onchange = e => { if (e.target.dataset.i) umschalten(Number(e.target.dataset.i)); };
     $("#wahl-vorschlag").onclick = () => { WAHL = vorschlag(surfaces); zeichnen(); };
     $("#wahl-alle").onclick = () => { WAHL = new Set(surfaces.filter(belegbar).map(s => s.a)); zeichnen(); };
-    $("#wahl-ok").onclick = () => { if (!WAHL.size) return; gerechnet = true; zeichnen(); auswerten(); };
+    $("#wahl-ok").onclick = async () => { if (!WAHL.size) return; gerechnet = true; zeichnen();
+      const ok = $("#wahl-ok"); ok.disabled = true; ok.textContent = "Rechne …";
+      try { await modellFuerWahl(surfaces); } catch (e) { console.warn("3D nachladen", e); }
+      zeichnen(); auswerten(); };
     zeichnen();
     // Ausschnitt nur bei einer neuen Adresse setzen (nicht beim Neuberechnen – dann bleibt der Zoom des Nutzers)
     if (wahlMap && wahlFuer !== surfaces) {
@@ -883,6 +886,20 @@
         else if (isFinite(Number(a.lat))) wahlMap.setView([Number(a.lat), Number(a.lon)], 19, { animate: false });
         tipp("Falsches Dach? Zoomen Sie hinein und tippen Sie auf ein anderes Dach – auch beim Nachbarhaus. Alle Dächer mit Sonnendach-Daten sind farbig hinterlegt."); }, 60);
     }
+  }
+
+  // Das 3D-Modell enthält nur Gebäude bis 70 m um seinen Mittelpunkt. Liegt eine gewählte Fläche weiter weg (anderes
+  // Dach weiter entfernt angetippt), wird es um die Mitte der gewählten Flächen neu geladen (22.12.2026)
+  async function modellFuerWahl(surfaces) {
+    if (!MODELL3D || MODELL3D.aussen) return;
+    const P = surfaces.filter(s => WAHL.has(s.a) && s.geom).map(s => {
+      const pts = (s.geom.type === "Polygon" ? [s.geom.coordinates] : s.geom.coordinates).flatMap(p => p[0]);
+      const c = pts.reduce((a, p) => [a[0] + p[0] / pts.length, a[1] + p[1] / pts.length], [0, 0]); return wgsZuLv95(c[0], c[1]); });
+    if (!P.length || P.every(([e, n]) => Math.hypot(e - MODELL3D.E, n - MODELL3D.N) < 45)) return;
+    const E = P.reduce((t, p) => t + p[0], 0) / P.length, N = P.reduce((t, p) => t + p[1], 0) / P.length;
+    if (P.some(([e, n]) => Math.hypot(e - E, n - N) > 60)) console.warn("3D: gewählte Dächer liegen weit auseinander");
+    const M = await lade3D(E, N, null, true);
+    if (M && !M.aussen) MODELL3D = M;
   }
 
   function auswerten() {
@@ -1470,7 +1487,7 @@
      daten/3d/<E_km>_<N_km>.json: {"o":[E0,N0], "b":[[egid, boden_dm, [x,y,z,…] in dm]]}; nur Region um Bubikon. */
   let MODELL3D = null, LETZT3D = null;
   const REGION3D = { E: 2703453, N: 1236347, km: 30, name: "Bubikon" };   // muss zu sb3d/aufbereiten.py passen
-  async function lade3D(E, N, egid) {
+  async function lade3D(E, N, egid, frei) {
     if (Math.hypot(E - REGION3D.E, N - REGION3D.N) > REGION3D.km * 1000) return { aussen: true };
     const R = 45, keys = new Set();
     for (const dx of [-R, R]) for (const dy of [-R, R]) keys.add(`${Math.floor((E + dx) / 1000)}_${Math.floor((N + dy) / 1000)}`);
@@ -1493,8 +1510,8 @@
     let ziel = egid ? geb.filter(b => String(b.egid) === String(egid)) : [];
     if (!ziel.length) ziel = geb.filter(b => b.tri.some(T => drin([0, 0], T)));
     if (!ziel.length) { const n = geb.slice().sort((a, b) => Math.hypot(a.cx, a.cy) - Math.hypot(b.cx, b.cy))[0]; if (Math.hypot(n.cx, n.cy) < 25) ziel = [n]; }
-    if (!ziel.length) return null;
-    ziel.forEach(b => b.ziel = true);
+    if (!ziel.length && !frei) return null;
+    ziel.forEach(b => b.basis = true);       // Gebäude der Adresse; dazu kommt im Rendern, was unter gewählten Flächen liegt
     return { geb, drin, E, N };
   }
 
@@ -1581,12 +1598,13 @@
     const karte = $("#modell-karte");
     // swissBUILDINGS3D teilt Gebäude oft in Teile mit eigener EGID; alles, was unter den Sonnendach-Flächen
     // der Adresse liegt, gehört zum Zielgebäude
-    const sdPolys = surfaces.filter(x => x.geom).flatMap(x => (x.geom.type === "Polygon" ? [x.geom.coordinates] : x.geom.coordinates)
+    // (zugefügte andere Dächer nur, solange sie gewählt sind – abgewählt werden sie wieder grau)
+    const sdPolys = surfaces.filter(x => x.geom && (!x.extra || WAHL.has(x.a))).flatMap(x => (x.geom.type === "Polygon" ? [x.geom.coordinates] : x.geom.coordinates)
       .map(p => p[0].map(([lo, la]) => { const [e, n] = wgsZuLv95(lo, la); return [e - M.E, n - M.N]; })));
     const imPoly = (pt, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
       const [xi, yi] = poly[i], [xj, yj] = poly[j];
       if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < (xj - xi) * (pt[1] - yi) / (yj - yi) + xi) c = !c; } return c; };
-    M.geb.forEach(b => { if (!b.ziel && sdPolys.some(P => imPoly([b.cx, b.cy], P))) b.ziel = true; });
+    M.geb.forEach(b => { b.ziel = !!b.basis || sdPolys.some(P => imPoly([b.cx, b.cy], P)); });
     const ziel = M.geb.filter(b => b.ziel);
     const flaechen = ziel.flatMap(b => dachFlaechen(b.tri).map(f => ({ ...f, b })));
     // Jede 3D-Fläche bekommt den spezifischen Ertrag der passenden Sonnendach-Fläche (Ausrichtung, Neigung, Lage);
