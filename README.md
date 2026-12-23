@@ -893,6 +893,13 @@ Luftbild, Stromertrag, Anlagengrösse (ca.), Gebäudetyp, Baujahr, Heizung, Bauz
   sobald Mitte Januar Q4 erscheint, rechnet die Seite mit dem neuen Jahr. Die Werte 2025 in `RMP` sind nur Rückfall. Link auf das Swissolar-
   Faktenblatt «Dynamische Abnahmevergütung» (ab 2027 Börsenpreis je Viertelstunde, Minimalvergütung bleibt).
   Ersetzt die pauschalen 6 Rp.; VESE-pvtarif bräuchte einen Lizenzschlüssel.
+  Über 30 kVA (seit 22.12.2026, Patrick; verifiziert mit EKZ «Gesetzliche Grundlagen für Stromproduzenten» 19.12.2025,
+  EKZ-Rückliefertarife 2026, EKZ-Tarifsammlung 2027 und dem Verordnungstext Art. 12 Abs. 1bis EnV – Bundesrecht, nicht
+  nur Kanton Zürich): Wechselrichter ≈ 0.9 × kWp (`kvaWR`); über 30 kVA Pflicht: Registrierung im HKN-System von Pronovo,
+  Beglaubigung durch akkreditierten Auditor, Messung der Nettoproduktion → eigener Produktionszähler. `messKosten`
+  rechnet ihn als laufende Kosten (EKZ-Messtarif 2027 inkl. MWST: direkt bis ≈ 55 kVA 80 Fr./Jahr, Wandler 324 Fr./Jahr)
+  in Ertrag und Break-even; Hinweis «Über 30 kVA: eigener Produktionszähler» in der Planung, Anzeige beim Regler
+  (`minText`: Minimalvergütung, Produktionszähler). Einmalige Auditor-Kosten nicht eingerechnet (kein belegter Wert).
   Break-even (`breakEven`): kumulierter Geldfluss über 25 Jahre (Investition nach Förderung und Steuern, Einsparung
   mit 0.5 %/Jahr Degradation, Unterhalt, Speicherersatz nach 15 Jahren zu 60 %, ohne Zins und Preisänderung);
   Spalte «Break-even» je Variante, Balkendiagramm für «Wirtschaftlich ideal».
