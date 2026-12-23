@@ -932,7 +932,9 @@ Luftbild, Stromertrag, Anlagengrösse (ca.), Gebäudetyp, Baujahr, Heizung, Bauz
   Satteldach ergeben beide Flächen zusammen die Gebäudetiefe. Beschriftungen weichen entlang der Linie aus. Wände nur an Aussenkanten. Ansicht von der besten Fläche aus, 30° seitlich, 35° von oben, drehbar.
 - **Echte 3D-Gebäude** (seit 14.12.2026; Region seit 22.12.2026 60 km um Bubikon, vorher 30 km): `mypv/sb3d/aufbereiten.sh` holt über die
   STAC-API von swisstopo die neueste swissBUILDINGS3D-3.0-Kachel jedes Kartenblatts im Umkreis (860 Blätter bei 60 km,
-  ZIP in `sb3d/zip/`, nicht im Git; nur Fehlendes wird nachgeladen), liest im GDAL-Container die Dächer (Layer
+  ZIP in `sb3d/zip/`, nicht im Git; nur Fehlendes wird nachgeladen; 9 886 km-Kacheln, ca. 1 GB; einzelne Blätter
+  nachtragen mit `NUR=<blatt>,<blatt> sb3d/aufbereiten.sh` – hängt an bestehende Kacheln an, nur für Blätter, die im
+  letzten Lauf fehlten; 2022er Blätter haben teils kein Feld GEBAEUDEEINHEIT → Boden = Traufe − 3 m), liest im GDAL-Container die Dächer (Layer
   `Roof`, Dreiecke) mit Geländehöhe (`Building_solid`, über `GEBAEUDEEINHEIT`) und schreibt 1-km-Kacheln
   `mypv/daten/3d/<E_km>_<N_km>.json` (dm-Koordinaten, nginx liefert gzip; `REGION3D` in der Seite muss zu `RADIUS_KM` passen). Die Seite (`lade3D`,
   `render3DEcht`) lädt die Kacheln um die Adresse, nimmt das Gebäude über die EGID, fasst die Dreiecke nach Ebene

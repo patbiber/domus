@@ -67,6 +67,11 @@ def laden(href):
     return datei
 
 
+def feld(f, name):
+    """Feldwert oder None, wenn es das Feld in diesem Jahrgang nicht gibt (2022er Blätter: Roof ohne GEBAEUDEEINHEIT)."""
+    return f.GetField(name) if f.GetFieldIndex(name) >= 0 else None
+
+
 def lesen(datei, kach):
     """Dächer eines Kartenblatts in die 1-km-Kacheln einsortieren (nach Schwerpunkt)."""
     with tempfile.TemporaryDirectory() as tmp:
@@ -75,8 +80,8 @@ def lesen(datei, kach):
         ds = ogr.Open(gdb)
         boden = {}
         for f in ds.GetLayerByName("Building_solid"):
-            if f.GetField("GELAENDEPUNKT") is not None:
-                boden[f.GetField("GEBAEUDEEINHEIT")] = f.GetField("GELAENDEPUNKT")
+            if feld(f, "GELAENDEPUNKT") is not None and feld(f, "GEBAEUDEEINHEIT") is not None:
+                boden[feld(f, "GEBAEUDEEINHEIT")] = feld(f, "GELAENDEPUNKT")
         n = 0
         for f in ds.GetLayerByName("Roof"):
             g = f.GetGeometryRef()
@@ -95,13 +100,13 @@ def lesen(datei, kach):
             k = (int(cx // 1000), int(cy // 1000))
             e0, n0 = k[0] * 1000, k[1] * 1000
             zmin = min(p[2] for p in pts)
-            b = boden.get(f.GetField("GEBAEUDEEINHEIT"))
+            b = boden.get(feld(f, "GEBAEUDEEINHEIT"))
             if b is None or b > zmin:
                 b = zmin - 3                      # ohne Geländepunkt: eine Etage unter der Traufe
             flach = []
             for x, y, z in pts:
                 flach += [round((x - e0) * 10), round((y - n0) * 10), round(z * 10)]
-            kach[k][f.GetField("UUID")] = [f.GetField("EGID") or 0, round(b * 10), flach]
+            kach[k][feld(f, "UUID")] = [feld(f, "EGID") or 0, round(b * 10), flach]
             n += 1
     return n
 
@@ -109,6 +114,9 @@ def lesen(datei, kach):
 def main():
     liste = kacheln()
     print(f"{len(liste)} Kartenblätter im Umkreis von {RADIUS_KM:g} km", flush=True)
+    nur = [b for b in os.environ.get("NUR", "").split(",") if b]
+    if nur:                                        # nur diese Blätter nachtragen, in die bestehenden Kacheln einfügen
+        return ergaenzen({b: liste[b] for b in nur if b in liste})
     kach = defaultdict(dict)
     for i, (blatt, (jahr, href)) in enumerate(sorted(liste.items()), 1):
         try:
@@ -132,6 +140,32 @@ def main():
     os.replace(neu, ZIEL)
     shutil.rmtree(alt, ignore_errors=True)
     print(f"fertig: {len(kach)} km-Kacheln → {os.path.normpath(ZIEL)}", flush=True)
+
+
+def ergaenzen(liste):
+    """Einzelne Blätter (z. B. nach einem Fehler) nachtragen, ohne alles neu zu schreiben: Dächer an die bestehenden
+    Kacheln anhängen. Nur für Blätter, die im letzten Lauf fehlten (sonst gäbe es Dächer doppelt)."""
+    kach = defaultdict(dict)
+    for i, (blatt, (jahr, href)) in enumerate(sorted(liste.items()), 1):
+        try:
+            n = lesen(laden(href), kach)
+            print(f"[{i}/{len(liste)}] {blatt} ({jahr}): {n} Dächer", flush=True)
+        except Exception as e:
+            print(f"[{i}/{len(liste)}] {blatt}: FEHLER {e}", file=sys.stderr, flush=True)
+    neu_k = 0
+    for (ek, nk), geb in kach.items():
+        pfad = os.path.join(ZIEL, f"{ek}_{nk}.json")
+        d = {"o": [ek * 1000, nk * 1000], "b": []}
+        if os.path.exists(pfad):
+            with open(pfad) as f:
+                d = json.load(f)
+        else:
+            neu_k += 1
+        d["b"] += list(geb.values())
+        with open(pfad + ".tmp", "w") as f:
+            json.dump(d, f, separators=(",", ":"))
+        os.replace(pfad + ".tmp", pfad)
+    print(f"ergänzt: {len(kach)} km-Kacheln, davon {neu_k} neu", flush=True)
 
 
 if __name__ == "__main__":
