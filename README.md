@@ -132,7 +132,11 @@ Laufzeit-Zustand), `erfassung` (5-s-Schleife), `fronius`, `tarif`, `boerse`, `ar
   und rechnet pro Monat: Einspeisung an die LEG bzw. ins Netz, Bezug aus der LEG, Vorteil gegenüber dem GWS-Tarif
   (Einspeisung: LEG-Preis − Gebühr minus Rückliefertarif Sommer/Winter; Bezug: 20 % Netzrabatt). Preise in
   `tarif.json` → `leg` (upgrid.ch/de/leg-pricing, Gemeindewerke Stäfa: 2026 13.62 Rp., Gebühr erlassen; 2027
-  11.78 Rp., Gebühr 2.16 Rp. laut Tabelle, laut Fussnote bis Ende 2027 erlassen – offen). Automatischer Abruf folgt.
+  11.78 Rp., Gebühr 2.16 Rp. laut Tabelle, laut Fussnote bis Ende 2027 erlassen – offen). Zweiter Vergleich `rmp`:
+  Netzbetreiber zahlt den Referenz-Marktpreis PV des Quartals (BFE; laufendes Quartal Schätzung aus `verguetung.py`),
+  mindestens 6 Rp. Daten 1.8.–25.12.2026 einmalig von Hand geholt (Portal-Export
+  `/api/sites/<id>/sdat-export?from=&to=` nach Anmeldung; Passwort in `energie/secrets/upgrid-passwort.txt`, nicht im
+  Repo). Automatischer täglicher Abruf folgt.
 - `/api/speicher`: **Speicher-Simulation** – drei virtuelle Speicher (Stecker 2 kWh/600 W, 5 kWh/3 kW, 10 kWh/5 kW,
   je 95 % Wirkungsgrad pro Richtung) werden alle 5 s mit dem echten Netzsaldo geladen/entladen; Ersparnis =
   vermiedener Bezug × Bezugspreis − beim Entladen anteilig verrechnete entgangene Rückliefervergütung.
