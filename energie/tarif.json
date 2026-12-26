@@ -18,7 +18,7 @@
       "modell": "referenzmarkt",
       "minimal": 0.06,
       "hkn": 0.02,
-      "hkn_an_gws": false
+      "hkn_an_gws": true
     }
   },
   "leg": {

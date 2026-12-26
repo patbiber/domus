@@ -265,7 +265,7 @@ Neue Tarife: Wenn das JSON vom PDF abweicht, `bezug_exkl_override` in `energie/t
 neue Rückliefervergütung pro Jahr unter `rueckliefer` eintragen: fest `{"sommer": …, "winter": …}` (GWS 2026: 7/15 Rp.)
 oder `{"modell": "referenzmarkt", "minimal": 0.06, "hkn": 0.02, "hkn_an_gws": false}` (GWS ab 2027 laut
 Preisinformation Rückliefervergütung 2027 V2: Referenz-Marktpreis PV des Quartals, mind. 6 Rp., exkl. MWST; +2 Rp. HKN
-nur bei Übertragung an die GWS). `tarif.rueck_satz` rechnet im laufenden Quartal mit der RMP-Schätzung aus
+nur bei Übertragung an die GWS – Patrick überträgt sie, also `true`; für kWh an die LEG gibt es keine HKN-Vergütung der GWS). `tarif.rueck_satz` rechnet im laufenden Quartal mit der RMP-Schätzung aus
 `verguetung.py` (sonst Minimalvergütung). Danach `cd energie && docker compose restart`.
 
 ### E-Mail-Versand (Proton SMTP)
