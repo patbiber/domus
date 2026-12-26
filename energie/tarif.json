@@ -18,5 +18,21 @@
       "sommer": 0.07,
       "winter": 0.15
     }
+  },
+  "leg": {
+    "_kommentar": "Lokale Elektrizitätsgemeinschaft (LEG) «Stäfa» von UpGrid AG, Vertrag seit 1.8.2026, Patrick ist Prosumer. Preise inkl. MWST in CHF/kWh laut upgrid.ch/de/leg-pricing → Gemeindewerke Stäfa (Stand 26.12.2026). Patrick ist nicht MWST-pflichtig: Einspeisetarif = Endpreis. Gebühr UpGrid 2026 erlassen (≤30 kWp, bis 31.12.2027 laut Fussnote 5A); 2027 zeigt die Tabelle −0.0216 – bei UpGrid nachfragen. netzrabatt = 20 % auf das Netznutzungsentgelt für LEG-Bezug.",
+    "ab": "2026-08-01",
+    "jahre": {
+      "2026": {
+        "preis": 0.1362,
+        "gebuehr": 0.0,
+        "netzrabatt": 0.0179
+      },
+      "2027": {
+        "preis": 0.1178,
+        "gebuehr": 0.0216,
+        "netzrabatt": 0.0193
+      }
+    }
   }
 }

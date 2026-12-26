@@ -61,6 +61,7 @@ from homi.boerse import boerse_now, poll_boerse
 from homi.abregelung import abregelung
 from homi.einspeisung import einspeise_plan
 from homi.erfassung import poll
+from homi.leg import leg
 from homi.konfig import ANLAGE_CFG, ARCHIV_DIR, ARCHIV_TAGE, KUNDE_HOST, PORT, PUSH_DIR, PUSH_HOSTS, PUSH_THEMEN, SPEICHER_FILE, STEUERUNG_FILE, GERAETE_FILE, HEIZUNG_FILE, WWW, WWW_KUNDE
 from homi.prognose import poll_prognose
 from homi.oeffentlich import sonne
@@ -158,6 +159,12 @@ class Handler(SimpleHTTPRequestHandler):
             except (OSError, ValueError, KeyError, ZeroDivisionError, statistics.StatisticsError) as e:
                 print("Zuordnung:", e, flush=True)
                 return self.send_json({"aktiv": False, "grund": "Zuordnung gerade nicht möglich"})
+        if path == "/api/leg":            # Lokale Elektrizitätsgemeinschaft (UpGrid): Mengen und Vorteil pro Monat
+            try:
+                return self.send_json(leg())
+            except (OSError, ValueError, KeyError) as e:
+                print("LEG:", e, flush=True)
+                return self.send_json({"aktiv": False, "grund": "Auswertung gerade nicht möglich"})
         if path == "/api/verguetung":
             try:
                 return self.send_json(verguetung())

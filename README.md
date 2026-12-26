@@ -126,6 +126,13 @@ Laufzeit-Zustand), `erfassung` (5-s-Schleife), `fronius`, `tarif`, `boerse`, `ar
   (Rückfall EZB); wird alle 30 min aktualisiert. Fällt Energy-Charts aus (so 23.–26.12.2026, HTTP 503), nimmt homi
   automatisch **SMARD** der Bundesnetzagentur (`SMARD_INDEX`/`SMARD_DATEI` in `homi/konfig.py`, Filter 259 = Day-Ahead
   CH, Viertelstunden, ohne Schlüssel, CC BY 4.0; die zwei neuesten Wochendateien); `quelle` in `/api/boerse` zeigt, welche,
+- `/api/leg`: **Lokale Elektrizitätsgemeinschaft** (seit 26.12.2026; Patrick ist seit 1.8.2026 Prosumer in der LEG «Stäfa»
+  von UpGrid AG): `homi/leg.py` liest die SDAT-Exporte des UpGrid-Portals (app.upgrid.ch → Standort → «Download SDAT
+  data», CSV mit Viertelstunden je Zähler, `community_share`/`grid_share`) aus `energie/data/leg/*.csv` (nicht im Repo)
+  und rechnet pro Monat: Einspeisung an die LEG bzw. ins Netz, Bezug aus der LEG, Vorteil gegenüber dem GWS-Tarif
+  (Einspeisung: LEG-Preis − Gebühr minus Rückliefertarif Sommer/Winter; Bezug: 20 % Netzrabatt). Preise in
+  `tarif.json` → `leg` (upgrid.ch/de/leg-pricing, Gemeindewerke Stäfa: 2026 13.62 Rp., Gebühr erlassen; 2027
+  11.78 Rp., Gebühr 2.16 Rp. laut Tabelle, laut Fussnote bis Ende 2027 erlassen – offen). Automatischer Abruf folgt.
 - `/api/speicher`: **Speicher-Simulation** – drei virtuelle Speicher (Stecker 2 kWh/600 W, 5 kWh/3 kW, 10 kWh/5 kW,
   je 95 % Wirkungsgrad pro Richtung) werden alle 5 s mit dem echten Netzsaldo geladen/entladen; Ersparnis =
   vermiedener Bezug × Bezugspreis − beim Entladen anteilig verrechnete entgangene Rückliefervergütung.
