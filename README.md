@@ -140,7 +140,8 @@ Laufzeit-Zustand), `erfassung` (5-s-Schleife), `fronius`, `tarif`, `boerse`, `ar
   (`assets.upgrid.ch/auth/v1/token`, öffentlicher anon-Schlüssel aus dem Portal-Code), Cookie `sb-assets-auth-token`,
   Export je Monat nach `data/leg/sdat-JJJJ-MM.csv` (fehlende Monate seit `leg.ab`, laufender und Vormonat immer neu).
   Zugang: `energie/secrets/upgrid-benutzer.txt` und `upgrid-passwort.txt` (nicht im Repo, im Container `/secrets`).
-  Status in `abruf` von `/api/leg`. Anzeige: Retro-Kachel «LEG · Monat», Kunden-Karte «Elektrizitätsgemeinschaft
+  Status in `abruf` von `/api/leg`. Anzeige: Retro-Kachel «LEG · Gemeinschaft» im Reiter Bericht (Summe seit Beginn, Aufteilungsbalken LEG/Netz,
+  Pixel-Diagramm `chartL` mit kWh an LEG/ins Netz und Vorteil in CHF pro Monat, letzte 12 Monate, Balken antippen = Details), Kunden-Karte «Elektrizitätsgemeinschaft
   (LEG)» im Reiter Strompreis (Kennzahlen seit Beginn, Aufteilungsbalken LEG/Netz, Balkendiagramme Einspeisung
   und Vorteil pro Monat, Tabelle der letzten 6 Monate aufklappbar), Home Assistant `sensor.leg_vorteil_monat`, `sensor.leg_anteil_einspeisung_monat`,
   `sensor.leg_vorteil_gesamt`.

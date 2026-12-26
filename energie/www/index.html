@@ -42,6 +42,10 @@
   .ein .v { color: var(--yellow); }
   .fahrplan { font-size: 12px; color: var(--grey); margin-top: 4px; line-height: 1.5; }
   .fahrplan b { color: var(--red); }
+  .stat.leg { grid-column: span 2; } @media (max-width: 600px) { .stat.leg { grid-column: auto; } }
+  .leg-split { display: flex; height: 10px; margin: 6px 0 4px; background: #222; }
+  .leg-split i { display: block; height: 100%; } #s-leg-an { background: var(--green); } #s-leg-netz { background: var(--cyan); }
+  #chartL { margin-top: 4px; cursor: crosshair; }
   #talk {
     min-height: 2.6em; font-size: clamp(13px, 2.2vw, 18px); line-height: 1.3;
     text-align: center; color: var(--yellow); padding: 2px 8px 6px;
@@ -408,7 +412,11 @@
       <div class="stat rat" title="Energieberater: drei Tipps aus den Messwerten der letzten 14 Tage"><div class="k">Energieberater · Tipp antippen = Warum · neu jeden Sonntag</div><div class="v" id="s-rat">–</div><ol id="s-rat2"></ol><div class="s" id="s-rat3">&nbsp;</div></div>
       <div class="stat abreg" id="t-abreg" title="Abregelung nach dem Modell ab 2027: Stunden, in denen der Börsenpreis unter der Abregelschwelle liegt"><div class="k">Abregelung ab 2027 · Stopps</div><div class="v" id="s-abreg">–</div><div class="s" id="s-abreg2">&nbsp;</div><div class="fahrplan" id="s-abreg3"></div></div>
       <div class="stat verg" id="t-verg" title="Abnahmevergütung ab 2027: Wert deiner Einspeisung je Modell im laufenden Quartal"><div class="k">Vergütung ab 2027 · Quartal</div><div class="v" id="s-verg">–</div><div class="s" id="s-verg2">&nbsp;</div></div>
-      <div class="stat verg" id="t-leg" hidden title="Lokale Elektrizitätsgemeinschaft (UpGrid): Solarstrom an die Nachbarn statt ans Netz, Vorteil gegenüber der Rückliefervergütung"><div class="k">LEG · Monat</div><div class="v" id="s-leg">–</div><div class="s" id="s-leg2">&nbsp;</div></div>
+      <div class="stat verg leg" id="t-leg" hidden title="Lokale Elektrizitätsgemeinschaft (UpGrid): Solarstrom an die Nachbarn statt ans Netz, Vorteil gegenüber der Rückliefervergütung"><div class="k">LEG · Gemeinschaft · Balken antippen</div><div class="v" id="s-leg">–</div><div class="s" id="s-leg2">&nbsp;</div>
+        <div class="leg-split"><i id="s-leg-an"></i><i id="s-leg-netz"></i></div>
+        <div class="legend"><span><i style="background:#55ff55"></i>an die LEG</span><span><i style="background:#55ffff"></i>ins Netz</span><span><i style="background:#ffff55"></i>Vorteil CHF</span><span><i style="background:#ff5555"></i>Nachteil CHF</span></div>
+        <canvas id="chartL" width="320" height="120" aria-label="Diagramm LEG: Einspeisung an die Gemeinschaft und ins Netz sowie Vorteil pro Monat"></canvas>
+        <div class="s" id="s-leg3">&nbsp;</div></div>
       <div class="stat batt"><div class="k">Batterie-Simulation</div><div class="v" id="s-batt">–</div><div class="s" id="s-batt2">&nbsp;</div></div>
       <div class="stat amort" title="Investition minus bisheriger Ertrag (selbst verbraucht × Bezugstarif + eingespeist × Rücklieferung), heutige Tarife"><div class="k">Anlage abbezahlt</div><div class="v" id="s-amort">–</div><div class="s" id="s-amort2">&nbsp;</div><span class="balken8"><i id="s-amort3" style="width:0"></i></span></div>
       <h3 class="gruppe">System <span>· Sicherungen und Server hinter homi</span></h3>
@@ -802,17 +810,62 @@ async function pollVerguetung() {
 }
 
 // LEG (Lokale Elektrizitätsgemeinschaft) – wie in der Kunden-Oberfläche, alle 30 Minuten
+let legDaten = null, legWahl = -1;
 async function pollLeg() {
   let l;
   try { l = await (await fetch("api/leg", { cache: "no-store" })).json(); } catch { return; }
   const m = (l.monate || []).slice(-1)[0];
   $("t-leg").hidden = !l.aktiv || !m;
   if (!m) return;
-  const vz = x => (x > 0 ? "+" : "") + x.toFixed(2);
-  $("s-leg").textContent = `${vz(m.vorteil_chf)} CHF`;
-  $("s-leg2").textContent = `${m.monat}: ${Math.round(m.an_leg_kwh)} kWh an LEG (${Math.round(m.leg_anteil_pct)} %) · ${m.leg_rp.toFixed(1)} statt ${m.gws_rp.toFixed(1)} Rp. · seit Beginn ${vz(l.summe.vorteil_chf)} CHF`
+  legDaten = l;
+  const vz = x => (x > 0 ? "+" : "") + x.toFixed(2), su = l.summe;
+  const anteil = su.einspeisung_kwh ? 100 * su.an_leg_kwh / su.einspeisung_kwh : 0;
+  $("s-leg").textContent = `${vz(su.vorteil_chf)} CHF seit Beginn`;
+  $("s-leg2").textContent = `${Math.round(su.an_leg_kwh)} kWh an die LEG (${Math.round(anteil)} %) · ${Math.round(su.ins_netz_kwh)} kWh ins Netz · ${Math.round(su.bezug_leg_kwh)} kWh aus der LEG bezogen`
     + (l.abruf && l.abruf.ok === false ? " · ABRUF GESTÖRT" : "");
+  $("s-leg-an").style.width = anteil + "%"; $("s-leg-netz").style.width = (100 - anteil) + "%";
+  drawLeg();
 }
+function legInfo(i) {
+  const ms = legDaten.monate, x = ms[i]; if (!x) return;
+  const vz = v => (v > 0 ? "+" : "") + v.toFixed(2);
+  $("s-leg3").textContent = `${x.monat}${x.tage < 28 ? " (bis jetzt)" : ""}: ${Math.round(x.an_leg_kwh)} kWh an LEG (${Math.round(x.leg_anteil_pct)} %), ${Math.round(x.ins_netz_kwh)} ins Netz · ${x.leg_rp.toFixed(1)} statt ${x.gws_rp.toFixed(1)} Rp. · ${vz(x.vorteil_chf)} CHF`;
+}
+function drawLeg() {
+  const c = $("chartL"), A = c.getContext("2d"), w = c.width, h = c.height;
+  A.fillStyle = "#050505"; A.fillRect(0, 0, w, h);
+  if (!legDaten) return;
+  const ms = legDaten.monate.slice(-12), off = legDaten.monate.length - ms.length, n = ms.length;
+  const oben = 9, mitte = 56, vOben = 68, vUnten = h - 10;   // oben kWh, darunter Vorteil in CHF, Monatsnamen ganz unten
+  const maxK = Math.max(1, ...ms.flatMap(x => [x.an_leg_kwh, x.ins_netz_kwh]));
+  const plus = Math.max(0, ...ms.map(x => x.vorteil_chf)), minus = Math.max(0, ...ms.map(x => -x.vorteil_chf));
+  const skala = (vUnten - vOben) / Math.max(1, plus + minus), null0 = Math.round(vOben + plus * skala);
+  const slot = (w - 4) / n, bw = Math.max(2, Math.min(12, Math.floor(slot * .32)));
+  const MON = ["JAN", "FEB", "MAR", "APR", "MAI", "JUN", "JUL", "AUG", "SEP", "OKT", "NOV", "DEZ"];
+  ms.forEach((x, k) => {
+    const cx = Math.round(2 + slot * (k + .5));
+    if (off + k === legWahl) { A.fillStyle = "#1a1a33"; A.fillRect(Math.round(2 + slot * k), 0, Math.round(slot), h); }
+    const hl = Math.round(x.an_leg_kwh / maxK * (mitte - oben)), hn = Math.round(x.ins_netz_kwh / maxK * (mitte - oben));
+    A.fillStyle = "#55ff55"; A.fillRect(cx - bw - 1, mitte - hl, bw, hl);
+    A.fillStyle = "#55ffff"; A.fillRect(cx + 1, mitte - hn, bw, hn);
+    const hv = Math.max(1, Math.round(Math.abs(x.vorteil_chf) * skala)), pos = x.vorteil_chf >= 0;
+    A.fillStyle = pos ? "#ffff55" : "#ff5555";
+    A.fillRect(cx - bw, pos ? null0 - hv : null0 + 1, 2 * bw, hv);
+    const t = (pos ? "+" : "") + Math.round(x.vorteil_chf);
+    ptext(A, t, cx - t.length * 2, pos ? null0 - hv - 7 : null0 - 7, pos ? "#ffff55" : "#ff5555");
+    ptext(A, MON[+x.monat.slice(5) - 1], cx - 6, h - 6, x.tage < 28 ? "#888" : "#aaa");
+  });
+  A.fillStyle = "#555"; A.fillRect(0, mitte, w, 1); A.fillRect(0, null0, w, 1);
+  ptext(A, Math.round(maxK) + " KWH", w - 4 * (String(Math.round(maxK)).length + 4) - 2, 1, "#aaa");
+  ptext(A, "CHF", w - 14, vOben - 8, "#aaa");
+}
+$("chartL").addEventListener("pointerdown", ev => {
+  if (!legDaten) return;
+  const r = $("chartL").getBoundingClientRect(), n = Math.min(12, legDaten.monate.length);
+  const k = Math.max(0, Math.min(n - 1, Math.floor((ev.clientX - r.left) / r.width * n)));
+  legWahl = legDaten.monate.length - n + k; legInfo(legWahl); drawLeg();
+});
+$("chartL").addEventListener("pointermove", ev => { if (ev.pointerType === "mouse") $("chartL").dispatchEvent(new PointerEvent("pointerdown", ev)); });
 
 // Steckdosen (myStrom), z. B. Solarladestation – wie in der Kunden-Oberfläche
 let ladeW = 0;
