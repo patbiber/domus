@@ -74,10 +74,14 @@ def leg():
         jahr, mon = int(monat[:4]), int(monat[5:])
         p = year_value(lc["jahre"], jahr)
         rueck = year_value(cfg["rueckliefer"], jahr)
-        gws = rueck["sommer"] if 4 <= mon <= 9 else rueck["winter"]
         quartal = f"{jahr}-Q{(mon - 1) // 3 + 1}"
         r = rmp.get(quartal)
         gws_rmp = max(r / 100, minimal) if r is not None else None
+        if rueck.get("modell") == "referenzmarkt":           # ab 2027 GWS: RMP, mind. Minimalvergütung (+ HKN)
+            hkn = rueck.get("hkn", 0) if rueck.get("hkn_an_gws") else 0
+            gws = (gws_rmp if gws_rmp is not None else rueck.get("minimal", 0)) + hkn
+        else:
+            gws = rueck["sommer"] if 4 <= mon <= 9 else rueck["winter"]
         netto = p["preis"] - p["gebuehr"]
         v_ein = w.get("ein_leg", 0) * (netto - gws)
         v_ein_rmp = w.get("ein_leg", 0) * (netto - gws_rmp) if gws_rmp is not None else None

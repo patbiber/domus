@@ -96,7 +96,12 @@ def konfig():
         auto = round(180 / kw, 2) if v.get("eigenverbrauch", True) else 6.2
     else:
         auto = 0.0
-    return {"modell": v.get("modell", "fix") if v.get("modell") in MODELLE else "fix",
+    modell = v.get("modell", "fix")
+    heute = date.today().isoformat()
+    for ab, m in sorted((v.get("modell_ab") or {}).items()):   # z. B. {"2027-01-01": "referenzmarkt"}
+        if ab <= heute:
+            modell = m
+    return {"modell": modell if modell in MODELLE else "fix",
             "minimal_rp": v.get("minimal_rp") if v.get("minimal_rp") is not None else auto,
             "ausgleich_bei_minuspreis": v.get("ausgleich_bei_minuspreis", True),
             "rmp_offiziell": v.get("rmp_offiziell") or {}, "kw": kw,

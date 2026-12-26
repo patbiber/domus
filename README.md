@@ -262,7 +262,11 @@ und Tabelle der kommenden Börsenpreise (🟩 unter GWS-Vergütung, 🟨 darübe
 - Nachtmodus am Wechselrichter ist aktiv (seit 30.09.2026): Der Fronius misst auch nachts, der Netzbezug wird durchgehend erfasst.
 
 Neue Tarife: Wenn das JSON vom PDF abweicht, `bezug_exkl_override` in `energie/tarif.json` setzen;
-neue Rückliefervergütung pro Jahr unter `rueckliefer` eintragen. Danach `cd energie && docker compose restart`.
+neue Rückliefervergütung pro Jahr unter `rueckliefer` eintragen: fest `{"sommer": …, "winter": …}` (GWS 2026: 7/15 Rp.)
+oder `{"modell": "referenzmarkt", "minimal": 0.06, "hkn": 0.02, "hkn_an_gws": false}` (GWS ab 2027 laut
+Preisinformation Rückliefervergütung 2027 V2: Referenz-Marktpreis PV des Quartals, mind. 6 Rp., exkl. MWST; +2 Rp. HKN
+nur bei Übertragung an die GWS). `tarif.rueck_satz` rechnet im laufenden Quartal mit der RMP-Schätzung aus
+`verguetung.py` (sonst Minimalvergütung). Danach `cd energie && docker compose restart`.
 
 ### E-Mail-Versand (Proton SMTP)
 
@@ -522,7 +526,7 @@ kunden/kunde.py entfernen sonnenhof --ja         # Konfiguration, Passwort, Zert
   `{"sommer": …, "winter": …}` (Winter Okt–März); in Minuspreis-Stunden entfallen sie meist (CKW 2027) und zählen
   deshalb nur mit `hkn_bei_minuspreis: true` zur Schwelle (Solar-Manager-Webinar 04.11.2026). 30–150 kW:
   Minimalvergütung 180/kW Rp. bzw. 6.2 Rp. ohne Eigenverbrauch (`eigenverbrauch: false`).
-  `verguetung.modell`: `fix` (GWS 15 Rp., heute) und `referenzmarkt` (ohne intelligenten Zähler bis Ende 2027) →
+  `verguetung.modell`: `fix` (GWS 2026: 7/15 Rp.) und `referenzmarkt` (GWS ab 2027; `modell_ab: {"2027-01-01": "referenzmarkt"}` schaltet am Stichtag um) →
   Abregeln lohnt sich nie, die Fronius-Steuerung drosselt dann nicht; `boerse` → drosseln unter der Schwelle. Die
   Abrechnung der Steuerung rechnet immer mit dem Modell ab 2027 nach. Vergleich je Quartal (fix, Quartalsdurchschnitt,
   Börse + Ausgleich, mit/ohne Abregeln) auf derselben Basis (kWh mit gespeichertem Börsenpreis). Fahrplan mittelt

@@ -9,14 +9,16 @@
     "2027": 0.228
   },
   "rueckliefer": {
-    "_kommentar": "Rückliefervergütung < 100 kW, erneuerbar. Sommer = 1.4.–30.9. 2027 noch nicht publiziert: Annahme = Werte 2026 (Vorgabe Patrick, 01.10.2026). Fehlt ein Jahr, gilt das letzte bekannte.",
+    "_kommentar": "Rückliefervergütung GWS < 100 kW, CHF/kWh. 2026: fester Tarif, Sommer = 1.4.–30.9. Ab 2027 (GWS-Preisinformation Rückliefervergütung 2027 V2, gws.ch): Referenz-Marktpreis PV des Quartals (BFE, rückwirkend publiziert), mindestens Minimalvergütung 6 Rp. (< 30 kW), exkl. MWST; plus 2 Rp. HKN, nur wenn die Herkunftsnachweise per Pronovo-Dauerauftrag an die GWS übertragen werden (hkn_an_gws). Für das laufende Quartal rechnet homi mit der eigenen RMP-Schätzung (verguetung.py). Fehlt ein Jahr, gilt das letzte bekannte.",
     "2026": {
       "sommer": 0.07,
       "winter": 0.15
     },
     "2027": {
-      "sommer": 0.07,
-      "winter": 0.15
+      "modell": "referenzmarkt",
+      "minimal": 0.06,
+      "hkn": 0.02,
+      "hkn_an_gws": false
     }
   },
   "leg": {

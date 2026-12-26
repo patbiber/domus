@@ -32,6 +32,24 @@ def year_value(table, year):
     years = sorted(int(y) for y in table if y.isdigit() and int(y) <= year)
     return table[str(years[-1])] if years else None
 
+def rueck_satz(rueck, tag):
+    """Rückliefervergütung CHF/kWh an einem Tag: fester Tarif (sommer/winter) oder Referenz-Marktpreis des Quartals,
+    mindestens die Minimalvergütung (+ HKN, wenn an den Netzbetreiber übertragen). RMP: offizieller BFE-Wert bzw.
+    Schätzung homi aus dem Zwischenspeicher von verguetung.py (ohne neu zu rechnen); sonst die Minimalvergütung."""
+    if not rueck:
+        return None
+    if rueck.get("modell") != "referenzmarkt":
+        return rueck["sommer" if 4 <= tag.month <= 9 else "winter"]
+    from . import verguetung                                # spät importieren: verguetung braucht das Archiv
+    q = f"{tag.year}-Q{(tag.month - 1) // 3 + 1}"
+    rmp = None
+    d = verguetung._cache.get("daten") or {}
+    for z in d.get("quartale", []):
+        if z.get("quartal") == q and z.get("rmp_rp") is not None:
+            rmp = z["rmp_rp"] / 100
+    satz = max(rmp or 0, rueck.get("minimal", 0))
+    return round(satz + (rueck.get("hkn", 0) if rueck.get("hkn_an_gws") else 0), 4)
+
 def current_tariff(now=None):
     now = now or datetime.now()
     cfg = load_json(TARIF_CFG)
@@ -49,7 +67,8 @@ def current_tariff(now=None):
         "produkt": cfg["produkt"],
         "bezug_chf_kwh": round(exkl * (1 + cfg["mwst"]), 4),
         "bezug_exkl_chf_kwh": round(exkl, 4),
-        "rueckliefer_chf_kwh": rueck["sommer" if sommer else "winter"] if rueck else None,
+        "rueckliefer_chf_kwh": rueck_satz(rueck, today),
+        "rueckliefer_modell": (rueck or {}).get("modell", "fix"),
         "saison": "Sommer" if sommer else "Winter",
         "stand": os.path.basename(os.path.dirname(os.path.realpath(TARIFE_JSON))),
     }
