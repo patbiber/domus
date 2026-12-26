@@ -14,16 +14,100 @@ Rechnung pro kWh (Preise aus tarif.json → leg, Rückliefertarif GWS aus tarif.
   plus 20 % Rabatt auf das Netzentgelt → Vorteil = netzrabatt. Kommt der LEG-Strom von der eigenen Anlage (zweiter
   Zähler im Haus), fliesst der LEG-Preis an Patrick zurück; das steckt im Einspeiseteil.
 """
+import base64
 import csv
 import glob
+import json
 import os
+import time
+import urllib.error
+import urllib.request
 from collections import defaultdict
+from datetime import date, datetime, timedelta
 
 from .konfig import TARIF_CFG, load_json
 from .tarif import year_value
 from .verguetung import rmp_bfe, verguetung
 
 LEG_DIR = os.environ.get("LEG_DIR", "/data/leg")
+
+# Täglicher Abruf (seit 26.12.2026): Anmeldung wie im Portal über Supabase (Passwort-Login an assets.upgrid.ch, der
+# öffentliche «anon»-Schlüssel steht im Code der Portal-Seite), danach Cookie sb-assets-auth-token = "base64-" +
+# Sitzung als JSON und GET app.upgrid.ch/api/sites/<site>/sdat-export?from=&to= (CSV). Zugang in
+# energie/secrets/upgrid-benutzer.txt und upgrid-passwort.txt (nicht im Repo, im Container /secrets).
+UPGRID_AUTH = "https://assets.upgrid.ch/auth/v1/token?grant_type=password"
+UPGRID_EXPORT = "https://app.upgrid.ch/api/sites/{site}/sdat-export?from={von}&to={bis}"
+UPGRID_ANON = ("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd1cmZjeXd4bnpreWZueHdnYXhtIiwicm9s"
+               "ZSI6ImFub24iLCJpYXQiOjE3Mzg5NjUzODgsImV4cCI6MjA1NDU0MTM4OH0.4rTegKCnNr5MiZuGuTkqixWc9POk7_AMJON470E-XO0")
+SECRETS = os.environ.get("SECRETS_DIR", "/secrets")
+ABRUF_STUNDE = 7                  # UpGrid hat die Werte des Vortags am Morgen (Verzug ca. 1 Tag)
+abruf_status = {"zuletzt": None, "ok": None, "fehler": None, "dateien": []}
+
+
+def _geheim(name):
+    with open(os.path.join(SECRETS, name), encoding="utf-8") as f:
+        return f.read().strip()
+
+
+def anmelden():
+    req = urllib.request.Request(UPGRID_AUTH, method="POST", data=json.dumps(
+        {"email": _geheim("upgrid-benutzer.txt"), "password": _geheim("upgrid-passwort.txt")}).encode(),
+        headers={"apikey": UPGRID_ANON, "Authorization": "Bearer " + UPGRID_ANON,
+                 "Content-Type": "application/json", "User-Agent": "homi"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        sitzung = json.load(r)
+    return "base64-" + base64.urlsafe_b64encode(json.dumps(sitzung, separators=(",", ":")).encode()).decode().rstrip("=")
+
+
+def export(cookie, site, von, bis):
+    req = urllib.request.Request(UPGRID_EXPORT.format(site=site, von=von.isoformat(), bis=bis.isoformat()),
+                                 headers={"Cookie": "sb-assets-auth-token=" + cookie, "User-Agent": "homi"})
+    with urllib.request.urlopen(req, timeout=120) as r:
+        return r.read().decode("utf-8-sig")
+
+
+def abrufen(heute=None):
+    """Holt jeden Monat seit leg.ab, für den noch keine Datei da ist, und immer den laufenden und den Vormonat neu
+    (UpGrid korrigiert Werte nachträglich). Datei je Monat: /data/leg/sdat-JJJJ-MM.csv."""
+    lc = load_json(TARIF_CFG).get("leg") or {}
+    site = lc.get("site")
+    if not site:
+        raise ValueError("leg.site fehlt in tarif.json")
+    heute = heute or date.today()
+    os.makedirs(LEG_DIR, exist_ok=True)
+    cookie, geholt = None, []
+    m = date.fromisoformat(lc.get("ab", heute.replace(day=1).isoformat())).replace(day=1)
+    vormonat = (heute.replace(day=1) - timedelta(days=1)).replace(day=1)
+    while m <= heute:
+        naechst = (m + timedelta(days=32)).replace(day=1)
+        datei = os.path.join(LEG_DIR, f"sdat-{m:%Y-%m}.csv")
+        if m >= vormonat or not os.path.exists(datei):
+            cookie = cookie or anmelden()
+            text = export(cookie, site, m, min(naechst - timedelta(days=1), heute))
+            if text.count("\n") > 1:                     # nur Kopfzeile: noch keine Werte, nichts schreiben
+                tmp = datei + ".neu"
+                with open(tmp, "w", encoding="utf-8") as f:
+                    f.write(text)
+                os.replace(tmp, datei)
+                geholt.append(os.path.basename(datei))
+        m = naechst
+    return geholt
+
+
+def poll_leg():
+    """Beim Start und danach täglich um ABRUF_STUNDE; bei Fehlern nach einer Stunde erneut."""
+    while True:
+        try:
+            dateien = abrufen()
+            abruf_status.update(zuletzt=datetime.now().isoformat(timespec="minutes"), ok=True, fehler=None, dateien=dateien)
+            jetzt = datetime.now()
+            morgen = (jetzt + timedelta(days=1)).replace(hour=ABRUF_STUNDE, minute=5, second=0, microsecond=0)
+            warten = (morgen - jetzt).total_seconds()
+        except (OSError, ValueError, urllib.error.URLError) as e:   # Passwort falsch, UpGrid weg, Datei fehlt …
+            print("LEG-Abruf:", e, flush=True)
+            abruf_status.update(zuletzt=datetime.now().isoformat(timespec="minutes"), ok=False, fehler=str(e)[:200])
+            warten = 3600
+        time.sleep(warten)
 
 
 def lesen(ordner=LEG_DIR):
@@ -103,6 +187,6 @@ def leg():
             summe[k] += z[k]
         if z["rmp"]["vorteil_chf"] is not None:
             summe["vorteil_rmp_chf"] += z["rmp"]["vorteil_chf"]
-    return {"aktiv": bool(zeilen), "ab": lc.get("ab"), "monate": zeilen,
+    return {"aktiv": bool(zeilen), "ab": lc.get("ab"), "monate": zeilen, "abruf": abruf_status,
             "summe": {k: round(v, 2) for k, v in summe.items()},
             "quelle": "UpGrid SDAT-Export (Viertelstunden), Preise upgrid.ch/de/leg-pricing, GWS-Rückliefertarif"}

@@ -408,6 +408,7 @@
       <div class="stat rat" title="Energieberater: drei Tipps aus den Messwerten der letzten 14 Tage"><div class="k">Energieberater · Tipp antippen = Warum · neu jeden Sonntag</div><div class="v" id="s-rat">–</div><ol id="s-rat2"></ol><div class="s" id="s-rat3">&nbsp;</div></div>
       <div class="stat abreg" id="t-abreg" title="Abregelung nach dem Modell ab 2027: Stunden, in denen der Börsenpreis unter der Abregelschwelle liegt"><div class="k">Abregelung ab 2027 · Stopps</div><div class="v" id="s-abreg">–</div><div class="s" id="s-abreg2">&nbsp;</div><div class="fahrplan" id="s-abreg3"></div></div>
       <div class="stat verg" id="t-verg" title="Abnahmevergütung ab 2027: Wert deiner Einspeisung je Modell im laufenden Quartal"><div class="k">Vergütung ab 2027 · Quartal</div><div class="v" id="s-verg">–</div><div class="s" id="s-verg2">&nbsp;</div></div>
+      <div class="stat verg" id="t-leg" hidden title="Lokale Elektrizitätsgemeinschaft (UpGrid): Solarstrom an die Nachbarn statt ans Netz, Vorteil gegenüber der Rückliefervergütung"><div class="k">LEG · Monat</div><div class="v" id="s-leg">–</div><div class="s" id="s-leg2">&nbsp;</div></div>
       <div class="stat batt"><div class="k">Batterie-Simulation</div><div class="v" id="s-batt">–</div><div class="s" id="s-batt2">&nbsp;</div></div>
       <div class="stat amort" title="Investition minus bisheriger Ertrag (selbst verbraucht × Bezugstarif + eingespeist × Rücklieferung), heutige Tarife"><div class="k">Anlage abbezahlt</div><div class="v" id="s-amort">–</div><div class="s" id="s-amort2">&nbsp;</div><span class="balken8"><i id="s-amort3" style="width:0"></i></span></div>
       <h3 class="gruppe">System <span>· Sicherungen und Server hinter homi</span></h3>
@@ -798,6 +799,19 @@ async function pollVerguetung() {
   $("s-verg").textContent = `${namen[best]} gewinnt`;
   $("s-verg2").textContent = `${q.quartal}: ` + Object.keys(namen).map(k => `${namen[k]} ${w[k].toFixed(2)}`).join(" · ")
     + ` CHF · Ø ${q.rmp_rp} Rp., Ausgleich ${q.ausgleich_rp} Rp., abregeln unter ${q.schwelle_rp} Rp.`;
+}
+
+// LEG (Lokale Elektrizitätsgemeinschaft) – wie in der Kunden-Oberfläche, alle 30 Minuten
+async function pollLeg() {
+  let l;
+  try { l = await (await fetch("api/leg", { cache: "no-store" })).json(); } catch { return; }
+  const m = (l.monate || []).slice(-1)[0];
+  $("t-leg").hidden = !l.aktiv || !m;
+  if (!m) return;
+  const vz = x => (x > 0 ? "+" : "") + x.toFixed(2);
+  $("s-leg").textContent = `${vz(m.vorteil_chf)} CHF`;
+  $("s-leg2").textContent = `${m.monat}: ${Math.round(m.an_leg_kwh)} kWh an LEG (${Math.round(m.leg_anteil_pct)} %) · ${m.leg_rp.toFixed(1)} statt ${m.gws_rp.toFixed(1)} Rp. · seit Beginn ${vz(l.summe.vorteil_chf)} CHF`
+    + (l.abruf && l.abruf.ok === false ? " · ABRUF GESTÖRT" : "");
 }
 
 // Steckdosen (myStrom), z. B. Solarladestation – wie in der Kunden-Oberfläche
@@ -3444,6 +3458,7 @@ pollHue(); setInterval(pollHue, 15000);
 pollLsp(); setInterval(pollLsp, 20000);
 pollZuordnung(); setInterval(pollZuordnung, 1800000);
 pollVerguetung(); setInterval(pollVerguetung, 10 * 60000);
+pollLeg(); setInterval(pollLeg, 30 * 60000);
 pollWoche(); setInterval(pollWoche, 60 * 60000);
 // Klick auf einen Tipp: die Figur erklärt, warum (Rechenweg im Tooltip)
 $("s-rat2").addEventListener("click", e => {

@@ -27,7 +27,7 @@
 
 <main class="recht wrap">
   <h1>Privacy policy</h1>
-  <p class="recht-stand">As of 22 December 2026 · applies to homi.solar, biber.solar and all homi pages with a login
+  <p class="recht-stand">As of 26 December 2026 · applies to homi.solar, biber.solar and all homi pages with a login
     (e.g. <i>name</i>.homi.solar and home.biber.solar), to the project workspace projects.biber.solar and to the solar
     check mypv.biber.solar including the on-site consultation. This is a translation; in case of doubt the
     <a href="/datenschutz.html">German version</a> applies.</p>
@@ -113,6 +113,13 @@
       For the energy advisor, homi estimates from your total consumption which appliances run when (e.g. heater, hob,
       dishwasher), using the list of appliances you provide. This estimate is computed only on your homi server and is
       not passed on.</p>
+    <h3>Local energy community (LEG)</h3>
+    <p>If you are a member of a local energy community and give homi access to the operator's portal (currently
+      UpGrid AG), your homi server signs in there once a day with your credentials and downloads the 15-minute readings
+      of your meters: how much electricity went to the community or to the grid, and how much you drew from the
+      community. The credentials are kept in a protected file on the homi server in Switzerland and are used only for
+      this; the readings are kept like your other energy data. You can withdraw access at any time, and we then delete
+      the credentials.</p>
     <h3>Notifications</h3>
     <ul>
       <li><b>Push notifications</b> from the app: we store your device's delivery address, the encryption keys, the
@@ -180,7 +187,10 @@
       <li><b>Weather data</b> for the solar forecast is requested by our server from Open-Meteo. Only the approximate
         coordinates and orientation of the system are sent, no name and no address.</li>
       <li><b>Market prices, exchange rates and reference market prices</b> are loaded by our server from Energy-Charts
-        (Fraunhofer ISE), the Swiss National Bank and the Swiss Federal Office of Energy. No data about you is sent.</li>
+        (Fraunhofer ISE), as a fallback from SMARD (Federal Network Agency, Germany), the Swiss National Bank and the
+        Swiss Federal Office of Energy. No data about you is sent.</li>
+      <li><b>LEG portal</b> (only if you set it up, see "Local energy community"): UpGrid AG, Baar (Switzerland). Only your
+        credentials are sent to sign in; homi downloads your own readings.</li>
     </ul>
     <p>Beyond that, we only pass on personal data if the law requires us to.</p>
   </section>

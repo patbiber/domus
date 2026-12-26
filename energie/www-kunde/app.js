@@ -677,6 +677,27 @@ function verguetungZeichnen() {
     + (v.ausgleich_bei_minuspreis ? "" : " Annahme: bei negativen Preisen kein Ausgleich.");
 }
 
+/* ======================= LEG: Lokale Elektrizitätsgemeinschaft ======================= */
+function legZeichnen() {
+  const l = D.leg;
+  $("leg").hidden = !l || !l.aktiv || !l.monate || !l.monate.length;
+  if ($("leg").hidden) return;
+  const ms = l.monate.slice(-6), m = ms[ms.length - 1], s = l.summe || {};
+  const vz = x => x == null ? "–" : (x > 0 ? "+" : "") + chf(x);
+  $("leg-stand").textContent = l.abruf && l.abruf.zuletzt ? `abgerufen ${new Date(l.abruf.zuletzt).toLocaleString("de-CH", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })}${l.abruf.ok === false ? " · Abruf gestört" : ""}` : "";
+  $("leg-satz").innerHTML = `Im ${m.monat.slice(5)}.${m.monat.slice(0, 4)} gingen <b>${zahl(m.an_leg_kwh, 0)} kWh</b> deines Solarstroms an die Gemeinschaft (${zahl(m.leg_anteil_pct, 0)} % der Einspeisung), `
+    + `zu ${zahl(m.leg_rp, 2)} Rp. statt ${zahl(m.gws_rp, 2)} Rp. beim Netzbetreiber: <b>${vz(m.vorteil_chf)}</b>. Seit Beginn: <b>${vz(s.vorteil_chf)}</b>.`;
+  $("leg-tabelle").innerHTML = `<thead><tr><th></th>${ms.map(x => `<th>${x.monat.slice(5)}.${x.monat.slice(2, 4)}${x.tage < 28 ? "*" : ""}</th>`).join("")}</tr></thead><tbody>`
+    + `<tr><td>An die LEG</td>${ms.map(x => `<td>${zahl(x.an_leg_kwh, 0)} kWh</td>`).join("")}</tr>`
+    + `<tr><td>Ins Netz</td>${ms.map(x => `<td>${zahl(x.ins_netz_kwh, 0)} kWh</td>`).join("")}</tr>`
+    + `<tr class="klein"><td>Anteil LEG</td>${ms.map(x => `<td>${zahl(x.leg_anteil_pct, 0)} %</td>`).join("")}</tr>`
+    + `<tr class="klein"><td>LEG / Netz Rp.</td>${ms.map(x => `<td>${zahl(x.leg_rp, 1)} / ${zahl(x.gws_rp, 1)}</td>`).join("")}</tr>`
+    + `<tr class="best"><td>Vorteil LEG</td>${ms.map(x => `<td>${vz(x.vorteil_chf)}</td>`).join("")}</tr></tbody>`;
+  $("leg-erkl").textContent = "Die Viertelstundenwerte kommen täglich aus dem Portal der LEG-Betreiberin. Für jede kWh an die Gemeinschaft erhältst du den LEG-Preis (minus Gebühr) "
+    + "statt der Rückliefervergütung deines Netzbetreibers; im Winter kann das weniger sein. Dazu kommt der Netzrabatt auf Strom, den du aus der Gemeinschaft beziehst. "
+    + "* Monat noch nicht vollständig (die Daten kommen mit etwa einem Tag Verzug).";
+}
+
 /* ======================= Strompreis: Abregelung ab 2027 ======================= */
 function abregelungZeichnen() {
   const a = D.abregelung;
@@ -720,7 +741,7 @@ function speicherZeichnen() {
 /* ======================= Laden ======================= */
 function zeichnen() {
   flussZeichnen(); kpisZeichnen(); prognoseZeichnen(); preisZeichnen(); warnungZeichnen();
-  verlauf24Zeichnen(); verlaufZeichnen(); boerseZeichnen(); planZeichnen(); speicherZeichnen(); amortZeichnen(); beraterZeichnen(); werZeichnen(); steuerungZeichnen(); geraeteZeichnen(); heizungZeichnen(); verguetungZeichnen(); abregelungZeichnen();
+  verlauf24Zeichnen(); verlaufZeichnen(); boerseZeichnen(); planZeichnen(); speicherZeichnen(); amortZeichnen(); beraterZeichnen(); werZeichnen(); steuerungZeichnen(); geraeteZeichnen(); heizungZeichnen(); verguetungZeichnen(); legZeichnen(); abregelungZeichnen();
 }
 function serverZeichnen() {
   const sv = D.status && D.status.server;
@@ -743,7 +764,7 @@ async function minute() {
   kpisZeichnen(); verlauf24Zeichnen(); amortZeichnen(); steuerungZeichnen(); geraeteZeichnen(); heizungZeichnen();
 }
 async function selten() {
-  for (const [k, p] of [["boerse", "boerse"], ["ein", "einspeisung"], ["prog", "prognose"], ["speicher", "speicher"], ["amort", "amortisation"], ["berater", "berater"], ["zuordnung", "zuordnung"], ["steuerung", "steuerung"], ["verguetung", "verguetung"], ["abregelung", "abregelung"]]) {
+  for (const [k, p] of [["boerse", "boerse"], ["ein", "einspeisung"], ["prog", "prognose"], ["speicher", "speicher"], ["amort", "amortisation"], ["berater", "berater"], ["zuordnung", "zuordnung"], ["steuerung", "steuerung"], ["verguetung", "verguetung"], ["leg", "leg"], ["abregelung", "abregelung"]]) {
     try { D[k] = await holen(p); } catch {}
   }
   zeichnen();

@@ -136,7 +136,13 @@ Laufzeit-Zustand), `erfassung` (5-s-Schleife), `fronius`, `tarif`, `boerse`, `ar
   Netzbetreiber zahlt den Referenz-Marktpreis PV des Quartals (BFE; laufendes Quartal Schätzung aus `verguetung.py`),
   mindestens 6 Rp. Daten 1.8.–25.12.2026 einmalig von Hand geholt (Portal-Export
   `/api/sites/<id>/sdat-export?from=&to=` nach Anmeldung; Passwort in `energie/secrets/upgrid-passwort.txt`, nicht im
-  Repo). Automatischer täglicher Abruf folgt.
+  Repo). **Täglicher Abruf** (`poll_leg`, beim Start und täglich 07:05, bei Fehler stündlich): Anmeldung über Supabase
+  (`assets.upgrid.ch/auth/v1/token`, öffentlicher anon-Schlüssel aus dem Portal-Code), Cookie `sb-assets-auth-token`,
+  Export je Monat nach `data/leg/sdat-JJJJ-MM.csv` (fehlende Monate seit `leg.ab`, laufender und Vormonat immer neu).
+  Zugang: `energie/secrets/upgrid-benutzer.txt` und `upgrid-passwort.txt` (nicht im Repo, im Container `/secrets`).
+  Status in `abruf` von `/api/leg`. Anzeige: Retro-Kachel «LEG · Monat», Kunden-Karte «Elektrizitätsgemeinschaft
+  (LEG)» (letzte 6 Monate), Home Assistant `sensor.leg_vorteil_monat`, `sensor.leg_anteil_einspeisung_monat`,
+  `sensor.leg_vorteil_gesamt`.
 - `/api/speicher`: **Speicher-Simulation** – drei virtuelle Speicher (Stecker 2 kWh/600 W, 5 kWh/3 kW, 10 kWh/5 kW,
   je 95 % Wirkungsgrad pro Richtung) werden alle 5 s mit dem echten Netzsaldo geladen/entladen; Ersparnis =
   vermiedener Bezug × Bezugspreis − beim Entladen anteilig verrechnete entgangene Rückliefervergütung.

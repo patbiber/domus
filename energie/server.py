@@ -61,7 +61,7 @@ from homi.boerse import boerse_now, poll_boerse
 from homi.abregelung import abregelung
 from homi.einspeisung import einspeise_plan
 from homi.erfassung import poll
-from homi.leg import leg
+from homi.leg import leg, poll_leg
 from homi.konfig import ANLAGE_CFG, ARCHIV_DIR, ARCHIV_TAGE, KUNDE_HOST, PORT, PUSH_DIR, PUSH_HOSTS, PUSH_THEMEN, SPEICHER_FILE, STEUERUNG_FILE, GERAETE_FILE, HEIZUNG_FILE, WWW, WWW_KUNDE
 from homi.prognose import poll_prognose
 from homi.oeffentlich import sonne
@@ -539,6 +539,7 @@ if __name__ == "__main__":
     zustand.geraete = geraete_starten(GERAETE_FILE)
     zustand.heizung = heizung_starten(HEIZUNG_FILE)
     threading.Thread(target=poll_boerse, daemon=True).start()
+    threading.Thread(target=poll_leg, daemon=True).start()        # LEG: täglicher Abruf der UpGrid-Messdaten
     threading.Thread(target=poll_prognose, daemon=True).start()
     threading.Thread(target=poll, daemon=True).start()
     threading.Thread(target=netzwerk.poll, daemon=True).start()

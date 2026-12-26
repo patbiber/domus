@@ -405,6 +405,29 @@ rest:
         icon: mdi:chart-bell-curve
         json_attributes_path: "$.quartale[-1:]"
         json_attributes: [quartal, ausgleich_rp, einspeisung_mit_preis_kwh, wert_chf, rmp_quelle]
+  - resource: http://127.0.0.1:8099/api/leg
+    scan_interval: 3600
+    sensor:
+      - name: LEG Vorteil Monat
+        unique_id: homi_leg_vorteil_monat
+        value_template: "{{ (value_json.monate | last).vorteil_chf }}"
+        availability: "{{ value_json is defined and (value_json.aktiv | default(false) and value_json.monate | length > 0) }}"
+        unit_of_measurement: CHF
+        icon: mdi:home-group
+        json_attributes_path: "$.monate[-1:]"
+        json_attributes: [monat, tage, an_leg_kwh, ins_netz_kwh, leg_anteil_pct, bezug_leg_kwh, leg_rp, gws_rp]
+      - name: LEG Anteil Einspeisung Monat
+        unique_id: homi_leg_anteil_monat
+        value_template: "{{ (value_json.monate | last).leg_anteil_pct }}"
+        availability: "{{ value_json is defined and (value_json.aktiv | default(false) and value_json.monate | length > 0) }}"
+        unit_of_measurement: "%"
+        icon: mdi:transmission-tower-export
+      - name: LEG Vorteil gesamt
+        unique_id: homi_leg_vorteil_gesamt
+        value_template: "{{ value_json.summe.vorteil_chf }}"
+        availability: "{{ value_json is defined and value_json.aktiv | default(false) }}"
+        unit_of_measurement: CHF
+        icon: mdi:cash-plus
   - resource: http://127.0.0.1:8099/api/zuordnung
     scan_interval: 1800
     sensor:
