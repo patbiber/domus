@@ -215,7 +215,19 @@
       <article class="karte breit" id="leg" hidden>
         <div class="karte-kopf"><h2>Elektrizitätsgemeinschaft (LEG)</h2><span class="leise" id="leg-stand"></span></div>
         <p id="leg-satz" class="vg-satz"></p>
-        <div class="tabelle-rahmen"><table class="vg-tabelle" id="leg-tabelle"></table></div>
+        <div class="leg-zahlen">
+          <div><span>Vorteil seit Beginn</span><b id="leg-k-vorteil">–</b></div>
+          <div><span>An die Gemeinschaft</span><b id="leg-k-an">–</b></div>
+          <div><span>Aus der Gemeinschaft</span><b id="leg-k-aus">–</b></div>
+        </div>
+        <div class="leg-split" id="leg-split" role="img"><i class="leg-an"></i><i class="leg-netz"></i></div>
+        <div class="legende leg-split-legende"><span class="gruen" id="leg-l-an">an die Gemeinschaft</span><span class="blau" id="leg-l-netz">ins Netz</span></div>
+        <h3 class="leg-h3">Einspeisung pro Monat</h3>
+        <div id="chart-leg-kwh" class="chart" data-hoehe="170"></div>
+        <h3 class="leg-h3">Vorteil gegenüber der Rückliefervergütung</h3>
+        <div class="legende"><span class="gruen">mehr dank LEG</span><span class="rot">weniger als beim Netzbetreiber</span></div>
+        <div id="chart-leg-chf" class="chart" data-hoehe="150"></div>
+        <details class="erkl"><summary>Zahlen pro Monat</summary><div class="tabelle-rahmen"><table class="vg-tabelle" id="leg-tabelle"></table></div></details>
         <details class="erkl"><summary>Wie rechnet homi?</summary><p id="leg-erkl"></p></details>
       </article>
       <article class="karte breit" id="abregelung" hidden>

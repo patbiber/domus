@@ -141,7 +141,8 @@ Laufzeit-Zustand), `erfassung` (5-s-Schleife), `fronius`, `tarif`, `boerse`, `ar
   Export je Monat nach `data/leg/sdat-JJJJ-MM.csv` (fehlende Monate seit `leg.ab`, laufender und Vormonat immer neu).
   Zugang: `energie/secrets/upgrid-benutzer.txt` und `upgrid-passwort.txt` (nicht im Repo, im Container `/secrets`).
   Status in `abruf` von `/api/leg`. Anzeige: Retro-Kachel «LEG · Monat», Kunden-Karte «Elektrizitätsgemeinschaft
-  (LEG)» (letzte 6 Monate), Home Assistant `sensor.leg_vorteil_monat`, `sensor.leg_anteil_einspeisung_monat`,
+  (LEG)» im Reiter Strompreis (Kennzahlen seit Beginn, Aufteilungsbalken LEG/Netz, Balkendiagramme Einspeisung
+  und Vorteil pro Monat, Tabelle der letzten 6 Monate aufklappbar), Home Assistant `sensor.leg_vorteil_monat`, `sensor.leg_anteil_einspeisung_monat`,
   `sensor.leg_vorteil_gesamt`.
 - `/api/speicher`: **Speicher-Simulation** – drei virtuelle Speicher (Stecker 2 kWh/600 W, 5 kWh/3 kW, 10 kWh/5 kW,
   je 95 % Wirkungsgrad pro Richtung) werden alle 5 s mit dem echten Netzsaldo geladen/entladen; Ersparnis =

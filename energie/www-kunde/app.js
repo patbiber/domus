@@ -682,11 +682,35 @@ function legZeichnen() {
   const l = D.leg;
   $("leg").hidden = !l || !l.aktiv || !l.monate || !l.monate.length;
   if ($("leg").hidden) return;
-  const ms = l.monate.slice(-6), m = ms[ms.length - 1], s = l.summe || {};
+  const alle = l.monate, ms = alle.slice(-6), m = alle[alle.length - 1], s = l.summe || {};
   const vz = x => x == null ? "–" : (x > 0 ? "+" : "") + chf(x);
+  const mname = x => new Date(x.monat + "-01").toLocaleDateString("de-CH", { month: "short", year: "2-digit" });
   $("leg-stand").textContent = l.abruf && l.abruf.zuletzt ? `abgerufen ${new Date(l.abruf.zuletzt).toLocaleString("de-CH", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })}${l.abruf.ok === false ? " · Abruf gestört" : ""}` : "";
-  $("leg-satz").innerHTML = `Im ${m.monat.slice(5)}.${m.monat.slice(0, 4)} gingen <b>${zahl(m.an_leg_kwh, 0)} kWh</b> deines Solarstroms an die Gemeinschaft (${zahl(m.leg_anteil_pct, 0)} % der Einspeisung), `
-    + `zu ${zahl(m.leg_rp, 2)} Rp. statt ${zahl(m.gws_rp, 2)} Rp. beim Netzbetreiber: <b>${vz(m.vorteil_chf)}</b>. Seit Beginn: <b>${vz(s.vorteil_chf)}</b>.`;
+  $("leg-satz").innerHTML = `Im ${new Date(m.monat + "-01").toLocaleDateString("de-CH", { month: "long" })} gingen <b>${zahl(m.an_leg_kwh, 0)} kWh</b> deines Solarstroms an die Gemeinschaft (${zahl(m.leg_anteil_pct, 0)} % der Einspeisung), `
+    + `zu ${zahl(m.leg_rp, 2)} Rp. statt ${zahl(m.gws_rp, 2)} Rp. beim Netzbetreiber: <b class="${m.vorteil_chf < 0 ? "minus" : "plus"}">${vz(m.vorteil_chf)}</b>.`;
+  // Kennzahlen und Aufteilung seit Beginn
+  const anteil = s.einspeisung_kwh ? 100 * s.an_leg_kwh / s.einspeisung_kwh : 0;
+  $("leg-k-vorteil").textContent = vz(s.vorteil_chf); $("leg-k-vorteil").className = s.vorteil_chf < 0 ? "minus" : "plus";
+  $("leg-k-an").textContent = `${zahl(s.an_leg_kwh, 0)} kWh`;
+  $("leg-k-aus").textContent = `${zahl(s.bezug_leg_kwh, 0)} kWh`;
+  const sp = $("leg-split").children;
+  sp[0].style.width = anteil + "%"; sp[1].style.width = (100 - anteil) + "%";
+  $("leg-split").setAttribute("aria-label", `Seit Beginn ${zahl(anteil, 0)} % der Einspeisung an die Gemeinschaft, ${zahl(100 - anteil, 0)} % ins Netz`);
+  $("leg-l-an").textContent = `an die Gemeinschaft ${zahl(anteil, 0)} %`; $("leg-l-netz").textContent = `ins Netz ${zahl(100 - anteil, 0)} %`;
+  // Diagramme über alle Monate
+  const box1 = $("chart-leg-kwh"), box2 = $("chart-leg-chf");
+  const xl = i => alle.length <= 12 || i % 2 === 0 ? mname(alle[i]) : null;
+  if (box1.offsetParent) balkenChart(box1, {
+    labels: alle.map(x => x.monat), xLabel: xl, fmt: v => `${zahl(v, 0)}`,
+    gruppen: [{ werte: alle.map(x => x.an_leg_kwh), farbe: farbe("gruen") }, { werte: alle.map(x => x.ins_netz_kwh), farbe: farbe("blau") }],
+    tip: i => `<b>${mname(alle[i])}${alle[i].tage < 28 ? " (bis jetzt)" : ""}</b><br>${zahl(alle[i].an_leg_kwh, 0)} kWh an die Gemeinschaft (${zahl(alle[i].leg_anteil_pct, 0)} %)<br>${zahl(alle[i].ins_netz_kwh, 0)} kWh ins Netz<br>${zahl(alle[i].bezug_leg_kwh, 0)} kWh aus der Gemeinschaft bezogen`,
+  });
+  if (box2.offsetParent) balkenChart(box2, {
+    labels: alle.map(x => x.monat), xLabel: xl, fmt: v => `${zahl(v, 0)} Fr.`,
+    gruppen: [{ werte: alle.map(x => x.vorteil_chf), farbe: farbe("gruen") }],
+    farbeFn: v => v < 0 ? farbe("rot") : farbe("gruen"),
+    tip: i => `<b>${mname(alle[i])}</b><br>${vz(alle[i].vorteil_chf)}<br>LEG ${zahl(alle[i].leg_rp, 2)} Rp. statt ${zahl(alle[i].gws_rp, 2)} Rp. beim Netzbetreiber`,
+  });
   $("leg-tabelle").innerHTML = `<thead><tr><th></th>${ms.map(x => `<th>${x.monat.slice(5)}.${x.monat.slice(2, 4)}${x.tage < 28 ? "*" : ""}</th>`).join("")}</tr></thead><tbody>`
     + `<tr><td>An die LEG</td>${ms.map(x => `<td>${zahl(x.an_leg_kwh, 0)} kWh</td>`).join("")}</tr>`
     + `<tr><td>Ins Netz</td>${ms.map(x => `<td>${zahl(x.ins_netz_kwh, 0)} kWh</td>`).join("")}</tr>`

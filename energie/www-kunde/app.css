@@ -154,6 +154,17 @@ main { max-width: 1160px; margin: 0 auto; padding: 16px; }
 .legende span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; background: var(--leise); }
 .legende .sonne::before { background: var(--sonne); } .legende .blau::before { background: var(--blau); }
 .legende .rot::before { background: var(--rot); } .legende .gruen::before { background: var(--gruen); }
+/* LEG-Karte */
+.leg-zahlen { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 10px 0 14px; }
+.leg-zahlen div { background: var(--flaeche-2); border-radius: 12px; padding: 10px 12px; }
+.leg-zahlen span { display: block; font-size: .78rem; color: var(--leise); }
+.leg-zahlen b { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.leg-split { display: flex; height: 14px; border-radius: 99px; overflow: hidden; background: var(--flaeche-2); }
+.leg-split i { display: block; height: 100%; transition: width 1s ease; }
+.leg-split .leg-an { background: var(--gruen); } .leg-split .leg-netz { background: var(--blau); }
+.leg-split-legende { margin: 6px 0 4px; }
+.leg-h3 { font-size: .9rem; margin: 16px 0 4px; }
+@media (max-width: 560px) { .leg-zahlen { grid-template-columns: 1fr; } }
 .tip { position: fixed; z-index: 30; pointer-events: none; background: var(--navy); color: #fff; font-size: .8rem; line-height: 1.4;
   padding: 7px 10px; border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.25); white-space: nowrap; transform: translate(-50%, calc(-100% - 12px)); }
 .tip[hidden] { display: none; }
