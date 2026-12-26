@@ -1,4 +1,4 @@
-"""Day-Ahead-Börsenpreise Schweiz (Energy-Charts), umgerechnet zum Tageskurs der SNB (Rückfall: EZB).
+"""Day-Ahead-Börsenpreise Schweiz (Energy-Charts, Rückfall SMARD), umgerechnet zum Tageskurs der SNB (Rückfall: EZB).
 
 Ab 2027 gilt für die Abnahmevergütung (Art. 12 Abs. 1 EnV): Spotpreis Day-Ahead Marktgebiet Schweiz zum
 Tageswechselkurs der SNB; an Wochenenden und Feiertagen der Kurs des letzten Werktags. homi rechnet deshalb jeden
@@ -11,7 +11,7 @@ import time
 import urllib.request
 from datetime import date, datetime, timedelta
 
-from .konfig import BOERSE_REFRESH_S, BOERSE_URL, EZB_URL, SNB_RSS
+from .konfig import BOERSE_REFRESH_S, BOERSE_URL, EZB_URL, SMARD_DATEI, SMARD_INDEX, SNB_RSS
 from .zustand import lock, state
 
 
@@ -38,19 +38,49 @@ def kurs_fuer(kurse, tag):
     return kurse[max(frueher)] if frueher else kurse[max(kurse)]
 
 
+def _json(url):
+    req = urllib.request.Request(url, headers={"User-Agent": "domus-energie"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return json.load(r)
+
+
+def fetch_energy_charts(today):
+    data = _json(BOERSE_URL.format(start=today.isoformat(), end=(today + timedelta(days=2)).isoformat()))
+    if not data.get("unix_seconds"):
+        raise ValueError("keine Preise")
+    return (data["unix_seconds"], data["price"],
+            "EPEX Spot Day-Ahead CH via Energy-Charts (Fraunhofer ISE), " + data.get("license_info", ""))
+
+
+def fetch_smard(today):
+    """Day-Ahead CH von SMARD: die zwei neuesten Wochendateien, ab heute 00:00; Viertelstunden, sonst Stunden."""
+    ab = datetime.combine(today, datetime.min.time()).timestamp()
+    for aufl in ("quarterhour", "hour"):
+        wochen = _json(SMARD_INDEX.format(aufl=aufl))["timestamps"][-2:]
+        reihe = {}
+        for w in wochen:
+            for t, p in _json(SMARD_DATEI.format(aufl=aufl, ts=w))["series"]:
+                if p is not None and t / 1000 >= ab:
+                    reihe[t // 1000] = p
+        if reihe:
+            ts = sorted(reihe)
+            return ts, [reihe[t] for t in ts], "EPEX Spot Day-Ahead CH via SMARD (Bundesnetzagentur), CC BY 4.0"
+    raise ValueError("SMARD ohne Preise ab heute")
+
+
 def fetch_boerse():
     """Day-Ahead-Preise CH (EUR/MWh) für heute bis übermorgen, in Rp./kWh zum SNB-Tageskurs."""
     today = date.today()
-    url = BOERSE_URL.format(start=today.isoformat(), end=(today + timedelta(days=2)).isoformat())
-    req = urllib.request.Request(url, headers={"User-Agent": "domus-energie"})
-    with urllib.request.urlopen(req, timeout=20) as r:
-        data = json.load(r)
+    try:
+        ts, preise, quelle = fetch_energy_charts(today)
+    except Exception as e:                                # Energy-Charts weg: SMARD (Bundesnetzagentur)
+        print("Energy-Charts nicht ladbar, nehme SMARD:", e, flush=True)
+        ts, preise, quelle = fetch_smard(today)
     try:
         kurse, quelle_kurs = fetch_snb(), "SNB Tageskurs 11:00"
     except (OSError, ValueError) as e:                   # SNB nicht erreichbar: EZB-Referenzkurs
         print("SNB-Kurs nicht ladbar, nehme EZB:", e, flush=True)
         kurse, quelle_kurs = {today.isoformat(): fetch_ezb()}, "EZB-Referenzkurs (SNB nicht erreichbar)"
-    ts, preise = data["unix_seconds"], data["price"]
     step = ts[1] - ts[0] if len(ts) > 1 else 3600
     aus = []
     for t, p in zip(ts, preise):
@@ -64,7 +94,7 @@ def fetch_boerse():
         "kurs_quelle": quelle_kurs,
         "kurs_datum": max(kurse),
         "intervall_s": step,
-        "quelle": "EPEX Spot Day-Ahead CH via Energy-Charts (Fraunhofer ISE), " + data.get("license_info", ""),
+        "quelle": quelle,
         "preise": aus,
     }
 

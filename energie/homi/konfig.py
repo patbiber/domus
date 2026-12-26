@@ -23,6 +23,10 @@ KUNDE_HOST = re.compile(r"^[a-z0-9-]+\.homi\.solar$")
 POLL_S = 5
 
 BOERSE_URL = "https://api.energy-charts.info/price?bzn=CH&start={start}&end={end}"
+# Rückfall, wenn Energy-Charts ausfällt (so 23.–26.12.2026): SMARD der Bundesnetzagentur, Filter 259 = Day-Ahead
+# Marktgebiet Schweiz (EUR/MWh), ohne Schlüssel, CC BY 4.0. Index listet die Wochendateien (Zeitstempel in ms).
+SMARD_INDEX = "https://www.smard.de/app/chart_data/259/DE/index_{aufl}.json"
+SMARD_DATEI = "https://www.smard.de/app/chart_data/259/DE/259_DE_{aufl}_{ts}.json"
 
 EZB_URL = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml"      # Rückfall, falls die SNB nicht antwortet
 

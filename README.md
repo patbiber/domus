@@ -122,8 +122,10 @@ Laufzeit-Zustand), `erfassung` (5-s-Schleife), `fronius`, `tarif`, `boerse`, `ar
   (Produkt ÖkoStrom, Netztarif, Gemeindeabgabe, MWST, Rückliefervergütung Sommer/Winter, Korrekturen gemäss PDF),
 - `/api/status` (live) und `/api/history` (Minutenwerte der letzten 24 h, nur im Speicher),
 - `/api/boerse`: Day-Ahead-Börsenpreise Schweiz (EPEX Spot, stündlich, heute/morgen) von
-  https://api.energy-charts.info (Fraunhofer ISE, CC BY 4.0, ohne Token), umgerechnet in Rp/kWh zum EZB-Tageskurs;
-  wird alle 30 min aktualisiert,
+  https://api.energy-charts.info (Fraunhofer ISE, CC BY 4.0, ohne Token), umgerechnet in Rp/kWh zum SNB-Tageskurs
+  (Rückfall EZB); wird alle 30 min aktualisiert. Fällt Energy-Charts aus (so 23.–26.12.2026, HTTP 503), nimmt homi
+  automatisch **SMARD** der Bundesnetzagentur (`SMARD_INDEX`/`SMARD_DATEI` in `homi/konfig.py`, Filter 259 = Day-Ahead
+  CH, Viertelstunden, ohne Schlüssel, CC BY 4.0; die zwei neuesten Wochendateien); `quelle` in `/api/boerse` zeigt, welche,
 - `/api/speicher`: **Speicher-Simulation** – drei virtuelle Speicher (Stecker 2 kWh/600 W, 5 kWh/3 kW, 10 kWh/5 kW,
   je 95 % Wirkungsgrad pro Richtung) werden alle 5 s mit dem echten Netzsaldo geladen/entladen; Ersparnis =
   vermiedener Bezug × Bezugspreis − beim Entladen anteilig verrechnete entgangene Rückliefervergütung.
