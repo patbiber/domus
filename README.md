@@ -140,7 +140,15 @@ Laufzeit-Zustand), `erfassung` (5-s-Schleife), `fronius`, `tarif`, `boerse`, `ar
   (`assets.upgrid.ch/auth/v1/token`, öffentlicher anon-Schlüssel aus dem Portal-Code), Cookie `sb-assets-auth-token`,
   Export je Monat nach `data/leg/sdat-JJJJ-MM.csv` (fehlende Monate seit `leg.ab`, laufender und Vormonat immer neu).
   Zugang: `energie/secrets/upgrid-benutzer.txt` und `upgrid-passwort.txt` (nicht im Repo, im Container `/secrets`).
-  Status in `abruf` von `/api/leg`. Anzeige: Retro-Kachel «LEG · Gemeinschaft» im Reiter Bericht (Summe seit Beginn, Aufteilungsbalken LEG/Netz,
+  Status in `abruf` von `/api/leg`.
+  **LEG in allen Franken-Werten** (seit 27.12.2026): Live rechnet homi mit dem GWS-Rückliefertarif. `Archiv.lesen()`
+  rechnet Erlös und Kosten jeder 10-Minuten-Zeile mit den LEG-Anteilen ihrer Stunde nach (`leg.korrigieren`, nur
+  Hauptzähler mit Produktion; Archivdateien bleiben unverändert), sobald UpGrid-Werte da sind (`leg_bis` in
+  `/api/archiv`) – damit stimmen Logbuch, Verlauf, Kassenbuch und Wochenbericht. `lesen(..., leg=False)` liefert die
+  GWS-Werte wie gemessen (nur `verguetung.py`, Vergleich der Modelle). `current_tariff()` liefert zusätzlich
+  `rueckliefer_mit_leg_chf_kwh` (Mischsatz: LEG-Anteil gleicher Monat Vorjahr bzw. letzte 30 Tage × (LEG-Preis − Gebühr)
+  + Rest × GWS-Satz) für Amortisation, Wochenbericht, Berater, Speicher-Simulation und Verbraucher-Zuordnung. Die
+  Steuerung (Drosseln) bleibt beim GWS-Satz. Der Berater meldet die LEG-Mitgliedschaft unter «geprüft». Anzeige: Retro-Kachel «LEG · Gemeinschaft» im Reiter Bericht (Summe seit Beginn, Aufteilungsbalken LEG/Netz,
   Pixel-Diagramm `chartL` mit kWh an LEG/ins Netz und Vorteil in CHF pro Monat, letzte 12 Monate, Balken antippen = Details), Kunden-Karte «Elektrizitätsgemeinschaft
   (LEG)» im Reiter Strompreis (Kennzahlen seit Beginn, Aufteilungsbalken LEG/Netz, Balkendiagramme Einspeisung
   und Vorteil pro Monat, Tabelle der letzten 6 Monate aufklappbar), Home Assistant `sensor.leg_vorteil_monat`, `sensor.leg_anteil_einspeisung_monat`,

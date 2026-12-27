@@ -75,7 +75,7 @@ def berechnen():
         st = dict(state.get("status") or {})
         laden = (zustand.geraete.report()["geraete"] if zustand.geraete else [])
     tarif = (st.get("tarif") or {})
-    bezug_rp, rueck_rp = (tarif.get("bezug_chf_kwh") or 0.27) * 100, (tarif.get("rueckliefer_chf_kwh") or 0) * 100
+    bezug_rp, rueck_rp = (tarif.get("bezug_chf_kwh") or 0.27) * 100, (tarif.get("rueckliefer_mit_leg_chf_kwh") or tarif.get("rueckliefer_chf_kwh") or 0) * 100
 
     w = [_w(r) for r in rows]
     nacht = sorted(x for r, x in zip(rows, w) if 1 <= int(r["zeit"][11:13]) < 5)

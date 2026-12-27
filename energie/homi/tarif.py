@@ -50,6 +50,15 @@ def rueck_satz(rueck, tag):
     satz = max(rmp or 0, rueck.get("minimal", 0))
     return round(satz + (rueck.get("hkn", 0) if rueck.get("hkn_an_gws") else 0), 4)
 
+def _mit_leg(satz, tag):
+    try:
+        from .leg import rueck_mit_leg        # spät importieren: leg.py importiert tarif.py
+        return rueck_mit_leg(satz, tag)
+    except Exception as e:                    # LEG-Daten fehlen oder sind kaputt: GWS-Satz
+        print("LEG-Mischsatz:", e, flush=True)
+        return satz
+
+
 def current_tariff(now=None):
     now = now or datetime.now()
     cfg = load_json(TARIF_CFG)
@@ -69,6 +78,7 @@ def current_tariff(now=None):
         "bezug_exkl_chf_kwh": round(exkl, 4),
         "rueckliefer_chf_kwh": rueck_satz(rueck, today),
         "rueckliefer_modell": (rueck or {}).get("modell", "fix"),
+        "rueckliefer_mit_leg_chf_kwh": _mit_leg(rueck_satz(rueck, today), today),   # Mischsatz mit LEG (homi/leg.py)
         "saison": "Sommer" if sommer else "Winter",
         "stand": os.path.basename(os.path.dirname(os.path.realpath(TARIFE_JSON))),
     }

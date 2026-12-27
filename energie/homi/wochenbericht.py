@@ -57,7 +57,7 @@ def wochenbericht(woche=None):
     minus_std = len({r["zeit"][:13] for r in rows if r.get("boerse_rp") not in ("", None) and float(r["boerse_rp"]) < 0})
     # Wert des Solarstroms dieser Woche (wie in der Amortisation: selbst genutzt × Bezug + eingespeist × Rücklieferung)
     t = (state.get("status") or {}).get("tarif") or {}
-    bezug, rueck = t.get("bezug_chf_kwh") or 0, t.get("rueckliefer_chf_kwh") or 0
+    bezug, rueck = t.get("bezug_chf_kwh") or 0, t.get("rueckliefer_mit_leg_chf_kwh") or t.get("rueckliefer_chf_kwh") or 0
     wert = s["eigen_kwh"] * bezug + s["einspeisung_kwh"] * rueck
     try:
         am = amortisation()

@@ -35,7 +35,7 @@ class SpeicherSimulation:
         h = dt / 3600
         netz = status["netz_w"]                     # + Bezug, - Einspeisung
         tag = now.date().isoformat()
-        rueck = t["rueckliefer_chf_kwh"] or 0
+        rueck = t.get("rueckliefer_mit_leg_chf_kwh") or t["rueckliefer_chf_kwh"] or 0
         for sp in SPEICHER:
             sim = self.data["sims"][sp["id"]]
             cap = sp["kapazitaet_kwh"] * 1000

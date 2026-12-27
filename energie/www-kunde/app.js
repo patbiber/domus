@@ -719,6 +719,7 @@ function legZeichnen() {
     + `<tr class="best"><td>Vorteil LEG</td>${ms.map(x => `<td>${vz(x.vorteil_chf)}</td>`).join("")}</tr></tbody>`;
   $("leg-erkl").textContent = "Die Viertelstundenwerte kommen täglich aus dem Portal der LEG-Betreiberin. Für jede kWh an die Gemeinschaft erhältst du den LEG-Preis (minus Gebühr) "
     + "statt der Rückliefervergütung deines Netzbetreibers; im Winter kann das weniger sein. Dazu kommt der Netzrabatt auf Strom, den du aus der Gemeinschaft beziehst. "
+    + "Kassenbuch und Verlauf rechnen die Tage nach, sobald die Daten da sind; Prognose, Amortisation und Wochenbericht nutzen einen Mischsatz aus deinem LEG-Anteil. "
     + "* Monat noch nicht vollständig (die Daten kommen mit etwa einem Tag Verzug).";
 }
 

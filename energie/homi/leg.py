@@ -124,6 +124,113 @@ def lesen(ordner=LEG_DIR):
     return werte
 
 
+# --- LEG in allen Franken-Werten von homi (seit 27.12.2026) ---------------------------------------------------------
+# Live rechnet homi mit dem GWS-Rückliefertarif (welcher Teil an die LEG ging, weiss UpGrid erst am nächsten Tag).
+# korrigieren(): beim Lesen des Archivs werden Erlös und Kosten jeder Zeile mit den LEG-Anteilen ihrer Stunde
+# nachgerechnet (Archivdateien bleiben unverändert):
+#   Erlös  = Erlös_GWS × (1 − f_ein) + Einspeisung × f_ein × (LEG-Preis − Gebühr)
+#   Kosten = Kosten_GWS − Bezug × f_bez × Netzrabatt
+# f_ein, f_bez = Anteil über die LEG (community_share ÷ meter_total) in dieser Stunde laut SDAT, nur Hauptzähler.
+# rueck_mit_leg(): Mischsatz für Prognose, Amortisation, Wochenbericht, Berater und Speicher-Simulation.
+_cache = {"schluessel": None, "stunden": {}, "tage": {}}
+
+
+def _stunden():
+    """{JJJJ-MM-TTTHH: (f_ein, f_bez)} und {JJJJ-MM-TT: (ein_leg, ein_total)}, zwischengespeichert bis neue Exporte kommen."""
+    dateien = sorted(glob.glob(os.path.join(LEG_DIR, "*.csv")))
+    schluessel = tuple((d, os.path.getmtime(d)) for d in dateien)
+    if schluessel != _cache["schluessel"]:
+        h = defaultdict(lambda: [0.0, 0.0, 0.0, 0.0])          # ein_leg, ein_total, bez_leg, bez_total
+        idx = {("production", "community_share"): 0, ("production", "meter_total"): 1,
+               ("consumption", "community_share"): 2, ("consumption", "meter_total"): 3}
+        werte = lesen()
+        # nur Zähler mit Produktion (Hauptzähler mit Fronius-Smart-Meter, den homi misst); ein zweiter Bezugszähler im
+        # Haus (z. B. …10898) steckt nicht in homis Bezug – sein Netzrabatt zählt nur in der LEG-Auswertung
+        haupt = {m for (m, _, art, reihe), (_, kwh) in werte.items() if art == "production" and reihe == "meter_total" and kwh > 0}
+        for (zaehler, _, art, reihe), (lokal, kwh) in werte.items():
+            i = idx.get((art, reihe))
+            if i is not None and zaehler in haupt:
+                h[lokal[:10] + "T" + lokal[11:13]][i] += kwh
+        tage = defaultdict(lambda: [0.0, 0.0])
+        for k, v in h.items():
+            tage[k[:10]][0] += v[0]
+            tage[k[:10]][1] += v[1]
+        _cache.update(schluessel=schluessel, tage=dict(tage),
+                      stunden={k: (min(1.0, v[0] / v[1]) if v[1] > 0.001 else 0.0,
+                                   min(1.0, v[2] / v[3]) if v[3] > 0.001 else 0.0) for k, v in h.items()})
+    return _cache["stunden"], _cache["tage"]
+
+
+def _preise(jahr):
+    lc = (load_json(TARIF_CFG) or {}).get("leg")
+    if not lc:
+        return None
+    p = year_value(lc["jahre"], jahr)
+    return p and (p["preis"] - p["gebuehr"], p["netzrabatt"], lc.get("ab", "0000"))
+
+
+def korrigieren(rows):
+    """Archivzeilen (10 Minuten) mit den LEG-Anteilen ihrer Stunde nachrechnen; Zeilen ohne SDAT-Daten bleiben."""
+    try:
+        stunden, _ = _stunden()
+    except OSError:
+        return rows
+    if not stunden:
+        return rows
+    preise = {}
+    for r in rows:
+        f = stunden.get(r["zeit"][:13])
+        if not f:
+            continue
+        jahr = int(r["zeit"][:4])
+        if jahr not in preise:
+            preise[jahr] = _preise(jahr)
+        p = preise[jahr]
+        if not p or r["zeit"][:10] < p[2]:
+            continue
+        netto, rabatt, _ = p
+        if r.get("einspeisung_kwh") and r.get("erloes_chf") is not None:
+            r["erloes_chf"] = r["erloes_chf"] * (1 - f[0]) + r["einspeisung_kwh"] * f[0] * netto
+        if r.get("bezug_kwh") and r.get("kosten_chf") is not None:
+            r["kosten_chf"] = r["kosten_chf"] - r["bezug_kwh"] * f[1] * rabatt
+    return rows
+
+
+def leg_stand():
+    """Letzter Tag, für den UpGrid-Werte vorliegen (bis dahin sind die Franken im Archiv mit LEG gerechnet)."""
+    try:
+        _, tage = _stunden()
+    except OSError:
+        return None
+    return max(tage) if tage else None
+
+
+def anteil_ein(tag):
+    """Erwarteter LEG-Anteil der Einspeisung: gleicher Monat im Vorjahr (wenn ≥ 20 Tage da), sonst die letzten 30 Tage."""
+    try:
+        _, tage = _stunden()
+    except OSError:
+        return 0.0
+    if not tage:
+        return 0.0
+    vj = f"{tag.year - 1}-{tag.month:02d}"
+    sel = [v for k, v in tage.items() if k.startswith(vj)]
+    if len(sel) < 20:
+        letzte = sorted(tage)[-30:]
+        sel = [tage[k] for k in letzte]
+    ein = sum(v[1] for v in sel)
+    return sum(v[0] for v in sel) / ein if ein > 0.5 else 0.0
+
+
+def rueck_mit_leg(rueck_gws, tag):
+    """Mischsatz CHF/kWh: LEG-Anteil × (LEG-Preis − Gebühr) + Rest × GWS-Satz. Ohne LEG = GWS-Satz."""
+    p = _preise(tag.year)
+    if not p or tag.isoformat() < p[2] or rueck_gws is None:
+        return rueck_gws
+    f = anteil_ein(tag)
+    return round(f * p[0] + (1 - f) * rueck_gws, 4)
+
+
 def monate(werte):
     """{JJJJ-MM: {ein_leg, ein_netz, bezug_leg, bezug_netz, tage}} in kWh."""
     m = defaultdict(lambda: defaultdict(float))

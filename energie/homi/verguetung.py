@@ -175,7 +175,7 @@ def berechnen():
     for _ in range(3):                                           # bis zu drei Quartale zurück
         s = quartal_start(qs[-1])
         qs.append(quartal(date(s.year - 1, 12, 1) if s.month == 1 else date(s.year, s.month - 3, 1)))
-    rows = zustand.archiv.lesen(quartal_start(qs[-1]), heute)
+    rows = zustand.archiv.lesen(quartal_start(qs[-1]), heute, leg=False)   # GWS-Werte wie gemessen
     bfe = rmp_bfe()
     schaetz_monat = {}                                           # eigene Schätzung je Monat: (Rp., Anteil des Monats gemessen)
     for m in sorted({z["zeit"][:7] for z in rows}):

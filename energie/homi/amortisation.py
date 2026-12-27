@@ -42,7 +42,7 @@ def amortisation():
     eigen_kwh = min(prod_kwh, verbrauch_kwh * autarkie)
     eigen_anteil = eigen_kwh / prod_kwh if prod_kwh else 0
     t = (state.get("status") or {}).get("tarif") or {}
-    bezug, rueck = t.get("bezug_chf_kwh") or 0, t.get("rueckliefer_chf_kwh") or 0
+    bezug, rueck = t.get("bezug_chf_kwh") or 0, t.get("rueckliefer_mit_leg_chf_kwh") or t.get("rueckliefer_chf_kwh") or 0
     wert_kwh = eigen_anteil * bezug + (1 - eigen_anteil) * rueck
     # Jahresertrag: Angabe > aus Inbetriebnahme > Hochrechnung des laufenden Jahres > 1000 kWh pro kWp
     inbetrieb = cfg.get("inbetriebnahme")

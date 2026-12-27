@@ -7,7 +7,7 @@ from datetime import date, datetime, timedelta
 from . import zustand
 from .amortisation import amort_cache, amortisation
 from .einspeisung import einspeise_plan
-from .konfig import ANLAGE_CFG, tsd
+from .konfig import ANLAGE_CFG, TARIF_CFG, load_json, tsd
 from .zustand import state
 from .zuordnung import zuordnung
 
@@ -124,7 +124,7 @@ def _berechnen():
     if tage < 3:
         return {"aktiv": False, "grund": "homi braucht mindestens 3 Tage Messwerte für Tipps."}
     t = (state.get("status") or {}).get("tarif") or {}
-    bezug, rueck = t.get("bezug_chf_kwh") or 0.27, t.get("rueckliefer_chf_kwh") or 0.0
+    bezug, rueck = t.get("bezug_chf_kwh") or 0.27, t.get("rueckliefer_mit_leg_chf_kwh") or t.get("rueckliefer_chf_kwh") or 0.0
     diff = bezug - rueck
     rp = lambda x: f"{x * 100:.1f}".replace(".0", "") + " Rp."
     # Stundenprofil (Mittel pro Tag) und Grundlast (Median 01–05 Uhr)
@@ -330,10 +330,16 @@ def _berechnen():
         geprueft.append({"titel": "Sonnenüberschuss selbst nutzen (Boiler, E-Auto)",
                          "ergebnis": "kaum Überschuss" if ueberschuss_jahr <= 1000 else
                          f"kein passender Verbraucher ({haushalt.get('warmwasser') + ' für Warmwasser, ' if haushalt.get('warmwasser') else ''}kein E-Auto)"})
-    if kein_abnehmer and hat_heizung:
+    leg_cfg = (load_json(TARIF_CFG) or {}).get("leg")
+    if leg_cfg:                                     # schon Mitglied: kein Tipp, nur der Hinweis bei «geprüft»
+        ab = leg_cfg.get("ab", "")
+        geprueft.append({"titel": "Überschuss an Nachbarn verkaufen (LEG)",
+                         "ergebnis": f"schon Mitglied einer LEG{' seit ' + '.'.join(str(int(x)) for x in reversed(ab.split('-'))) if ab else ''}"
+                                     f" – homi rechnet mit Mischsatz {rp(rueck)} pro eingespeiste kWh"})
+    elif kein_abnehmer and hat_heizung:
         geprueft.append({"titel": "Überschuss an Nachbarn verkaufen (LEG)",
                          "ergebnis": "nicht nötig – die Infrarotheizung kann Sonnenüberschuss selbst aufnehmen"})
-    if kein_abnehmer and not hat_heizung and ueberschuss_jahr > 3000:
+    if not leg_cfg and kein_abnehmer and not hat_heizung and ueberschuss_jahr > 3000:
         verkauf, mehr = ueberschuss_jahr * 0.25, 0.03
         tipps.append({"id": "leg", "titel": "Überschuss an Nachbarn verkaufen (LEG)",
             "chf_jahr": round(verkauf * mehr), "kwh_jahr": round(verkauf), "bedingung": "falls Nachbarn mitmachen",

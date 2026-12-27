@@ -61,7 +61,7 @@ from homi.boerse import boerse_now, poll_boerse
 from homi.abregelung import abregelung
 from homi.einspeisung import einspeise_plan
 from homi.erfassung import poll
-from homi.leg import leg, poll_leg
+from homi.leg import leg, leg_stand, poll_leg
 from homi.konfig import ANLAGE_CFG, ARCHIV_DIR, ARCHIV_TAGE, KUNDE_HOST, PORT, PUSH_DIR, PUSH_HOSTS, PUSH_THEMEN, SPEICHER_FILE, STEUERUNG_FILE, GERAETE_FILE, HEIZUNG_FILE, WWW, WWW_KUNDE
 from homi.prognose import poll_prognose
 from homi.oeffentlich import sonne
@@ -354,7 +354,7 @@ class Handler(SimpleHTTPRequestHandler):
         rows = zustand.archiv.lesen(von, bis)
         erste = rows[0]["zeit"] if rows else None
         return self.send_json({"von": von.isoformat(), "bis": bis.isoformat(), "aufloesung": aufl,
-                               "erste_daten": erste, **archiv_aggregat(rows, aufl)})
+                               "erste_daten": erste, "leg_bis": leg_stand(), **archiv_aggregat(rows, aufl)})
 
     def schalt_von(self):
         """Wer darf schalten? Nur über nginx mit Anmeldung (home.biber.solar: Passwort, biber.homi.solar: Login) oder

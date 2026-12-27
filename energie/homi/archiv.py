@@ -55,8 +55,11 @@ class Archiv:
             if not os.listdir(d):
                 os.rmdir(d)
 
-    def lesen(self, von, bis):
-        """Alle 10-Minuten-Zeilen von..bis (Datum), sortiert; doppelte Zeitpunkte: die vollständigere gewinnt."""
+    def lesen(self, von, bis, leg=True):
+        """Alle 10-Minuten-Zeilen von..bis (Datum), sortiert; doppelte Zeitpunkte: die vollständigere gewinnt.
+
+        leg=True: Erlös und Kosten mit den LEG-Anteilen nachgerechnet (homi/leg.py → korrigieren), sobald UpGrid-Werte
+        da sind; leg=False: so wie live mit dem GWS-Tarif gemessen (für den Vergleich der Vergütungsmodelle)."""
         rows = {}
         d = von
         while d <= bis:
@@ -72,9 +75,16 @@ class Archiv:
                                 (float(alt["sekunden"] or 0), alt["quelle"] == "live"):
                             rows[r["zeit"]] = r
             d += timedelta(days=1)
-        return [{"zeit": z, "quelle": rows[z]["quelle"],
-                 **{k: (float(rows[z][k]) if rows[z][k] != "" else None)
-                    for k in ARCHIV_FELDER if k not in ("zeit", "quelle")}} for z in sorted(rows)]
+        out = [{"zeit": z, "quelle": rows[z]["quelle"],
+                **{k: (float(rows[z][k]) if rows[z][k] != "" else None)
+                   for k in ARCHIV_FELDER if k not in ("zeit", "quelle")}} for z in sorted(rows)]
+        if leg:
+            try:
+                from .leg import korrigieren      # spät importieren (leg.py → verguetung.py → zustand)
+                out = korrigieren(out)
+            except Exception as e:                # LEG-Daten kaputt: Werte wie gemessen
+                print("LEG-Korrektur:", e, flush=True)
+        return out
 
     def step(self, status, now):
         ts = now.timestamp()
