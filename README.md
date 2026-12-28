@@ -143,7 +143,7 @@ Laufzeit-Zustand), `erfassung` (5-s-Schleife), `fronius`, `tarif`, `boerse`, `ar
   Status in `abruf` von `/api/leg`.
   **LEG in allen Franken-Werten** (seit 27.12.2026): Live rechnet homi mit dem GWS-Rückliefertarif. `Archiv.lesen()`
   rechnet Erlös und Kosten jeder 10-Minuten-Zeile mit den LEG-Anteilen ihrer Stunde nach (`leg.korrigieren`, nur
-  Hauptzähler mit Produktion; Archivdateien bleiben unverändert), sobald UpGrid-Werte da sind (`leg_bis` in
+  Hauptzähler mit Produktion – der zweite Zähler …10898 ist der Allgemeinstrom, siehe `leg.zaehler` in `tarif.json`; Archivdateien bleiben unverändert), sobald UpGrid-Werte da sind (`leg_bis` in
   `/api/archiv`) – damit stimmen Logbuch, Verlauf, Kassenbuch und Wochenbericht. `lesen(..., leg=False)` liefert die
   GWS-Werte wie gemessen (nur `verguetung.py`, Vergleich der Modelle). `current_tariff()` liefert zusätzlich
   `rueckliefer_mit_leg_chf_kwh` (Mischsatz: LEG-Anteil gleicher Monat Vorjahr bzw. letzte 30 Tage × (LEG-Preis − Gebühr)

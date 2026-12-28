@@ -145,7 +145,7 @@ def _stunden():
                ("consumption", "community_share"): 2, ("consumption", "meter_total"): 3}
         werte = lesen()
         # nur Zähler mit Produktion (Hauptzähler mit Fronius-Smart-Meter, den homi misst); ein zweiter Bezugszähler im
-        # Haus (z. B. …10898) steckt nicht in homis Bezug – sein Netzrabatt zählt nur in der LEG-Auswertung
+        # Haus (…10898 = Allgemeinstrom, Patrick 27.12.2026) steckt nicht in homis Bezug – sein Netzrabatt zählt nur in der LEG-Auswertung
         haupt = {m for (m, _, art, reihe), (_, kwh) in werte.items() if art == "production" and reihe == "meter_total" and kwh > 0}
         for (zaehler, _, art, reihe), (lokal, kwh) in werte.items():
             i = idx.get((art, reihe))
