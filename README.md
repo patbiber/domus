@@ -1074,6 +1074,9 @@ Impulsberatung des Solarchecks einfliessen soll.
   `--dsm --gltf --skip-report --optimize-disk-space`; danach verkleinert `gltf-transform optimize` (Image `3dach-gltf`, `worker/Dockerfile.gltf`) das Modell: Texturen WebP ≤ 4096 px, Netz meshopt (Decoder `vendor/three/addons/libs/meshopt_decoder.module.js`). Nicht `--texturing-single-material`: dabei löscht ODM das GLB, und die Einzeltextur wird über 20 000 px gross. Probelauf 77 Fotos (Datensatz
   odm_data_aukerman): rund 28 min.
 - Fällt der Render-PC während eines Auftrags weg, reiht die API den Auftrag beim nächsten Puls neu ein.
+- **Neustart eines Auftrags:** Der Worker löscht im Arbeitsordner alles ausser `images/` (Fotos bleiben, über die Grösse
+  geprüft), sonst rechnet ODM mit halb geschriebenen Zwischenständen weiter (30.12.2026 nach Stromausfall: OpenSfM
+  «EOFError: No data left in file», Code 134).
 - **SSD-Prüfung** (seit 30.12.2026): Der Worker nimmt nur Aufträge an, wenn im Arbeitsordner die Marke
   `.3dach-arbeitsordner` liegt (also die Samsung-SSD eingehängt ist) und er schreiben darf; sonst Puls mit `bereit: false`,
   die API vergibt nichts (Seite: «⚠ Arbeitsordner (SSD) nicht verfügbar»), und nach 2 min beendet er sich, damit Docker

@@ -202,6 +202,13 @@ def rechnen(a):
     ordner = os.path.join(ARBEIT, aid)
     t0, aufraeumen = time.time(), False
     try:
+        # Reste eines abgebrochenen Laufs löschen, nur die Fotos behalten (geprüft über die Grösse): ODM würde sonst
+        # halb geschriebene Zwischenstände weiterverwenden – nach einem Stromausfall «EOFError: No data left in file» (30.12.2026)
+        if os.path.isdir(ordner):
+            for alt in os.listdir(ordner):
+                if alt != "images":
+                    p = os.path.join(ordner, alt)
+                    shutil.rmtree(p, ignore_errors=True) if os.path.isdir(p) and not os.path.islink(p) else os.unlink(p)
         os.makedirs(os.path.join(ordner, "images"), exist_ok=True)
         n = len(a["bilder"])
         for i, b in enumerate(a["bilder"]):
