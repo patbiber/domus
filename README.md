@@ -1042,7 +1042,7 @@ Polygon in Modell-Koordinaten (Ost/Nord, Meter wie `modell.obj`) für alle, im B
 schneidet im Hintergrund `pvsol-zuschnitt.zip` zu (Dreiecke mit Schwerpunkt im Polygon, Indizes neu nummeriert,
 Büchnerstrasse: 380 000 → 100 000 Punkte in ~6 s). Masse lassen sich einzeln am ✕ des Etiketts oder in der Liste löschen.
 Rechteck mit Dreh-Griff (5°-Raster, Shift frei), nach dem Zuschneiden richtet sich die Ansicht auf den Zuschnitt aus.
-**Dachmasse automatisch** (📐, sobald zugeschnitten; seit 30.12.2026 standardmässig ausgeblendet, «📐 Dachmasse ein» zeigt sie; im Browser, `dachRechnen()` in `app.js`): Dreiecke im Zuschnitt,
+**Dachmasse automatisch** (📐, sobald zugeschnitten; seit 30.12.2026 standardmässig ausgeblendet, «📐 Dachmasse ein» zeigt sie; der Knopf ist bei jedem Modell sichtbar und startet ohne Zuschnitt das Zuschneiden; im Browser, `dachRechnen()` in `app.js`): Dreiecke im Zuschnitt,
 Boden = 3%-Quantil, Kandidaten ≥ 2.5 m über Boden und < 65° Neigung; RANSAC mit festem Startwert (Abstand 12 cm,
 Normale < 25°), Ebene mit Hauptachsen nachgerechnet, in zusammenhängende Stücke (Raster 0.5 m) geteilt, ab 3 m² eine
 Dachfläche (A, B, …: Fläche, Neigung, Ausrichtung, Höhe über Boden; farbig im Modell, Etiketten ab 8 m²); Gebäude =

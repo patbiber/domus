@@ -354,8 +354,14 @@ function dachWeg() {
 function dachErkennen() {
   dachWeg();
   const lauf = ++dachLauf;
-  if (!modell || !schnittWelt) return;
-  $("#w-dach").hidden = false; $("#w-dach").textContent = "📐 erkenne Dach …";
+  if (!modell) return;
+  $("#w-dach").hidden = false;
+  if (!schnittWelt) {                        // Dachmasse brauchen einen Zuschnitt: Knopf bleibt sichtbar und führt dorthin
+    $("#w-dach").textContent = "📐 Dachmasse"; $("#w-dach").title = "Zuerst aufs Haus zuschneiden – dann erkennt die Seite die Dachflächen";
+    return;
+  }
+  $("#w-dach").title = "Automatisch erkannte Dachflächen und Gebäudemasse ein-/ausblenden";
+  $("#w-dach").textContent = "📐 erkenne Dach …";
   setTimeout(() => {
     if (lauf !== dachLauf) return;
     try { dachDaten = dachRechnen(); } catch (e) { console.error(e); dachDaten = null; }
@@ -547,7 +553,10 @@ function dachSichtbarSetzen(an) {
   $("#dach-liste").hidden = !an || !dachDaten?.flaechen.length;
   if (dachDaten?.flaechen.length) $("#w-dach").textContent = an ? "📐 Dachmasse aus" : "📐 Dachmasse ein";
 }
-$("#w-dach").onclick = () => { if (dachDaten?.flaechen.length) dachSichtbarSetzen(!dachSichtbar); };
+$("#w-dach").onclick = () => {
+  if (!schnittWelt) { if (!schnittModus) schnittModusSetzen(true); return; }   // ohne Zuschnitt: Zuschneiden starten
+  if (dachDaten?.flaechen.length) dachSichtbarSetzen(!dachSichtbar);
+};
 
 // ---------------- 3D-Modell auf die Grundfläche zuschneiden ----------------
 // Gespeichert wird das Polygon in Modell-Koordinaten (Ost, Nord in Metern, wie modell.obj) – für alle sichtbar; der
