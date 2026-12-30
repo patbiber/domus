@@ -1068,6 +1068,12 @@ Impulsberatung des Solarchecks einfliessen soll.
   `--dsm --gltf --skip-report --optimize-disk-space`; danach verkleinert `gltf-transform optimize` (Image `3dach-gltf`, `worker/Dockerfile.gltf`) das Modell: Texturen WebP ≤ 4096 px, Netz meshopt (Decoder `vendor/three/addons/libs/meshopt_decoder.module.js`). Nicht `--texturing-single-material`: dabei löscht ODM das GLB, und die Einzeltextur wird über 20 000 px gross. Probelauf 77 Fotos (Datensatz
   odm_data_aukerman): rund 28 min.
 - Fällt der Render-PC während eines Auftrags weg, reiht die API den Auftrag beim nächsten Puls neu ein.
+- **Solarstrom je Auftrag** (seit 30.12.2026): Die API liest das homi-Energiearchiv (`energie/data/archiv`, read-only
+  als `/archiv`) und rechnet für die Rechenzeit (`ende − dauer` bis `ende`) den Anteil des Hausverbrauchs, den die PV
+  gedeckt hat: 1 − Netzbezug/Verbrauch, 10-min-Zeilen nach Überlappung gewichtet (der Render-PC hängt im selben Haus und
+  bekommt denselben Mix). Ein Hintergrund-Thread trägt das alle 2 min als `"solar": {"anteil": %}` in fertige Aufträge ein,
+  sobald das Archiv die Rechenzeit abdeckt (vorher `{"offen": true}`); Neustart des Auftrags löscht den Wert. Anzeige in
+  der Liste und über dem 3D-Modell («☀️ Solarstrom 92 %»). Die Leistung des Render-PCs selbst wird nicht gemessen.
 - **Einschalten / Ausschalten** (seit 30.12.2026): Container `3dach-wecker` (`3dach/wecker/wecker.py`, eigenes Image
   `3dach-wecker:lokal` = python:3.13-alpine + openssh-client, `pull_policy: build` – das Image-Update überspringt es;
   neu bauen mit `docker compose build wecker`) im **Hostnetz** des NUC. Wartet oder läuft ein Auftrag und kommt seit 45 s

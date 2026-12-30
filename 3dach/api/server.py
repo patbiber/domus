@@ -25,7 +25,9 @@ Läuft im Container 3dach-api (nur Python-Standardbibliothek) hinter dem Proxy. 
    PUT    /api/worker/ergebnis/<id>/<datei>
 
 Daten (nicht im Repo) in /data/auftraege/<id>/: auftrag.json, bilder/, ergebnis/.
+Solaranteil je fertigem Auftrag («solar»: {anteil: %} oder {offen: true}) aus dem homi-Archiv /archiv (10-min-Werte).
 """
+import gzip
 import hmac
 import json
 import os
@@ -39,6 +41,7 @@ from urllib.parse import unquote
 
 DATEN = os.environ.get("DATEN", "/data")
 AUFTRAEGE = os.path.join(DATEN, "auftraege")
+ARCHIV = os.environ.get("ARCHIV", "/archiv")   # homi-Energiearchiv (energie/data/archiv, 10-min-Werte, nur lesen)
 WECKER = os.path.join(DATEN, "wecker")      # Austausch mit 3dach-wecker (Wake-on-LAN / Ausschalten)
 WWW = os.environ.get("WWW", "/www")
 TOKEN_DATEI = os.environ.get("TOKEN_DATEI", "/secrets/worker-token")
@@ -137,6 +140,77 @@ def _cpu_zeiten():
         werte = [int(x) for x in f.readline().split()[1:]]
     leer = werte[3] + (werte[4] if len(werte) > 4 else 0)
     return sum(werte), leer
+
+
+def archiv_zeilen(von, bis):
+    """10-min-Zeilen des homi-Archivs (Ortszeit) zwischen von und bis (Unix-Zeit): (beginn, sekunden, verbrauch, bezug, pv)."""
+    zeilen, tag = [], time.mktime(time.localtime(von)[:3] + (0, 0, 0, 0, 0, -1))
+    while tag <= bis:
+        d = time.strftime("%Y-%m-%d", time.localtime(tag))
+        basis = os.path.join(ARCHIV, d[:4], d + ".csv")
+        for datei, oeffnen in ((basis, open), (basis + ".gz", gzip.open)):
+            if os.path.exists(datei):
+                try:
+                    with oeffnen(datei, "rt", encoding="utf-8") as f:
+                        kopf = f.readline().strip().split(",")
+                        for z in f:
+                            w = dict(zip(kopf, z.strip().split(",")))
+                            t0 = time.mktime(time.strptime(w["zeit"], "%Y-%m-%dT%H:%M"))
+                            zeilen.append((t0, float(w["sekunden"]) or 600, float(w["verbrauch_kwh"]),
+                                           float(w["bezug_kwh"]), float(w["pv_kwh"])))
+                except (OSError, ValueError, KeyError):
+                    pass
+                break
+        tag = time.mktime(time.localtime(tag + 86400 + 7200)[:3] + (0, 0, 0, 0, 0, -1))   # +2 h: Sommerzeit-Wechsel
+    return zeilen
+
+
+def solar_rechnen(a):
+    """Solaranteil der Rechenzeit: Anteil des Hausverbrauchs, den die PV im selben Zeitraum gedeckt hat
+    (1 − Netzbezug/Verbrauch, je 10-min-Zeile nach Überlappung gewichtet). Der Render-PC hängt im selben Haus,
+    er bekommt denselben Strommix wie alle Verbraucher. None = Archiv deckt den Zeitraum noch nicht ab."""
+    ende, dauer = a.get("ende"), a.get("dauer")
+    if not ende or not dauer:
+        return None
+    von, bis = ende - dauer, ende
+    verbrauch = bezug = gedeckt = 0.0
+    letzte = 0
+    for t0, sek, v, b, _pv in archiv_zeilen(von - 600, bis):
+        ueber = min(bis, t0 + 600) - max(von, t0)
+        letzte = max(letzte, t0 + 600)
+        if ueber <= 0:
+            continue
+        g = ueber / 600
+        verbrauch += v * g
+        bezug += b * g
+        gedeckt += ueber
+    if letzte < bis or gedeckt < 0.8 * (bis - von) or verbrauch <= 0:
+        return {"offen": True} if time.time() - bis < 3 * 86400 else {"anteil": None}
+    return {"anteil": round(max(0.0, min(1.0, 1 - bezug / verbrauch)) * 100)}
+
+
+def solar_nachtragen():
+    """Hintergrund: für fertige Aufträge einmal den Solaranteil ausrechnen und im Auftrag speichern."""
+    while True:
+        try:
+            for aid in os.listdir(AUFTRAEGE):
+                if not ID_RE.match(aid):
+                    continue
+                a = lesen(aid)
+                if not a or a.get("status") != "fertig" or (a.get("solar") and not a["solar"].get("offen")):
+                    continue
+                r = solar_rechnen(a)
+                if r and r != a.get("solar"):
+                    with sperre:
+                        a = lesen(aid)
+                        if a and a.get("status") == "fertig":
+                            a["solar"] = r
+                            schreiben(a)
+                    if r.get("anteil") is not None:
+                        print(f"{aid}: {r['anteil']} % Solarstrom", flush=True)
+        except OSError:
+            pass
+        time.sleep(120)
 
 
 def wecker_schreiben(name, wert):
@@ -496,7 +570,7 @@ class H(BaseHTTPRequestHandler):
                         return self.fehler(400, "mindestens 5 Fotos nötig (besser 50 und mehr)")
                     a.update(status="wartet", gestartet=jetzt(), gestartet_von=wer(self.headers.get("X-Homi-Email")),
                              schritt="wartet auf den Render-PC",
-                             fortschritt=0, fehler=None, log=[], abbrechen=False)
+                             fortschritt=0, fehler=None, log=[], abbrechen=False, solar=None)
                 elif t[3] == "abbrechen":
                     a["abgebrochen_von"] = wer(self.headers.get("X-Homi-Email"))
                     if a["status"] == "wartet":
@@ -650,5 +724,6 @@ class H(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     os.makedirs(AUFTRAEGE, exist_ok=True)
     nuc_system()
+    threading.Thread(target=solar_nachtragen, daemon=True).start()
     print(f"3dach-api auf Port {PORT}", flush=True)
     ThreadingHTTPServer(("0.0.0.0", PORT), H).serve_forever()

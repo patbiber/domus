@@ -740,6 +740,8 @@ async function zeigen(a) {
   $("#v-titel").textContent = a.name;
   const z = [a.bilder ? `<span>Fotos <b>${a.bilder}</b> (${a.bilder_mb} MB)</span>` : "", `<span>Qualität <b>${QUAL[a.qualitaet] || a.qualitaet}</b></span>`];
   if (a.dauer) z.push(`<span>Rechenzeit <b>${dauer(a.dauer)}</b></span>`);
+  if (a.solar?.anteil != null) z.push(`<span title="Anteil des Hausverbrauchs während der Rechenzeit, den die Solaranlage gedeckt hat">☀️ Solarstrom <b>${a.solar.anteil} %</b></span>`);
+  else if (a.solar?.offen) z.push(`<span>☀️ Solarstrom <b>wird berechnet</b></span>`);
   if (a.ergebnis?.["modell.glb"]) z.push(`<span>3D-Modell <b>${(a.ergebnis["modell.glb"] / 1e6).toFixed(0)} MB</b></span>`);
   $("#v-zahlen").innerHTML = z.join("");
   zeigenKnoepfe(a);
@@ -778,9 +780,10 @@ function zeichneListe() {
   el.innerHTML = auftraege.map((a) => {
     const laeuft = a.status === "laeuft" || a.status === "wartet";
     const zeit = a.status === "laeuft" && a.beginn ? ` · läuft seit ${dauer(Date.now() / 1000 - a.beginn)}` : a.dauer ? ` · ${dauer(a.dauer)}` : "";
+    const sonne = a.solar?.anteil != null ? ` · ☀️ ${a.solar.anteil} % Solarstrom` : "";
     return `<div class="auftrag${a.id === gewaehlt ? " gewaehlt" : ""}" data-id="${a.id}">
       <div><span class="a-name">${esc(a.name)}</span><span class="status s-${a.status}">${STATUS[a.status] || a.status}</span>
-        <div class="a-meta">${datum(a.erstellt)} · ${a.bilder ? a.bilder + " Fotos · " : ""}${QUAL[a.qualitaet] || ""}${zeit}</div>
+        <div class="a-meta">${datum(a.erstellt)} · ${a.bilder ? a.bilder + " Fotos · " : ""}${QUAL[a.qualitaet] || ""}${zeit}${sonne}</div>
         ${vonText(a) ? `<div class="a-meta a-von">${vonText(a)}</div>` : ""}</div>
       <div class="a-knoepfe">
         ${a.ergebnis?.["modell.glb"] ? '<button class="ansehen" data-tun="ansehen">3D ansehen</button>' : '<button data-tun="ansehen">Details</button>'}

@@ -20,6 +20,7 @@ services:
       - ./daten:/data                       # Aufträge: Fotos und Ergebnisse (nicht im Repo)
       - ./secrets/worker-token:/secrets/worker-token:ro
       - /proc:/host/proc:ro                 # Top 10 Prozesse des NUC (nur Kurzname, CPU, RAM)
+      - ../energie/data/archiv:/archiv:ro    # homi-Energiearchiv: Solaranteil je Auftrag
     networks:
       - proxy_default
     logging:
