@@ -1041,7 +1041,9 @@ Boden = 3%-Quantil, Kandidaten ≥ 2.5 m über Boden und < 65° Neigung; RANSAC 
 Normale < 25°), Ebene mit Hauptachsen nachgerechnet, in zusammenhängende Stücke (Raster 0.5 m) geteilt, ab 3 m² eine
 Dachfläche (A, B, …: Fläche, Neigung, Ausrichtung, Höhe über Boden; farbig im Modell, Etiketten ab 8 m²); Gebäude =
 kleinstes umschliessendes Rechteck der Dachpunkte, Firsthöhe, Traufhöhe (tiefste Unterkante der Flächen > 8 m² und
-> 10°), Dachfläche total und Richtung Süd. Richtwerte – Büchnerstrasse: 22.6 × 15.2 m, First 17.9 m, Traufe 13.8 m. Die Seite erklärt auch, wie es später in die
+> 10°), Dachfläche total und Richtung Süd. Richtwerte – Büchnerstrasse: 22.6 × 15.2 m, First 17.9 m, Traufe 13.8 m.
+**Anleitung** für die Benutzer: `3dach/www/anleitung.html` (+ `anleitung.css`, Bilder `anleitung/*.jpg`), verlinkt oben
+rechts, im Fuss und bei «Tipps zum Fliegen»; bei neuen Funktionen dort nachführen. Die Seite erklärt auch, wie es später in die
 Impulsberatung des Solarchecks einfliessen soll.
 
 - **NUC:** Container `3dach-api` (`3dach/api/server.py`, nur Python-Standardbibliothek, read-only, Benutzer 1000, nur

@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Anleitung · 3Dach</title>
+<link rel="stylesheet" href="app.css?v=20261230j">
+<link rel="stylesheet" href="anleitung.css?v=20261230j">
+</head>
+<body>
+<header class="kopf">
+  <a class="marke" href="/" style="color:inherit;text-decoration:none">
+    <svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true"><path d="M4 22 20 8l16 14" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M9 20v13h22V20" fill="none" stroke="currentColor" stroke-width="3"/><path d="M14 24h12M14 28h12" stroke="#f5a623" stroke-width="2.4"/></svg>
+    <div><b>3Dach</b> <span class="demo">Demo</span><small>Anleitung</small></div>
+  </a>
+  <div class="wer"><a class="link" href="/">← zurück zur Seite</a></div>
+</header>
+
+<div class="anl">
+  <nav class="inhalt">
+    <b>Inhalt</b>
+    <a href="#ueberblick">1. Überblick</a>
+    <a href="#anmelden">2. Anmelden</a>
+    <a href="#fliegen">3. Fotos aufnehmen</a>
+    <a href="#auftrag">4. Neuer Auftrag</a>
+    <a href="#liste">5. Aufträge</a>
+    <a href="#auslastung">6. Auslastung</a>
+    <a href="#ansicht">7. 3D-Ansicht bedienen</a>
+    <a href="#zuschneiden">8. Auf das Haus zuschneiden</a>
+    <a href="#dachmasse">9. Dachmasse automatisch</a>
+    <a href="#messen">10. Selbst messen</a>
+    <a href="#draufsicht">11. Draufsicht</a>
+    <a href="#downloads">12. Downloads und PV*SOL</a>
+    <a href="#probleme">13. Wenn etwas nicht klappt</a>
+  </nav>
+
+  <article>
+    <h1>Anleitung 3Dach</h1>
+    <p class="lead">Aus Drohnenfotos eines Dachs ein 3D-Modell rechnen, das Dach ausmessen und das Modell für die
+      PV-Planung (PV*SOL) herunterladen. Stand: 30. Dezember 2026.</p>
+
+    <section id="ueberblick">
+      <h2>1. Überblick</h2>
+      <ol class="ablauf">
+        <li><b>Fliegen:</b> das Haus mit der Drohne abfliegen (60–200 Fotos).</li>
+        <li><b>Hochladen:</b> Fotos oder ein ZIP auf dieser Seite hochladen – der Auftrag startet von selbst.</li>
+        <li><b>Rechnen:</b> der Render-PC im Büro rechnet das Modell (Einfamilienhaus: etwa 5–30 Minuten).</li>
+        <li><b>Zuschneiden und messen:</b> das Modell auf das Haus zuschneiden; die Dachflächen werden automatisch erkannt.</li>
+        <li><b>Herunterladen:</b> das Paket für PV*SOL, das 3D-Modell oder die Draufsicht.</li>
+      </ol>
+      <p>Alle Angemeldeten sehen alle Aufträge. Bei jedem Auftrag steht, wer ihn geschickt hat.
+        Gerechnet wird ausschliesslich auf eigenen Rechnern, nicht in einer Cloud.</p>
+    </section>
+
+    <section id="anmelden">
+      <h2>2. Anmelden</h2>
+      <p>Anmelden können sich alle mit einer E-Mail-Adresse <b>@biber.solar</b> oder <b>@econnect.ch</b>.
+        Es gibt <b>kein Passwort</b>:</p>
+      <ol>
+        <li>Auf <a href="https://3dach.biber.solar">3dach.biber.solar</a> die eigene E-Mail-Adresse eingeben.</li>
+        <li>Den 6-stelligen Code aus der Mail eingeben (oder den Link in der Mail öffnen).</li>
+        <li>Optional einen <b>Passkey</b> anlegen (Fingerabdruck, Face ID, Windows Hello) – dann geht es künftig mit einem Tipp.</li>
+      </ol>
+      <p>Die Anmeldung gilt 180 Tage. Abmelden oben rechts.</p>
+    </section>
+
+    <section id="fliegen">
+      <h2>3. Fotos aufnehmen</h2>
+      <div class="tipps">
+        <div><b>Anzahl</b>Einfamilienhaus 60–200 Fotos. Unter 30 Fotos wird das Modell lückenhaft.</div>
+        <div><b>Überlappung</b>70–80 % zwischen benachbarten Fotos, in Flugrichtung und seitlich.</div>
+        <div><b>Raster</b>Senkrecht von oben im Raster über Haus und Umgebung (etwa 10 m Rand rundherum), Flughöhe 30–50 m über dem Dach.</div>
+        <div><b>Schrägkreis</b>Zusätzlich ein Kreis ums Haus mit der Kamera 45° geneigt – das verbessert Fassaden, Dachkanten und Gauben deutlich.</div>
+        <div><b>Kamera</b>Originalfotos (JPG) direkt von der Drohne mit GPS. Nicht verkleinern, nicht bearbeiten, keine Panoramas.</div>
+        <div><b>Licht</b>Bedeckter Himmel ist ideal (keine harten Schatten). Nasse oder spiegelnde Dächer vermeiden.</div>
+      </div>
+    </section>
+
+    <section id="auftrag">
+      <h2>4. Neuer Auftrag</h2>
+      <figure class="rechts"><img src="anleitung/neu.jpg" alt="Kasten «Neuer Auftrag»" loading="lazy"></figure>
+      <ol>
+        <li><b>Name</b> eingeben, z. B. die Adresse («Musterstrasse 12, Bubikon»).</li>
+        <li><b>Qualität</b> wählen:
+          <ul>
+            <li><b>Schnell</b> – Vorschau, 5 cm pro Pixel, wenige Minuten. Auch gut, wenn PV*SOL mit dem Modell Mühe hat.</li>
+            <li><b>Normal</b> – 3 cm pro Pixel, empfohlen.</li>
+            <li><b>Fein</b> – 2 cm pro Pixel, dauert deutlich länger.</li>
+          </ul></li>
+        <li><b>Fotos</b> in das Feld ziehen oder «auswählen» klicken. Es gehen einzelne Fotos (JPG, PNG, TIFF, DNG) oder
+          <b>ZIP-Archive</b>; ein ZIP wird im Browser entpackt, Ordner darin sind egal. Pro Foto höchstens 100 MB.</li>
+        <li><b>«Hochladen und rendern»</b> drücken. Die Fotos gehen einzeln hoch (der Balken zeigt den Fortschritt),
+          danach startet der Auftrag von selbst. Das Fenster bis zum Ende des Hochladens offen lassen.</li>
+      </ol>
+    </section>
+
+    <section id="liste">
+      <h2>5. Aufträge</h2>
+      <figure><img src="anleitung/auftraege.jpg" alt="Liste der Aufträge" loading="lazy"></figure>
+      <p>Jeder Auftrag zeigt Status, Datum, Anzahl Fotos, Qualität, Rechenzeit und wer ihn geschickt hat.</p>
+      <table class="tab">
+        <tr><th>Status</th><th>Bedeutung</th></tr>
+        <tr><td>neu</td><td>angelegt, Fotos (noch) nicht vollständig oder nicht gestartet</td></tr>
+        <tr><td>wartet</td><td>wartet auf den Render-PC (es rechnet immer nur ein Auftrag)</td></tr>
+        <tr><td>läuft</td><td>wird gerechnet, mit Prozent und aktuellem Schritt</td></tr>
+        <tr><td>fertig</td><td>3D-Modell, Draufsicht und Downloads sind da</td></tr>
+        <tr><td>Fehler / abgebrochen</td><td>mit «Rendern» neu starten; im Reiter «Protokoll» steht, was schiefging</td></tr>
+      </table>
+      <p>Knöpfe: <b>3D ansehen</b> (oder «Details»), <b>Abbrechen</b> während er läuft, <b>Rendern</b> nach Fehler oder
+        Abbruch, <b>Löschen</b> (mit allen Fotos und dem Modell – nicht rückgängig zu machen).</p>
+    </section>
+
+    <section id="auslastung">
+      <h2>6. Auslastung</h2>
+      <figure class="rechts schmal"><img src="anleitung/auslastung.jpg" alt="Auslastung Render-PC und NUC" loading="lazy"></figure>
+      <p><b>Render-PC</b> (rechnet die Modelle) und <b>NUC</b> (Webseite und Ablage) mit Verlauf der CPU, Balken je Thread,
+        Arbeitsspeicher, freiem Platz, GPU und Temperaturen. «bereit, wartet auf Arbeit» heisst: alles in Ordnung.
+        «offline seit …» heisst: der Render-PC ist aus oder ohne Netz – Aufträge warten dann, bis er wieder da ist.</p>
+      <p><b>Top 10 Prozesse</b> aufklappen zeigt, welche Programme gerade am meisten Rechenleistung und Speicher brauchen
+        (nur der Programmname). Während eines Auftrags stehen dort die Schritte von OpenDroneMap.</p>
+    </section>
+
+    <section id="ansicht">
+      <h2>7. 3D-Ansicht bedienen</h2>
+      <figure><img src="anleitung/ansicht.jpg" alt="3D-Ansicht eines Hauses" loading="lazy"></figure>
+      <table class="tab">
+        <tr><th></th><th>Maus</th><th>Touch</th></tr>
+        <tr><td>Drehen</td><td>linke Taste ziehen</td><td>ein Finger</td></tr>
+        <tr><td>Verschieben</td><td>rechte Taste ziehen</td><td>zwei Finger</td></tr>
+        <tr><td>Zoomen</td><td>Mausrad</td><td>zwei Finger zwicken</td></tr>
+      </table>
+      <p>Knöpfe oben: <b>⟲ Zurück</b> (Startansicht), <b>⬇ Oben</b> (senkrecht von oben, Norden oben), <b>↻ Drehen</b>
+        (langsam rundherum), <b>▦ Gitter</b> (Drahtgitter statt Foto), <b>⤢ Vollbild</b>.
+        Reiter: <b>3D</b>, <b>Draufsicht</b> (Orthofoto) und <b>Protokoll</b> (Ausgabe des Render-PCs).</p>
+    </section>
+
+    <section id="zuschneiden">
+      <h2>8. Auf das Haus zuschneiden</h2>
+      <figure><img src="anleitung/zuschnitt.jpg" alt="Zuschnitt-Rechteck über dem Haus" loading="lazy"></figure>
+      <p>Das Modell enthält das ganze abgeflogene Gelände. Für Messung und PV*SOL schneidet man es auf das Haus zu:</p>
+      <ol>
+        <li><b>⬚ Zuschneiden</b> drücken – die Ansicht springt nach oben.</li>
+        <li>Ein <b>Rechteck</b> um das Haus aufziehen.</li>
+        <li>Anpassen: innen ziehen = <b>verschieben</b>, an den Ecken ziehen = <b>Grösse</b>, runder Griff ⟳ =
+          <b>drehen</b> (rastet auf 5° ein, mit gedrückter Shift-Taste frei).</li>
+        <li><b>✓ Zuschneiden</b> übernimmt, «Abbrechen» (oder Esc) verwirft.</li>
+      </ol>
+      <p>Der Zuschnitt wird gespeichert und gilt <b>für alle</b>. Danach erscheint der Download
+        <b>«PV*SOL, zugeschnitten»</b> (nach wenigen Sekunden). Ändern: «⬚ Zuschnitt ändern» – dann ist wieder das ganze
+        Gelände sichtbar. Entfernen: «✕ Zuschnitt».</p>
+    </section>
+
+    <section id="dachmasse">
+      <h2>9. Dachmasse automatisch</h2>
+      <figure><img src="anleitung/dachmasse.jpg" alt="Automatisch erkannte Dachflächen mit Tabelle" loading="lazy"></figure>
+      <p>Sobald ein Modell zugeschnitten ist, erkennt die Seite die <b>Dachflächen</b> selbst (1–2 Sekunden) und färbt
+        sie ein (A, B, C …). Unter dem Bild stehen:</p>
+      <ul>
+        <li><b>Gebäude</b> ungefähr Länge × Breite (weisses Rechteck am Boden),</li>
+        <li><b>Firsthöhe</b> und <b>Traufhöhe</b> über Boden,</li>
+        <li><b>Dachfläche total</b> und davon <b>Richtung Süd</b> (Ost über Süd bis West),</li>
+        <li>je Fläche: Fläche in m², <b>Neigung</b>, <b>Ausrichtung</b> (0° = Nord, 90° = Ost, 180° = Süd, 270° = West)
+          und Höhe über Boden.</li>
+      </ul>
+      <p class="hinweis"><b>Richtwerte:</b> Gauben, Kamine und Bäume können eine Fläche in mehrere Stücke teilen; kleine
+        Stücke (Vordächer, Mauern) erscheinen als eigene Flächen. Für die Offerte die wichtigen Flächen mit
+        «◇ Dachfläche» nachmessen. «📐 Dachmasse aus/ein» blendet alles aus und ein.</p>
+    </section>
+
+    <section id="messen">
+      <h2>10. Selbst messen</h2>
+      <figure><img src="anleitung/messen.jpg" alt="Gemessene Strecke im Modell" loading="lazy"></figure>
+      <ul>
+        <li><b>↔ Strecke:</b> zwei Punkte auf dem Modell anklicken → Abstand, waagrechter Abstand und Höhenunterschied.</li>
+        <li><b>◇ Dachfläche:</b> die Ecken einer Fläche der Reihe nach anklicken, mit Klick auf den ersten Punkt,
+          Doppelklick oder Enter schliessen → Fläche in m², Neigung, Ausrichtung, Grundfläche und jede Kantenlänge.
+          Backspace nimmt den letzten Punkt zurück.</li>
+        <li><b>Löschen:</b> rotes ✕ an der Beschriftung oder «✕ löschen» in der Liste unter dem Bild; «✕ Alle Masse»
+          entfernt alles. Esc beendet das Messen.</li>
+      </ul>
+      <p>Tipp: Ecken von oben (⬇ Oben) setzen und dann schräg kontrollieren. Das Modell ist in Metern; die Genauigkeit
+        liegt bei guten Fotos im Bereich weniger Zentimeter bis Dezimeter. Die Masse bleiben nur im eigenen Browser.</p>
+    </section>
+
+    <section id="draufsicht">
+      <h2>11. Draufsicht</h2>
+      <figure><img src="anleitung/ortho.jpg" alt="Draufsicht mit Ausschnitt" loading="lazy"></figure>
+      <p>Der Reiter <b>Draufsicht</b> zeigt das entzerrte Luftbild (Orthofoto, Norden oben). Mit <b>✂ Zuschneiden</b>
+        ein Rechteck ziehen und den Ausschnitt mit <b>⬇ Ausschnitt (JPG)</b> in voller Auflösung herunterladen – z. B.
+        für die Offerte oder als Hintergrund in PV*SOL.</p>
+    </section>
+
+    <section id="downloads">
+      <h2>12. Downloads und PV*SOL</h2>
+      <table class="tab">
+        <tr><th>Knopf</th><th>Inhalt</th><th>Wofür</th></tr>
+        <tr><td><b>PV*SOL, zugeschnitten</b></td><td>OBJ + MTL + Texturen (JPG), nur das Haus</td><td>PV*SOL premium, SketchUp, Blender – empfohlen</td></tr>
+        <tr><td><b>Für PV*SOL / ganzes Gelände</b></td><td>dasselbe für das ganze Gelände</td><td>Umgebung, Verschattung durch Nachbarn und Bäume</td></tr>
+        <tr><td><b>3D-Modell (GLB)</b></td><td>glTF, komprimiert</td><td>Browser, Blender, three.js</td></tr>
+        <tr><td><b>Draufsicht (JPG)</b></td><td>Orthofoto, 3000 px breit</td><td>Offerte, Planskizze</td></tr>
+      </table>
+      <h3>In PV*SOL premium importieren</h3>
+      <ol>
+        <li>ZIP herunterladen und <b>alle Dateien in denselben Ordner</b> entpacken.</li>
+        <li>In PV*SOL premium die 3D-Planung öffnen → Datei → Import → 3D-Objekt / Gebäude → <code>modell.obj</code> wählen.</li>
+        <li>Einheit <b>Meter</b>, Achsen: X = Osten, Y = Norden, <b>Z = oben</b> (beim Import ggf. «Z nach oben» wählen).</li>
+      </ol>
+      <p>PV*SOL ist ein 32-Bit-Programm und mag grosse Modelle nicht. Darum das <b>zugeschnittene</b> Paket verwenden;
+        reicht das nicht, den Auftrag mit Qualität «Schnell» neu rechnen. Hinweise stehen auch in der Datei
+        <code>LIESMICH.txt</code> im ZIP.</p>
+    </section>
+
+    <section id="probleme">
+      <h2>13. Wenn etwas nicht klappt</h2>
+      <dl class="faq">
+        <dt>Das Hochladen bricht ab.</dt>
+        <dd>Seite neu laden und den Auftrag mit «Rendern» starten, falls alle Fotos oben sind; sonst den leeren Auftrag
+          löschen und neu hochladen. Fotos über 100 MB werden abgewiesen.</dd>
+        <dt>Der Auftrag bleibt auf «wartet».</dt>
+        <dd>Der Render-PC ist offline (siehe Auslastung). Der Auftrag startet von selbst, sobald er wieder läuft.</dd>
+        <dt>Das Modell hat Löcher oder Klumpen.</dt>
+        <dd>Zu wenig Überlappung, zu wenige Fotos oder Bäume über dem Dach. Mehr Fotos und einen Schrägkreis fliegen
+          (Kapitel 3).</dd>
+        <dt>Fehler «kein 3D-Modell entstanden».</dt>
+        <dd>Die Fotos passten nicht zusammen (Überlappung, fehlendes GPS, bearbeitete Fotos). Im Reiter «Protokoll»
+          stehen die letzten Meldungen.</dd>
+        <dt>Das 3D-Modell lädt nicht.</dt>
+        <dd>Seite mit Strg+Shift+R (Mac: Cmd+Shift+R) neu laden. Grosse Modelle brauchen auf dem Handy etwas Geduld.</dd>
+        <dt>Es werden keine Dachflächen erkannt.</dt>
+        <dd>Zuerst zuschneiden (Kapitel 8). Bei sehr flachen oder stark verdeckten Dächern von Hand messen.</dd>
+      </dl>
+      <p>Fragen oder Wünsche: Patrick melden.</p>
+    </section>
+  </article>
+</div>
+
+<footer class="fuss">3Dach · Demo von Biber Energy Network · <a href="/">zur Seite</a> · <a href="https://homi.solar/datenschutz.html">Datenschutz</a></footer>
+</body>
+</html>
