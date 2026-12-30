@@ -76,6 +76,15 @@ input,select{display:block;width:100%;margin-top:4px;padding:8px 10px;border:1px
 .kerne{display:flex;gap:2px;height:26px;align-items:flex-end;margin:4px 0 6px}
 .kerne i{flex:1;background:var(--akzent);border-radius:2px 2px 0 0;min-height:2px;transition:height .8s}
 .r-info{font-size:12px;color:var(--leise);display:flex;flex-wrap:wrap;gap:4px 14px}
+.prozesse{margin-top:8px;font-size:12px}
+.prozesse summary{cursor:pointer;color:var(--akzent);font-weight:600;padding:3px 0}
+.prozesse table{width:100%;border-collapse:collapse;margin-top:4px;font-variant-numeric:tabular-nums}
+.prozesse th{text-align:left;font-weight:600;color:var(--leise);border-bottom:1px solid var(--linie);padding:3px 4px}
+.prozesse td{padding:3px 4px;border-bottom:1px solid var(--linie);white-space:nowrap}
+.prozesse td:first-child{max-width:140px;overflow:hidden;text-overflow:ellipsis}
+.prozesse .zahl{text-align:right}
+.prozesse .mini{display:inline-block;width:36px;height:6px;background:#e6ebf0;border-radius:3px;margin-right:6px;vertical-align:middle;overflow:hidden}
+.prozesse .mini i{display:block;height:100%;background:var(--akzent)}
 .r-info b{color:var(--text);font-weight:600}
 
 /* Aufträge */

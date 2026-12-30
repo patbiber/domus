@@ -54,6 +54,7 @@ UNTERSCHRITTE = {"detect_features": "Merkmale suchen", "match_features": "Merkma
 zustand = {"auftrag": None, "schritt": "", "fortschritt": 0, "log": [], "abbrechen": False}
 sperre = threading.Lock()
 cpu_vorher = {}
+prozesse_vorher = {}
 
 
 def log(*a):
@@ -93,6 +94,33 @@ def lese(p, standard=None):
         return standard
 
 
+def top_prozesse(proc, vorher, n=10):
+    """Die n Prozesse mit der meisten CPU (seit dem letzten Aufruf), dann RAM. Nur der Kurzname (comm), keine
+    Befehlszeile – die kann Passwörter enthalten. CPU in % eines Threads wie bei top (kann über 100 liegen)."""
+    jetzt, takt, seite = time.monotonic(), os.sysconf("SC_CLK_TCK"), os.sysconf("SC_PAGE_SIZE")
+    alt, dt, liste, neu = vorher.get("pids", {}), jetzt - vorher.get("zeit", jetzt), [], {}
+    for pid in os.listdir(proc):
+        if not pid.isdigit():
+            continue
+        try:
+            with open(f"{proc}/{pid}/stat") as f:
+                roh = f.read()
+        except OSError:
+            continue
+        name, rest = roh[roh.index("(") + 1:roh.rindex(")")], roh[roh.rindex(")") + 2:].split()
+        if rest[0] == "Z":                                 # Zombies
+            continue
+        ticks, ram = int(rest[11]) + int(rest[12]), int(rest[21]) * seite
+        if ram == 0:                                       # Kernel-Threads haben kein RSS
+            continue
+        neu[pid] = (name, ticks)
+        cpu = round(100 * (ticks - alt[pid][1]) / takt / dt, 1) if dt > 0.5 and alt.get(pid, (None,))[0] == name else 0.0
+        liste.append({"pid": int(pid), "name": name, "cpu": max(cpu, 0.0), "ram": ram})
+    vorher["pids"], vorher["zeit"] = neu, jetzt
+    liste.sort(key=lambda p: (p["cpu"], p["ram"]), reverse=True)
+    return liste[:n]
+
+
 def system():
     s = {"name": NAME}
     try:
@@ -120,6 +148,7 @@ def system():
         s["ram_belegt"] = mem.get("MemTotal", 0) - mem.get("MemAvailable", 0)
         s["last"] = float(lese(f"{PROC}/loadavg", "0").split()[0])
         s["laufzeit"] = float(lese(f"{PROC}/uptime", "0").split()[0])
+        s["prozesse"] = top_prozesse(PROC, prozesse_vorher)
         st = os.statvfs(ARBEIT)
         s["disk_total"], s["disk_frei"] = st.f_blocks * st.f_frsize, st.f_bavail * st.f_frsize
         for hw in glob.glob(f"{SYS}/class/hwmon/hwmon*"):

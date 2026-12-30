@@ -19,6 +19,7 @@ services:
       - ./www:/www:ro
       - ./daten:/data                       # Aufträge: Fotos und Ergebnisse (nicht im Repo)
       - ./secrets/worker-token:/secrets/worker-token:ro
+      - /proc:/host/proc:ro                 # Top 10 Prozesse des NUC (nur Kurzname, CPU, RAM)
     networks:
       - proxy_default
     logging:

@@ -20,7 +20,7 @@ Jeder Dienst hat einen eigenen Ordner mit eigener `compose.yml`:
 | `energy/` | https://homi.solar (früher energy.biber.solar): homi-Verkaufsseite mit simulierter Live-Demo, KI-Demo und Anfrageformular | läuft (seit 05.10.2026) |
 | `training/` | https://training.biber.solar: MkDocs-Material-Seite aus github.com/patbiber/solartech (Build bei neuem Commit, nginx-Container) | läuft (seit 03.10.2026) |
 | `mypv/` | https://mypv.biber.solar (Vorschau https://test.mypv.biber.solar, Container `mypv-test`): Solarcheck – Seite seit 22.12.2026 im Repo biber-solar (Ordner `mypv/`, Freigabe wie biber.solar), hier Backend, nginx, Daten; Adresse eingeben, Dach- und Gebäudedaten (Sonnendach.ch, GWR) direkt im Browser über api3.geo.admin.ch (statisch, nginx-Container); seit 22.12.2026 Impulsberatung mit Ablage auf dem NUC (`mypv-api`, Anmeldung homi-login) | Test (seit 13.12.2026) |
-| `3dach/` | https://3dach.biber.solar: Demo «Drohnenfotos → 3D-Dach» – Fotos hochladen, Auftrag, Status, Auslastung, 3D-Ansicht (three.js); gerechnet mit OpenDroneMap auf dem Render-PC 192.168.1.50 (`3dach/worker`), Anmeldung homi-login (Instanz `3dach`) | Demo (seit 29.12.2026) |
+| `3dach/` | https://3dach.biber.solar: Demo «Drohnenfotos → 3D-Dach» – Fotos oder ZIP hochladen, Auftrag, Status, Auslastung, 3D-Ansicht (three.js); gerechnet mit OpenDroneMap auf dem Render-PC 192.168.1.50 (`3dach/worker`), Anmeldung homi-login (Instanz `3dach`) | Demo (seit 29.12.2026) |
 | `shine/` | https://shine.biber.solar: Konzeptseite «Shine» (Mineral-Sonnenfluid SPF 50, als Konzept markiert, kein Verkauf, noindex), DE + `/en/`, statisch in `shine/www/` (nginx-Container `shine`, nur über den Proxy) | läuft (seit 16.12.2026) |
 | `biber-solar-test/` | Vorschau https://test.biber.solar = Arbeitskopie von biber-solar (Änderungen ansehen, dann pushen) | läuft |
 | `system/` | Neustart-Bericht, wöchentliches Docker-Image-Update mit Prüfung und Zurückrollen, Überwachung der öffentlichen IP (systemd-User-Dienste) | läuft |
@@ -1016,8 +1016,11 @@ systemctl --user daemon-reload && systemctl --user enable --now mypv-strompreise
 
 ### Demo 3Dach: Drohnenfotos → 3D-Modell (`3dach/`)
 
-https://3dach.biber.solar (seit 29.12.2026): Fotos von Hand hochladen, rendern lassen, Status, Protokoll und Auslastung
-(Render-PC und NUC) sehen, danach das texturierte 3D-Modell im Browser drehen (three.js r170 selbst gehostet unter
+https://3dach.biber.solar (seit 29.12.2026): Fotos von Hand hochladen – einzeln oder als ZIP (seit 30.12.2026, wird im
+Browser mit `DecompressionStream` entpackt, auch ZIP64 über 4 GB; jedes Foto geht einzeln hoch, gleiche Namen aus
+verschiedenen Ordnern bekommen `_2`, `_3`) –, rendern lassen, Status, Protokoll und Auslastung (Render-PC und NUC, je
+aufklappbar die Top 10 Prozesse nach CPU, dann RAM – nur Kurzname, PID, CPU-Anteil am ganzen Rechner, RAM; keine
+Befehlszeilen, die Passwörter enthalten können; NUC über `/proc:/host/proc:ro` im Container 3dach-api) sehen, danach das texturierte 3D-Modell im Browser drehen (three.js r170 selbst gehostet unter
 `3dach/www/vendor/three/`) und die Draufsicht (Orthofoto) ansehen. Die Seite erklärt auch, wie es später in die
 Impulsberatung des Solarchecks einfliessen soll.
 
@@ -1032,7 +1035,7 @@ Impulsberatung des Solarchecks einfliessen soll.
   WX 2100 → kein CUDA, ODM rechnet auf der CPU). Zugang vom NUC `ssh renderpc` (Benutzer `claude`, Gruppe `docker`,
   kein sudo; ufw lässt SSH nur von 192.168.1.20 zu). Container `3dach-worker` (`3dach/worker/`, Image aus `docker:27-cli`
   + Python, `restart: unless-stopped`) schickt alle 5 s einen Puls mit Auslastung (CPU je Thread, RAM, Platz,
-  Temperaturen, GPU aus `/proc` und `/sys` des Rechners) an `/api/worker/puls` und bekommt dort wartende Aufträge.
+  Temperaturen, GPU, Top 10 Prozesse aus `/proc` und `/sys` des Rechners) an `/api/worker/puls` und bekommt dort wartende Aufträge.
   Er holt die Fotos, startet `opendronemap/odm` als Geschwister-Container über den Docker-Socket (`--cpu-shares 512`,
   `--max-concurrency 10` – der PC bleibt bedienbar), meldet Schritt und Fortschritt aus dem ODM-Log, lädt GLB,
   Orthofoto (JPEG 3000 px) und `stats.json` hoch und löscht den Arbeitsordner (bei Fehlern bleibt er zur Fehlersuche).

@@ -51,6 +51,8 @@ MAX_ERGEBNIS = 1500 * 1024 * 1024
 sperre = threading.Lock()
 puls = {"zeit": 0, "system": None, "auftrag": None}
 nuc_cpu = {"vorher": None}
+nuc_prozesse = {"liste": [], "lock": threading.Lock()}   # höchstens alle 2 s neu (mehrere Browser fragen)
+HOST_PROC = os.environ.get("HOST_PROC", "/host/proc")
 
 
 def jetzt():
@@ -122,6 +124,43 @@ def _cpu_zeiten():
     return sum(werte), leer
 
 
+def top_prozesse(proc, vorher, n=10):
+    """Die n Prozesse mit der meisten CPU (seit dem letzten Aufruf), dann RAM. Nur der Kurzname (comm), keine
+    Befehlszeile – die kann Passwörter enthalten. CPU in % eines Threads wie bei top (kann über 100 liegen)."""
+    jetzt, takt, seite = time.monotonic(), os.sysconf("SC_CLK_TCK"), os.sysconf("SC_PAGE_SIZE")
+    alt, dt, liste, neu = vorher.get("pids", {}), jetzt - vorher.get("zeit", jetzt), [], {}
+    for pid in os.listdir(proc):
+        if not pid.isdigit():
+            continue
+        try:
+            with open(f"{proc}/{pid}/stat") as f:
+                roh = f.read()
+        except OSError:
+            continue
+        name, rest = roh[roh.index("(") + 1:roh.rindex(")")], roh[roh.rindex(")") + 2:].split()
+        if rest[0] == "Z":                                 # Zombies
+            continue
+        ticks, ram = int(rest[11]) + int(rest[12]), int(rest[21]) * seite
+        if ram == 0:                                       # Kernel-Threads haben kein RSS
+            continue
+        neu[pid] = (name, ticks)
+        cpu = round(100 * (ticks - alt[pid][1]) / takt / dt, 1) if dt > 0.5 and alt.get(pid, (None,))[0] == name else 0.0
+        liste.append({"pid": int(pid), "name": name, "cpu": max(cpu, 0.0), "ram": ram})
+    vorher["pids"], vorher["zeit"] = neu, jetzt
+    liste.sort(key=lambda p: (p["cpu"], p["ram"]), reverse=True)
+    return liste[:n]
+
+
+def nuc_top():
+    with nuc_prozesse["lock"]:
+        if time.monotonic() - nuc_prozesse.get("zeit", 0) >= 2:
+            try:
+                nuc_prozesse["liste"] = top_prozesse(HOST_PROC, nuc_prozesse)
+            except OSError:
+                nuc_prozesse["liste"] = []
+        return nuc_prozesse["liste"]
+
+
 def nuc_system():
     try:
         total, leer = _cpu_zeiten()
@@ -140,7 +179,7 @@ def nuc_system():
         st = os.statvfs(DATEN)
         return {"name": "NUC (Ablage)", "cpu": cpu, "kerne": os.cpu_count(), "last": last,
                 "ram_total": mem.get("MemTotal"), "ram_belegt": mem.get("MemTotal", 0) - mem.get("MemAvailable", 0),
-                "disk_total": st.f_blocks * st.f_frsize, "disk_frei": st.f_bavail * st.f_frsize}
+                "disk_total": st.f_blocks * st.f_frsize, "disk_frei": st.f_bavail * st.f_frsize, "prozesse": nuc_top()}
     except (OSError, ValueError, IndexError):
         return None
 

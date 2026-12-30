@@ -207,14 +207,78 @@ async function ladeAuftraege() {
 }
 
 // ---------------- Neuer Auftrag: Hochladen ----------------
+// Einträge: {name, size, holen()} – bei Fotos die Datei selbst, bei ZIP-Archiven wird erst beim Hochladen entpackt
+// (im Browser, DecompressionStream), damit auch grosse Archive nicht ganz in den Speicher müssen.
+const BILD_RE = /\.(jpe?g|png|tiff?|dng)$/i;
 let dateien = [];
 const drop = $("#drop");
-function dateienSetzen(liste) {
-  dateien = [...liste].filter((f) => /\.(jpe?g|png|tiff?|dng)$/i.test(f.name));
+
+async function zipEintraege(zip) {
+  const lies = async (von, bis) => new DataView(await zip.slice(von, bis).arrayBuffer());
+  const endeLen = Math.min(zip.size, 65557);
+  const ende = await lies(zip.size - endeLen, zip.size);
+  let eocd = -1;
+  for (let i = endeLen - 22; i >= 0; i--) if (ende.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) throw new Error(`${zip.name}: kein gültiges ZIP-Archiv`);
+  let anzahl = ende.getUint16(eocd + 10, true), cdLen = ende.getUint32(eocd + 12, true), cdPos = ende.getUint32(eocd + 16, true);
+  if (cdPos === 0xffffffff || anzahl === 0xffff) {                      // ZIP64 (Archive über 4 GB)
+    const loc = eocd - 20;
+    if (loc < 0 || ende.getUint32(loc, true) !== 0x07064b50) throw new Error(`${zip.name}: ZIP64 ohne Verzeichnis`);
+    const e64 = await lies(Number(ende.getBigUint64(loc + 8, true)), Number(ende.getBigUint64(loc + 8, true)) + 56);
+    anzahl = Number(e64.getBigUint64(32, true)); cdLen = Number(e64.getBigUint64(40, true)); cdPos = Number(e64.getBigUint64(48, true));
+  }
+  const cd = await lies(cdPos, cdPos + cdLen);
+  const td = new TextDecoder(), liste = [];
+  for (let o = 0, i = 0; i < anzahl && o + 46 <= cd.byteLength; i++) {
+    if (cd.getUint32(o, true) !== 0x02014b50) break;
+    const methode = cd.getUint16(o + 10, true);
+    let komp = cd.getUint32(o + 20, true), roh = cd.getUint32(o + 24, true), lokal = cd.getUint32(o + 42, true);
+    const nLen = cd.getUint16(o + 28, true), xLen = cd.getUint16(o + 30, true), kLen = cd.getUint16(o + 32, true);
+    const name = td.decode(new Uint8Array(cd.buffer, cd.byteOffset + o + 46, nLen));
+    for (let x = o + 46 + nLen; x + 4 <= o + 46 + nLen + xLen;) {        // ZIP64-Zusatzfeld: grosse Werte stehen dort
+      const id = cd.getUint16(x, true), len = cd.getUint16(x + 2, true);
+      if (id === 1) {
+        let q = x + 4;
+        if (roh === 0xffffffff) { roh = Number(cd.getBigUint64(q, true)); q += 8; }
+        if (komp === 0xffffffff) { komp = Number(cd.getBigUint64(q, true)); q += 8; }
+        if (lokal === 0xffffffff) { lokal = Number(cd.getBigUint64(q, true)); }
+      }
+      x += 4 + len;
+    }
+    o += 46 + nLen + xLen + kLen;
+    const kurz = name.split("/").pop();
+    if (name.endsWith("/") || name.includes("__MACOSX/") || kurz.startsWith(".") || !BILD_RE.test(kurz)) continue;
+    if (methode !== 0 && methode !== 8) throw new Error(`${zip.name}: ${kurz} ist mit einem unbekannten Verfahren gepackt`);
+    liste.push({ name: kurz, size: roh, holen: async () => {
+      const kopf = await lies(lokal, lokal + 30);
+      const start = lokal + 30 + kopf.getUint16(26, true) + kopf.getUint16(28, true);
+      const daten = zip.slice(start, start + komp);
+      if (methode === 0) return daten;
+      return new Response(daten.stream().pipeThrough(new DecompressionStream("deflate-raw"))).blob();
+    } });
+  }
+  return liste;
+}
+
+async function dateienSetzen(liste) {
+  const neu = [], fehler = [];
+  for (const f of [...liste]) {
+    if (/\.zip$/i.test(f.name)) {
+      $("#n-info").textContent = `${f.name} wird gelesen …`;
+      try { neu.push(...await zipEintraege(f)); } catch (e) { fehler.push(e.message); }
+    } else if (BILD_RE.test(f.name)) neu.push({ name: f.name, size: f.size, holen: async () => f });
+  }
+  const namen = new Map();                                              // gleiche Namen aus verschiedenen Ordnern
+  for (const d of neu) {
+    const n = namen.get(d.name.toLowerCase()) || 0;
+    namen.set(d.name.toLowerCase(), n + 1);
+    if (n) d.name = d.name.replace(/(\.[^.]+)$/, `_${n + 1}$1`);
+  }
+  dateien = neu;
   const mb = dateien.reduce((s, f) => s + f.size, 0) / 1e6;
-  $("#n-info").innerHTML = dateien.length
+  $("#n-info").innerHTML = (dateien.length
     ? `${dateien.length} Fotos · ${mb.toFixed(0)} MB` + (dateien.length < 30 ? ' · <span class="warn">wenige Fotos – das Modell wird lückenhaft</span>' : "")
-    : "";
+    : "") + fehler.map((t) => ` <span class="warn">${t.replace(/</g, "&lt;")}</span>`).join("");
   $("#n-start").disabled = dateien.length < 5;
 }
 $("#n-dateien").onchange = (e) => dateienSetzen(e.target.files);
@@ -229,7 +293,7 @@ function hochladen(id, f, fort) {
     x.upload.onprogress = (e) => fort(e.loaded);
     x.onload = () => (x.status === 200 ? ok() : nein(new Error(`${f.name}: ${JSON.parse(x.responseText || "{}").fehler || x.status}`)));
     x.onerror = () => nein(new Error(`${f.name}: Verbindung unterbrochen`));
-    x.send(f);
+    f.holen().then((b) => x.send(b), nein);
   });
 }
 
@@ -295,6 +359,21 @@ function spark(c, werte) {
   werte.forEach((v, i) => { const x = x0 + i * dx, y = h - (h * (v ?? 0)) / 100; i ? g.lineTo(x, y) : g.moveTo(x, y); });
   g.strokeStyle = "#1f6feb"; g.lineWidth = 1.6 * dpr; g.stroke();
 }
+// Top 10 Prozesse (aufklappbar; bleibt offen, obwohl alle 3 s neu gezeichnet wird). CPU als Anteil am ganzen Rechner.
+const prozesseOffen = {};
+function prozessListe(s, schluessel) {
+  if (!s.prozesse?.length) return "";
+  const n = s.kerne || 1;
+  const zeilen = s.prozesse.map((p) => {
+    const anteil = p.cpu / n;
+    return `<tr><td>${esc(p.name)}</td><td class="zahl">${p.pid}</td>
+      <td class="zahl"><span class="mini"><i style="width:${Math.min(100, anteil).toFixed(1)}%"></i></span>${anteil.toFixed(1)} %</td>
+      <td class="zahl">${p.ram >= 1e9 ? (p.ram / 1e9).toFixed(1) + " GB" : (p.ram / 1e6).toFixed(0) + " MB"}</td></tr>`;
+  }).join("");
+  return `<details class="prozesse"${prozesseOffen[schluessel] ? " open" : ""}><summary>Top 10 Prozesse</summary>
+    <table><thead><tr><th>Prozess</th><th class="zahl">PID</th><th class="zahl">CPU</th><th class="zahl">RAM</th></tr></thead>
+    <tbody>${zeilen}</tbody></table></details>`;
+}
 function rechner(el, s, online, untertitel, schluessel, extra = "") {
   if (!s) { el.innerHTML = `<div class="r-kopf"><span><i class="punkt"></i>${schluessel === "render" ? "Render-PC" : "NUC"}</span><span class="r-sub">${untertitel}</span></div>`; return; }
   if (s.cpu != null) { verlauf[schluessel].push(s.cpu); if (verlauf[schluessel].length > 120) verlauf[schluessel].shift(); }
@@ -308,7 +387,10 @@ function rechner(el, s, online, untertitel, schluessel, extra = "") {
     ${s.gpu != null ? mess("GPU", s.gpu, 100, `${s.gpu} %`) : ""}
     <div class="r-info">${s.last != null ? `<span>Last <b>${s.last.toFixed(2)}</b> / ${s.kerne || "?"} Threads</span>` : ""}
       ${s.temp_cpu ? `<span>CPU <b>${s.temp_cpu.toFixed(0)} °C</b></span>` : ""}${s.temp_gpu ? `<span>GPU <b>${s.temp_gpu.toFixed(0)} °C</b></span>` : ""}
-      ${s.laufzeit ? `<span>an seit <b>${dauer(s.laufzeit)}</b></span>` : ""}${extra}</div>`;
+      ${s.laufzeit ? `<span>an seit <b>${dauer(s.laufzeit)}</b></span>` : ""}${extra}</div>
+    ${prozessListe(s, schluessel)}`;
+  const det = el.querySelector("details");
+  if (det) det.ontoggle = () => { prozesseOffen[schluessel] = det.open; };
   spark(el.querySelector(".spark"), verlauf[schluessel]);
 }
 async function ladeSystem() {
