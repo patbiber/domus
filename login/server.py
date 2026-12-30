@@ -17,7 +17,7 @@ Daten (nicht im Repo, nur homi-login und claude lesbar, per ACL) in login/data/:
   passkeys/<name>.json    [{"id", "x", "y", "zaehler", "email", "name", "erstellt", "zuletzt"}]
 
 Wege (alle unter /login/ ausser /pruefen):
-  GET  /pruefen                    200 = angemeldet, 401 = nicht (für nginx auth_request)
+  GET  /pruefen                    200 = angemeldet (Kopf X-Homi-Email), 401 = nicht (für nginx auth_request)
   GET  /login/                     Anmeldeseite
   POST /login/code                 {email}            Code + Link per Mail (Antwort immer gleich)
   POST /login/code-pruefen         {email, code}      → Sitzung
@@ -276,8 +276,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.antwort(400, {"fehler": "Instanz fehlt"})
         teile = urlsplit(self.path)
         pfad, q = teile.path, {k: v[0] for k, v in parse_qs(teile.query).items()}
-        if pfad == "/pruefen":
-            return self.antwort(200 if self.angemeldet()[1] else 401)
+        if pfad == "/pruefen":                         # X-Homi-Email nur für nginx (auth_request_set), z. B. 3dach «von»
+            s = self.angemeldet()[1]
+            return self.antwort(200, kopf={"X-Homi-Email": s["email"]}) if s else self.antwort(401)
         if pfad in ("/login", "/login/"):
             with open(os.path.join(HIER, "www", "login.html"), "rb") as f:
                 body = f.read()

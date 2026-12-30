@@ -152,6 +152,14 @@ async function zeigen(a) {
 
 // ---------------- Aufträge ----------------
 let auftraege = [];
+// Wer den Auftrag geschickt (und ggf. neu gestartet oder abgebrochen) hat – alle Angemeldeten sehen alle Aufträge
+function vonText(a) {
+  const t = [];
+  if (a.von) t.push(`von <b>${esc(a.von)}</b>`);
+  if (a.gestartet_von && a.gestartet_von !== a.von) t.push(`gestartet von <b>${esc(a.gestartet_von)}</b>`);
+  if (a.abgebrochen_von && ["abgebrochen", "fehler"].includes(a.status)) t.push(`abgebrochen von <b>${esc(a.abgebrochen_von)}</b>`);
+  return t.join(" · ");
+}
 function zeichneListe() {
   const el = $("#liste");
   if (!auftraege.length) { el.innerHTML = '<p class="leer-liste">Noch keine Aufträge. Rechts Fotos hochladen.</p>'; return; }
@@ -160,7 +168,8 @@ function zeichneListe() {
     const zeit = a.status === "laeuft" && a.beginn ? ` · läuft seit ${dauer(Date.now() / 1000 - a.beginn)}` : a.dauer ? ` · ${dauer(a.dauer)}` : "";
     return `<div class="auftrag${a.id === gewaehlt ? " gewaehlt" : ""}" data-id="${a.id}">
       <div><span class="a-name">${esc(a.name)}</span><span class="status s-${a.status}">${STATUS[a.status] || a.status}</span>
-        <div class="a-meta">${datum(a.erstellt)} · ${a.bilder ? a.bilder + " Fotos · " : ""}${QUAL[a.qualitaet] || ""}${zeit}</div></div>
+        <div class="a-meta">${datum(a.erstellt)} · ${a.bilder ? a.bilder + " Fotos · " : ""}${QUAL[a.qualitaet] || ""}${zeit}</div>
+        ${vonText(a) ? `<div class="a-meta a-von">${vonText(a)}</div>` : ""}</div>
       <div class="a-knoepfe">
         ${a.ergebnis?.["modell.glb"] ? '<button class="ansehen" data-tun="ansehen">3D ansehen</button>' : '<button data-tun="ansehen">Details</button>'}
         ${laeuft ? '<button data-tun="abbrechen">Abbrechen</button>' : ""}
@@ -400,7 +409,7 @@ async function ladeSystem() {
   const a = d.render_auftrag && auftraege.find((x) => x.id === d.render_auftrag);
   rechner($("#sys-render"), d.render, online,
     !d.render ? "hat sich noch nie gemeldet" : online ? (a ? "rechnet" : "bereit, wartet auf Arbeit") : `offline seit ${dauer(d.render_alter)}`,
-    "render", a ? `<span>Auftrag <b>${esc(a.name)}</b></span>` : "");
+    "render", a ? `<span>Auftrag <b>${esc(a.name)}</b>${a.gestartet_von || a.von ? ` von <b>${esc(a.gestartet_von || a.von)}</b>` : ""}</span>` : "");
   rechner($("#sys-nuc"), d.nuc, true, "Ablage und Webseite", "nuc");
 }
 

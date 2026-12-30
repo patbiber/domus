@@ -199,7 +199,7 @@ def setze(schritt=None, fortschritt=None, zeile=None):
 def rechnen(a):
     aid = a["id"]
     ordner = os.path.join(ARBEIT, aid)
-    t0 = time.time()
+    t0, aufraeumen = time.time(), False
     try:
         os.makedirs(os.path.join(ordner, "images"), exist_ok=True)
         n = len(a["bilder"])
@@ -291,11 +291,11 @@ def rechnen(a):
         dauer = round(time.time() - t0)
         setze("fertig", 100, f"fertig nach {dauer // 60} min {dauer % 60} s")
         melden(aid, status="fertig", schritt="fertig", fortschritt=100, dauer=dauer)
-        shutil.rmtree(ordner, ignore_errors=True)
+        aufraeumen = True
     except InterruptedError:
         setze("abgebrochen", zeile="abgebrochen")
         melden(aid, status="abgebrochen", schritt="abgebrochen", dauer=round(time.time() - t0))
-        shutil.rmtree(ordner, ignore_errors=True)
+        aufraeumen = True
     except Exception as e:      # noqa: BLE001
         log("Fehler:", e)
         setze("Fehler", zeile=f"FEHLER: {e}")
@@ -304,6 +304,10 @@ def rechnen(a):
     finally:
         with sperre:
             zustand.update(auftrag=None, abbrechen=False)
+    # Erst jetzt aufräumen (dauert bei grossen Aufträgen Sekunden): vorher meldete der Puls den Auftrag noch als
+    # laufend, nachdem er schon fertig war, und der Server reihte ihn neu ein (30.12.2026)
+    if aufraeumen:
+        shutil.rmtree(ordner, ignore_errors=True)
 
 
 def main():

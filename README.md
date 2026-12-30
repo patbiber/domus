@@ -1020,7 +1020,12 @@ https://3dach.biber.solar (seit 29.12.2026): Fotos von Hand hochladen – einzel
 Browser mit `DecompressionStream` entpackt, auch ZIP64 über 4 GB; jedes Foto geht einzeln hoch, gleiche Namen aus
 verschiedenen Ordnern bekommen `_2`, `_3`) –, rendern lassen, Status, Protokoll und Auslastung (Render-PC und NUC, je
 aufklappbar die Top 10 Prozesse nach CPU, dann RAM – nur Kurzname, PID, CPU-Anteil am ganzen Rechner, RAM; keine
-Befehlszeilen, die Passwörter enthalten können; NUC über `/proc:/host/proc:ro` im Container 3dach-api) sehen, danach das texturierte 3D-Modell im Browser drehen (three.js r170 selbst gehostet unter
+Befehlszeilen, die Passwörter enthalten können; NUC über `/proc:/host/proc:ro` im Container 3dach-api) sehen,
+alle Angemeldeten sehen alle Aufträge samt Absender (seit 30.12.2026: `von`, `gestartet_von`, `abgebrochen_von` in
+`auftrag.json` – homi-login gibt bei `/pruefen` den Kopf `X-Homi-Email` zurück, nginx reicht ihn per `auth_request_set`
+nur unter `/api/` an 3dach-api weiter und überschreibt dabei, was der Browser schickt; ein Puls nach der Schlussmeldung
+ändert den Auftrag nicht mehr, `fertig` bleibt fertig, und der Worker räumt erst nach dem Freimelden auf – sonst wurde ein
+grosser Auftrag nach dem Ende neu eingereiht und doppelt gerechnet, 30.12.2026), danach das texturierte 3D-Modell im Browser drehen (three.js r170 selbst gehostet unter
 `3dach/www/vendor/three/`) und die Draufsicht (Orthofoto) ansehen. Die Seite erklärt auch, wie es später in die
 Impulsberatung des Solarchecks einfliessen soll.
 

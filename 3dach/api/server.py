@@ -5,7 +5,7 @@ Läuft im Container 3dach-api (nur Python-Standardbibliothek) hinter dem Proxy. 
 
 1. Oberfläche (nginx lässt nur Angemeldete durch, homi-login Instanz «3dach»):
    GET    /api/auftraege                       Liste aller Aufträge
-   POST   /api/auftraege {name, qualitaet}     neuer Auftrag (Status «neu»)
+   POST   /api/auftraege {name, qualitaet}     neuer Auftrag (Status «neu»); «von» = angemeldete Adresse (X-Homi-Email)
    PUT    /api/auftraege/<id>/bilder/<datei>   ein Foto hochladen (roher Inhalt, nur im Status «neu»)
    DELETE /api/auftraege/<id>/bilder/<datei>   Foto wieder entfernen
    POST   /api/auftraege/<id>/start            → «wartet» (Render-PC holt ihn ab)
@@ -99,6 +99,16 @@ def bilder(aid):
 def ergebnisse(aid):
     d = pfad(aid, "ergebnis")
     return {n: os.path.getsize(os.path.join(d, n)) for n in ERGEBNIS if os.path.isfile(os.path.join(d, n))}
+
+
+MAIL_RE = re.compile(r"^[^@\s<>\"']{1,64}@[a-z0-9.-]{1,190}$", re.I)
+
+
+def wer(kopf):
+    """Angemeldete Adresse aus homi-login (nginx setzt X-Homi-Email aus der Antwort von /pruefen; vom Browser
+    mitgeschickte Werte überschreibt nginx)."""
+    e = (kopf or "").strip().lower()
+    return e if MAIL_RE.match(e) else None
 
 
 def oeffentlich(a):
@@ -337,7 +347,7 @@ class H(BaseHTTPRequestHandler):
             aid = "".join(secrets.choice("abcdefghijkmnpqrstuvwxyz23456789") for _ in range(10))
             os.makedirs(pfad(aid, "bilder"))
             a = {"id": aid, "name": name, "qualitaet": q, "status": "neu", "erstellt": jetzt(),
-                 "schritt": "", "fortschritt": 0, "log": []}
+                 "von": wer(self.headers.get("X-Homi-Email")), "schritt": "", "fortschritt": 0, "log": []}
             schreiben(a)
             return self.antwort(201, oeffentlich(a))
         if len(t) == 4 and t[1] == "auftraege" and ID_RE.match(t[2]):
@@ -350,9 +360,11 @@ class H(BaseHTTPRequestHandler):
                         return self.fehler(409, "läuft schon oder ist fertig")
                     if len(bilder(a["id"])) < 5:
                         return self.fehler(400, "mindestens 5 Fotos nötig (besser 50 und mehr)")
-                    a.update(status="wartet", gestartet=jetzt(), schritt="wartet auf den Render-PC",
+                    a.update(status="wartet", gestartet=jetzt(), gestartet_von=wer(self.headers.get("X-Homi-Email")),
+                             schritt="wartet auf den Render-PC",
                              fortschritt=0, fehler=None, log=[], abbrechen=False)
                 elif t[3] == "abbrechen":
+                    a["abgebrochen_von"] = wer(self.headers.get("X-Homi-Email"))
                     if a["status"] == "wartet":
                         a.update(status="abgebrochen", schritt="abgebrochen")
                     elif a["status"] == "laeuft":
@@ -374,6 +386,10 @@ class H(BaseHTTPRequestHandler):
             if laufend:
                 a = lesen(laufend)
                 if not a:
+                    return self.antwort(200, {"abbrechen": True})
+                if a["status"] not in ("wartet", "laeuft"):
+                    # Puls kam nach der Schlussmeldung (Worker räumt noch auf) oder der Auftrag läuft doppelt:
+                    # nichts überschreiben – sonst gilt er als «laeuft ohne Worker» und wird neu gerechnet (30.12.2026)
                     return self.antwort(200, {"abbrechen": True})
                 a.update({k: d[k] for k in ("schritt", "fortschritt") if k in d})
                 if isinstance(d.get("log"), list):
@@ -399,6 +415,8 @@ class H(BaseHTTPRequestHandler):
             a = lesen(aid)
             if not a:
                 return self.fehler(404, "unbekannt")
+            if a["status"] == "fertig":                     # fertig bleibt fertig (neu rechnen nur über «Rendern»)
+                return self.antwort(200, {"ok": True, "ignoriert": True})
             if d.get("status") in ("laeuft", "fertig", "fehler", "abgebrochen"):
                 a["status"] = d["status"]
             for k in ("schritt", "fortschritt", "fehler", "dauer"):
