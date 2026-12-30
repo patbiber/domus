@@ -9,6 +9,8 @@ negativem Börsenpreis (bei_minuspreis). Zwischen zwei Schaltungen der Automatik
 SICHERHEITSNETZ: homi schaltet nur über den Timer der Steckdose ein (/timer?mode=on&time=RUECKFALL_S) und erneuert ihn
 jede Minute. Meldet sich homi nicht mehr, schaltet die Steckdose nach RUECKFALL_S selbst AUS (getestet 18.10.2026).
 Ändert sich die IP (DHCP), sucht homi die Steckdose über ihre MAC-Adresse im Heimnetz.
+NUR MESSEN (nur_messen: true, z. B. Render-PC seit 30.12.2026): homi schaltet nie aus und nutzt keinen Timer; ist das
+Relais aus, schaltet homi es wieder ein (das Gerät dahinter braucht Dauerstrom). Kein Modus, keine Knöpfe.
 """
 import json
 import os
@@ -87,7 +89,7 @@ class Geraete:
     def setzen(self, gid, modus, von):
         """Manuell: auto | ein | aus. Aufrufer hält den Lock."""
         g = next((g for g in konfig() if g["id"] == gid), None)
-        if not g or modus not in ("auto", "ein", "aus"):
+        if not g or g.get("nur_messen") or modus not in ("auto", "ein", "aus"):
             raise ValueError
         z = self.zustand(gid)
         if z["modus"] != modus:
@@ -145,7 +147,16 @@ class Geraete:
                     q.popleft()
                 mittel = sum(x for _, x in q) / len(q) if q else 0.0
                 grund = ""
-                if modus == "ein":
+                if g.get("nur_messen"):
+                    if not an:
+                        try:
+                            http(f"http://{ip}/relay?state=1")
+                            with lock:
+                                self.aktion(f"{g['name']}: Steckdose war aus – wieder EIN (nur messen)", "homi")
+                        except (OSError, ValueError) as e:
+                            print(f"Gerät {gid}: Einschalten fehlgeschlagen:", e, flush=True)
+                    soll, grund, gesperrt = True, "misst nur – bleibt immer an", False
+                elif modus == "ein":
                     soll, grund = True, "manuell ein"
                 elif modus == "aus":
                     soll, grund = False, "manuell aus"
@@ -159,9 +170,12 @@ class Geraete:
                     soll, grund = False, f"Überschuss {w(max(mittel, 0))} < {w(g['aus_unter_w'])}"
                 else:
                     soll, grund = an, f"Überschuss {w(mittel)} – bleibt wie es ist"
-                gesperrt = modus == "auto" and soll != an and jetzt - i["seit"] < SPERRE_S
+                if not g.get("nur_messen"):
+                    gesperrt = modus == "auto" and soll != an and jetzt - i["seit"] < SPERRE_S
                 try:
-                    if soll and not gesperrt and (not an or jetzt - i["erneuert"] > ERNEUERN_S):
+                    if g.get("nur_messen"):
+                        pass                                             # nie schalten (Einschalten oben)
+                    elif soll and not gesperrt and (not an or jetzt - i["erneuert"] > ERNEUERN_S):
                         http(f"http://{ip}/timer?mode=on&time={RUECKFALL_S}")
                         i["erneuert"] = jetzt
                         if not an:
@@ -210,12 +224,14 @@ class Geraete:
             woche = tage[-7:]
             aus.append({
                 "id": g["id"], "name": g["name"], "typ": g.get("typ"), "modus": z["modus"],
-                "regel": f"Automatik: EIN, sobald mehr als {w(g['ein_ab_w'])} Solarüberschuss ins Netz fliessen "
+                "nur_messen": bool(g.get("nur_messen")),
+                "regel": "Misst nur: homi schaltet diese Steckdose nie aus und schaltet sie wieder ein, falls sie aus ist."
+                         if g.get("nur_messen") else f"Automatik: EIN, sobald mehr als {w(g['ein_ab_w'])} Solarüberschuss ins Netz fliessen "
                          f"(2-Minuten-Mittel), AUS unter {w(g['aus_unter_w'])}, mindestens {SPERRE_S // 60} Minuten zwischen zwei Schaltungen"
                          + (", zusätzlich EIN bei negativem Börsenpreis" if g.get("bei_minuspreis") else "")
                          + f". Sicherheitsnetz: Meldet sich homi nicht mehr, schaltet die Steckdose nach "
                            f"{RUECKFALL_S // 60} Minuten selbst aus.",
-                "ein_ab_w": g["ein_ab_w"], "aus_unter_w": g["aus_unter_w"],
+                "ein_ab_w": g.get("ein_ab_w"), "aus_unter_w": g.get("aus_unter_w"),
                 "live": self.live.get(g["id"], {"erreichbar": None}),
                 "heute": {k: round(v, 3) for k, v in z["tage"].get(heute, {"kwh": 0, "solar_kwh": 0, "laufzeit_h": 0}).items()},
                 "woche": {k: round(sum(t[k] for _, t in woche), 3) for k in ("kwh", "solar_kwh", "laufzeit_h")},

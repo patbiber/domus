@@ -872,9 +872,14 @@ let ladeW = 0;
 async function pollGeraete() {
   let d;
   try { d = await (await fetch("api/geraete", { cache: "no-store" })).json(); } catch { return; }
-  ladeW = (d.geraete || []).reduce((a, g) => a + ((g.live || {}).an ? (g.live.leistung_w || 0) : 0), 0);
+  ladeW = (d.geraete || []).filter(g => !g.nur_messen).reduce((a, g) => a + ((g.live || {}).an ? (g.live.leistung_w || 0) : 0), 0);
   $("geraete").innerHTML = (d.geraete || []).map(g => {
     const l = g.live || {}, h = g.heute || {};
+    if (g.nur_messen) {                                   // reine Messsteckdose (Render-PC): keine Knöpfe
+      const v = l.erreichbar === false ? "nicht erreichbar" : l.erreichbar === undefined ? "–" : `${Math.round(l.leistung_w || 0)} W`;
+      return `<div class="stat gerat" title="${g.regel.replace(/"/g, "&quot;")}"><div class="k">${g.name} · misst nur</div>
+        <div class="v">${v}</div><div class="s">heute ${h.kwh.toFixed(2)} kWh (${h.kwh ? Math.round(100 * h.solar_kwh / h.kwh) : 0} % Solar)</div></div>`;
+    }
     const v = l.erreichbar === false ? "nicht erreichbar" : l.an ? `LÄDT · ${Math.round(l.leistung_w)} W` : l.erreichbar === undefined ? "–" : "aus";
     return `<div class="stat gerat${l.an ? " an" : ""}" title="${g.regel.replace(/"/g, "&quot;")}"><div class="k">${g.name} · an ab ${g.ein_ab_w} W Überschuss</div>
       <div class="v">${v}</div><div class="s">${l.grund ? l.grund + " · " : ""}heute ${h.kwh.toFixed(2)} kWh (${h.kwh ? Math.round(100 * h.solar_kwh / h.kwh) : 0} % Solar)</div>

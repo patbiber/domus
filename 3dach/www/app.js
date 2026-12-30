@@ -345,7 +345,7 @@ orthoBild.addEventListener("load", () => { auswahl = null; auswahlZeigen(); });
 // 3. RANSAC: grösste Ebene (Abstand < 12 cm, Normale < 25° daneben), mit Hauptachsen nachgerechnet, Inlier in
 //    zusammenhängende Stücke (Raster 0.5 m) teilen, Stücke ab 3 m² = Dachfläche; wiederholen. 4. Gebäude: kleinstes
 //    umschliessendes Rechteck der Dachpunkte (Länge × Breite), First- und Traufhöhe über Boden.
-let dachObjekte = [], dachEtiketten = [], dachSichtbar = true, dachDaten = null, dachLauf = 0;
+let dachObjekte = [], dachEtiketten = [], dachSichtbar = false, dachDaten = null, dachLauf = 0;
 const DACH_FARBEN = [0xe6194b, 0x3cb44b, 0xffe119, 0x4363d8, 0xf58231, 0x911eb4, 0x46f0f0, 0xf032e6, 0xbcf60c, 0xfabebe, 0x008080, 0xe6beff];
 function dachWeg() {
   entsorgen(dachObjekte, dachEtiketten); dachObjekte = []; dachEtiketten = []; dachDaten = null;
@@ -1027,7 +1027,7 @@ async function ladeSystem() {
   const online = d.render_alter != null && d.render_alter < 20;
   const a = d.render_auftrag && auftraege.find((x) => x.id === d.render_auftrag);
   rechner($("#sys-render"), d.render, online,
-    !d.render ? "hat sich noch nie gemeldet" : online ? (a ? "rechnet" : "bereit, wartet auf Arbeit") : `offline seit ${dauer(d.render_alter)}`,
+    !d.render ? "hat sich noch nie gemeldet" : online ? (a ? "rechnet" : d.render_bereit === false ? "⚠ Arbeitsordner (SSD) nicht verfügbar" : "bereit, wartet auf Arbeit") : `offline seit ${dauer(d.render_alter)}`,
     "render", a ? `<span>Auftrag <b>${esc(a.name)}</b>${a.gestartet_von || a.von ? ` von <b>${esc(a.gestartet_von || a.von)}</b>` : ""}</span>` : "");
   rechner($("#sys-nuc"), d.nuc, true, "Ablage und Webseite", "nuc");
   weckerZeigen(d.wecker, online);

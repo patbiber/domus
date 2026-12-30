@@ -38,7 +38,9 @@
   "geraete": [
     {"id": "laden-mobil", "name": "Solarladestation", "typ": "mystrom", "mac": "FCF5C419ED7C", "ip": "192.168.1.211",
      "ein_ab_w": 200, "aus_unter_w": 100, "bei_minuspreis": true, "max_w": 2300,
-     "_kommentar": "myStrom WiFi Switch v2 (max. 2300 W) mit den Ladegeräten für Handy & Co. Patrick 18.10.2026: an, sobald mehr als 200 W Solarüberschuss ins Netz gehen."}
+     "_kommentar": "myStrom WiFi Switch v2 (max. 2300 W) mit den Ladegeräten für Handy & Co. Patrick 18.10.2026: an, sobald mehr als 200 W Solarüberschuss ins Netz gehen."},
+    {"id": "renderpc", "name": "Render-PC", "typ": "mystrom", "nur_messen": true, "mac": "FCF5C4189920", "ip": "192.168.1.68", "max_w": 2300,
+     "_kommentar": "myStrom WiFi Switch v2 CH vor dem Render-PC nautilus (3dach). Nur messen (Patrick 30.12.2026): homi schaltet nie aus, schaltet das Relais wieder ein, falls es aus ist."}
   ],
   "verguetung": {"modell": "fix", "modell_ab": {"2027-01-01": "referenzmarkt"}, "minimal_rp": null, "ausgleich_bei_minuspreis": true, "rmp_offiziell": {}, "hkn_rp": 0, "hkn_bei_minuspreis": false, "eigenverbrauch": true,
     "_kommentar": "Abnahmevergütung (homi/verguetung.py). modell: fix (GWS heute 15 Rp.) | referenzmarkt (Quartalsdurchschnitt, ohne intelligenten Zähler bis Ende 2027) | boerse (ab 2027: Spotpreis + Ausgleich der Minimalvergütung). minimal_rp null = automatisch aus max_kw (bis 30 kW: 6 Rp.). rmp_offiziell: nur zum Übersteuern (BFE-Werte lädt homi selbst), z. B. {\"2026-Q4\": 4.2}. hkn_rp: Herkunftsnachweis-Vergütung des Netzbetreibers in Rp./kWh, Zahl oder {\"sommer\": 0.1, \"winter\": 1} (Winter = Okt–März; GWS: unbekannt, in den 15 Rp. vermutlich enthalten). hkn_bei_minuspreis: true nur, wenn der Netzbetreiber HKN auch in Stunden mit negativem Preis bezahlt (CKW 2027: nein). eigenverbrauch: false = Minimalvergütung 6.2 Rp. für 30–150 kW. modell_ab: Modellwechsel ab Datum – GWS zahlt ab 1.1.2027 den Referenz-Marktpreis des Quartals, mind. 6 Rp. (+2 Rp. HKN bei Übertragung an die GWS), laut GWS-Preisinformation Rückliefervergütung 2027 V2."},

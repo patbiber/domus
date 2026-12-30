@@ -57,7 +57,7 @@ MAX_BILD = 100 * 1024 * 1024
 MAX_ERGEBNIS = 1500 * 1024 * 1024
 
 sperre = threading.Lock()
-puls = {"zeit": 0, "system": None, "auftrag": None}
+puls = {"zeit": 0, "system": None, "auftrag": None, "bereit": True}
 nuc_cpu = {"vorher": None}
 nuc_prozesse = {"liste": [], "lock": threading.Lock()}   # höchstens alle 2 s neu (mehrere Browser fragen)
 HOST_PROC = os.environ.get("HOST_PROC", "/host/proc")
@@ -514,7 +514,7 @@ class H(BaseHTTPRequestHandler):
             with sperre:
                 p = dict(puls)
             return self.antwort(200, {"render": p["system"], "render_alter": round(jetzt() - p["zeit"]) if p["zeit"] else None,
-                                      "render_auftrag": p["auftrag"], "nuc": nuc_system(), "wecker": wecker_status(),
+                                      "render_auftrag": p["auftrag"], "render_bereit": p["bereit"], "nuc": nuc_system(), "wecker": wecker_status(),
                                       "zeit": jetzt()})
         if len(t) == 3 and t[1] == "auftraege" and ID_RE.match(t[2]):
             a = lesen(t[2])
@@ -590,7 +590,7 @@ class H(BaseHTTPRequestHandler):
         system = d.get("system") if isinstance(d.get("system"), dict) else None
         laufend = d.get("auftrag") if isinstance(d.get("auftrag"), str) and ID_RE.match(d.get("auftrag")) else None
         with sperre:
-            puls.update(zeit=jetzt(), system=system, auftrag=laufend)
+            puls.update(zeit=jetzt(), system=system, auftrag=laufend, bereit=d.get("bereit") is not False)
             wecker_schreiben("puls", puls["zeit"])
             if laufend:
                 a = lesen(laufend)
@@ -606,6 +606,8 @@ class H(BaseHTTPRequestHandler):
                 a["status"] = "laeuft"
                 schreiben(a)
                 return self.antwort(200, {"abbrechen": bool(a.get("abbrechen"))})
+            if not puls["bereit"]:                          # Arbeitsordner (SSD) fehlt: nichts vergeben, Aufträge warten
+                return self.antwort(200, {})
             # Worker ist frei: ältesten wartenden Auftrag geben (ein «laeuft» ohne Worker gilt als verloren → neu)
             for a in sorted(alle(), key=lambda x: x.get("gestartet", 0)):
                 if a["status"] == "laeuft":

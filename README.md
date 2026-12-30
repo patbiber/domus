@@ -577,6 +577,12 @@ kunden/kunde.py entfernen sonnenhof --ja         # Konfiguration, Passwort, Zert
   erneuert) → fällt homi aus, ist sie nach 5 min aus. Zählt Verbrauch, Solaranteil und Laufzeit. Überall: App-Karte in
   der Übersicht, Retro-Kachel mit AUTO/EIN/AUS, HA `sensor.ladestation_handy` (Name «Solarladestation», + `_leistung`,
   `_heute`) und `select.ladestation_handy_modus`. (Zuerst war «Heizung Dachstock ab 3 kW» geplant – verworfen.)
+  **Messsteckdose Render-PC** (seit 30.12.2026): zweite myStrom WiFi Switch v2 CH (MAC FCF5C4189920, zuletzt
+  192.168.1.68) vor nautilus, in `anlage.json` mit `"nur_messen": true`: homi schaltet sie nie aus, nutzt keinen Timer,
+  schaltet das Relais wieder ein, wenn es aus ist (Eintrag im Protokoll), kein Modus (POST abgelehnt). Retro und
+  Kunden-Oberfläche zeigen sie ohne Knöpfe («misst nur»), sie zählt nicht zur Ladeleistung im Pixelhaus. HA:
+  `sensor.render_pc_leistung`, `sensor.render_pc_heute` (per `selectattr('id', 'eq', 'renderpc')`, die
+  Solarladestation bleibt `geraete[0]`). Die HA-Integration «myStrom» (nur .211) startet nicht («Unsupported device type: WS2»), wird nicht gebraucht.
 - **GitHub nur am Abend** (seit 21.10.2026, Wunsch Patrick): tagsüber nur lokale Commits. Timer `github-abend`
   (täglich 20:00 + Zufall bis 1 h 45 min, keine Nachholläufe) startet `system/github-abend.py`: holt Neues von GitHub
   (rebase), baut die noch nicht hochgeladenen Commits mit Zeitstempeln im Abendfenster nach (gleicher Inhalt, Autor,
@@ -1036,7 +1042,7 @@ Polygon in Modell-Koordinaten (Ost/Nord, Meter wie `modell.obj`) für alle, im B
 schneidet im Hintergrund `pvsol-zuschnitt.zip` zu (Dreiecke mit Schwerpunkt im Polygon, Indizes neu nummeriert,
 Büchnerstrasse: 380 000 → 100 000 Punkte in ~6 s). Masse lassen sich einzeln am ✕ des Etiketts oder in der Liste löschen.
 Rechteck mit Dreh-Griff (5°-Raster, Shift frei), nach dem Zuschneiden richtet sich die Ansicht auf den Zuschnitt aus.
-**Dachmasse automatisch** (📐, sobald zugeschnitten; im Browser, `dachRechnen()` in `app.js`): Dreiecke im Zuschnitt,
+**Dachmasse automatisch** (📐, sobald zugeschnitten; seit 30.12.2026 standardmässig ausgeblendet, «📐 Dachmasse ein» zeigt sie; im Browser, `dachRechnen()` in `app.js`): Dreiecke im Zuschnitt,
 Boden = 3%-Quantil, Kandidaten ≥ 2.5 m über Boden und < 65° Neigung; RANSAC mit festem Startwert (Abstand 12 cm,
 Normale < 25°), Ebene mit Hauptachsen nachgerechnet, in zusammenhängende Stücke (Raster 0.5 m) geteilt, ab 3 m² eine
 Dachfläche (A, B, …: Fläche, Neigung, Ausrichtung, Höhe über Boden; farbig im Modell, Etiketten ab 8 m²); Gebäude =
@@ -1068,6 +1074,12 @@ Impulsberatung des Solarchecks einfliessen soll.
   `--dsm --gltf --skip-report --optimize-disk-space`; danach verkleinert `gltf-transform optimize` (Image `3dach-gltf`, `worker/Dockerfile.gltf`) das Modell: Texturen WebP ≤ 4096 px, Netz meshopt (Decoder `vendor/three/addons/libs/meshopt_decoder.module.js`). Nicht `--texturing-single-material`: dabei löscht ODM das GLB, und die Einzeltextur wird über 20 000 px gross. Probelauf 77 Fotos (Datensatz
   odm_data_aukerman): rund 28 min.
 - Fällt der Render-PC während eines Auftrags weg, reiht die API den Auftrag beim nächsten Puls neu ein.
+- **SSD-Prüfung** (seit 30.12.2026): Der Worker nimmt nur Aufträge an, wenn im Arbeitsordner die Marke
+  `.3dach-arbeitsordner` liegt (also die Samsung-SSD eingehängt ist) und er schreiben darf; sonst Puls mit `bereit: false`,
+  die API vergibt nichts (Seite: «⚠ Arbeitsordner (SSD) nicht verfügbar»), und nach 2 min beendet er sich, damit Docker
+  ihn neu startet und eine inzwischen eingehängte SSD sieht. Hintergrund: Die SSD hing nur nach Patricks Anmeldung;
+  nach Wake-on-LAN legte Docker den Ordner leer als root auf der Systemplatte an → «Permission denied». Seither steht sie
+  in `/etc/fstab` von nautilus (`UUID=27c2b94f-… /media/paede/SamsungSSD ext4 defaults,nofail,…`, von Patrick).
 - **Solarstrom je Auftrag** (seit 30.12.2026): Die API liest das homi-Energiearchiv (`energie/data/archiv`, read-only
   als `/archiv`) und rechnet für die Rechenzeit (`ende − dauer` bis `ende`) den Anteil des Hausverbrauchs, den die PV
   gedeckt hat: 1 − Netzbezug/Verbrauch, 10-min-Zeilen nach Überlappung gewichtet (der Render-PC hängt im selben Haus und

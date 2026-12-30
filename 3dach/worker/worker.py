@@ -16,6 +16,7 @@ import re
 import shutil
 import subprocess
 import threading
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -310,14 +311,33 @@ def rechnen(a):
         shutil.rmtree(ordner, ignore_errors=True)
 
 
+MARKE = os.path.join(ARBEIT, ".3dach-arbeitsordner")
+
+
+def bereit():
+    """Arbeitsordner wirklich auf der Samsung-SSD? Ist sie nicht eingehängt (z. B. nach Wake-on-LAN ohne Anmeldung),
+    legt Docker einen leeren Ordner auf der Systemplatte an – dort fehlt die Marke (30.12.2026)."""
+    return os.path.exists(MARKE) and os.access(ARBEIT, os.W_OK)
+
+
 def main():
-    os.makedirs(ARBEIT, exist_ok=True)
     system()
     log(f"3dach-worker → {SERVER}, Arbeitsordner {ARBEIT}")
+    nicht_bereit_seit = None
     while True:
+        ok = bereit()
+        if ok:
+            nicht_bereit_seit = None
+        elif nicht_bereit_seit is None:
+            nicht_bereit_seit = time.time()
+            log("Arbeitsordner nicht verfügbar (SSD nicht eingehängt?) – nehme keine Aufträge an")
+        elif not zustand["auftrag"] and time.time() - nicht_bereit_seit > 120:
+            # Container neu starten lassen (restart: unless-stopped): erst dann sieht er eine inzwischen eingehängte SSD
+            log("Arbeitsordner weiterhin nicht verfügbar – Neustart")
+            sys.exit(3)
         with sperre:
             aid = zustand["auftrag"]
-            d = {"system": system(), "auftrag": aid}
+            d = {"system": system(), "auftrag": aid, "bereit": ok}
             if aid:
                 d.update(schritt=zustand["schritt"], fortschritt=zustand["fortschritt"], log=zustand["log"][-40:])
         try:

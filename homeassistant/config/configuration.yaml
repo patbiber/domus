@@ -468,6 +468,19 @@ rest:
         value_template: "{{ value_json.geraete[0].heute.kwh }}"
         unit_of_measurement: kWh
         icon: mdi:counter
+      - name: Render-PC Leistung
+        unique_id: homi_geraet_renderpc_w
+        value_template: "{{ (value_json.geraete | selectattr('id', 'eq', 'renderpc') | first).live.leistung_w | default(0) }}"
+        availability: "{{ (value_json.geraete | selectattr('id', 'eq', 'renderpc') | list | count) > 0 }}"
+        unit_of_measurement: W
+        device_class: power
+        icon: mdi:desktop-tower
+      - name: Render-PC heute
+        unique_id: homi_geraet_renderpc_kwh
+        value_template: "{{ (value_json.geraete | selectattr('id', 'eq', 'renderpc') | first).heute.kwh }}"
+        availability: "{{ (value_json.geraete | selectattr('id', 'eq', 'renderpc') | list | count) > 0 }}"
+        unit_of_measurement: kWh
+        icon: mdi:counter
   # Infrarotheizung (homi steuert sie lokal über Tuya: Zeitplan, Solarwärme, Kuscheln) – nicht zusätzlich mit Tuya Local
   # einbinden, die Heizung erlaubt nur eine lokale Verbindung
   - resource: http://127.0.0.1:8099/api/heizung

@@ -602,6 +602,13 @@ function geraeteZeichnen() {
   const d = D.geraete;
   $("geraete-karten").innerHTML = (d && d.geraete || []).map(g => {
     const l = g.live || {}, h = g.heute || {}, w = g.woche || {};
+    if (g.nur_messen) return `<article class="karte geraet">
+      <div class="karte-kopf"><h2>${g.name}</h2><span class="leise">misst nur</span></div>
+      <div class="g-oben"><span class="g-icon">${LADEN}</span><div><b>${l.erreichbar === false ? "Steckdose nicht erreichbar" : `${zahl(l.leistung_w || 0, 0)} W`}</b><small>${l.grund || "&nbsp;"}</small></div></div>
+      <div class="zeile"><span>Heute</span><b>${zahl(h.kwh, 2)} kWh · ${h.kwh ? Math.round(100 * h.solar_kwh / h.kwh) : 0} % Solar</b></div>
+      <div class="zeile"><span>Letzte 7 Tage</span><b>${zahl(w.kwh, 1)} kWh</b></div>
+      <details class="erkl"><summary>So misst homi</summary><p>${g.regel}</p></details>
+    </article>`;
     const zustand = l.erreichbar === false ? "Steckdose nicht erreichbar" : l.an ? `Lädt · ${zahl(l.leistung_w, 0)} W` : "Aus";
     return `<article class="karte geraet${l.an ? " an" : ""}">
       <div class="karte-kopf"><h2>${g.name}</h2><span class="leise">an ab ${watt(g.ein_ab_w)} Überschuss</span></div>
