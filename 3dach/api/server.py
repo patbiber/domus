@@ -14,7 +14,8 @@ Läuft im Container 3dach-api (nur Python-Standardbibliothek) hinter dem Proxy. 
    GET    /api/auftraege/<id>/ergebnis/<datei> modell.glb, ortho.jpg, stats.json, pvsol.zip, pvsol-zuschnitt.zip (?laden=1)
    PUT    /api/auftraege/<id>/zuschnitt {polygon: [[ost, nord], …] | null}   3D-Modell auf die Grundfläche zuschneiden
                                           (für alle sichtbar; erzeugt im Hintergrund pvsol-zuschnitt.zip)
-   GET    /api/system                          Auslastung Render-PC (letzter Puls) und NUC
+   GET    /api/system                          Auslastung Render-PC (letzter Puls), NUC und Wecker-Zustand
+   POST   /api/render/wecken                   Render-PC per Wake-on-LAN einschalten (macht 3dach-wecker)
 
 2. Render-PC (Worker in 3dach/worker, Kopf «Authorization: Bearer <Token>», Token in secrets/worker-token):
    POST   /api/worker/puls {system, auftrag?, schritt?, fortschritt?, log?}
@@ -38,6 +39,7 @@ from urllib.parse import unquote
 
 DATEN = os.environ.get("DATEN", "/data")
 AUFTRAEGE = os.path.join(DATEN, "auftraege")
+WECKER = os.path.join(DATEN, "wecker")      # Austausch mit 3dach-wecker (Wake-on-LAN / Ausschalten)
 WWW = os.environ.get("WWW", "/www")
 TOKEN_DATEI = os.environ.get("TOKEN_DATEI", "/secrets/worker-token")
 PORT = int(os.environ.get("PORT", "8000"))
@@ -135,6 +137,26 @@ def _cpu_zeiten():
         werte = [int(x) for x in f.readline().split()[1:]]
     leer = werte[3] + (werte[4] if len(werte) > 4 else 0)
     return sum(werte), leer
+
+
+def wecker_schreiben(name, wert):
+    """Zeitstempel für 3dach-wecker ablegen (Puls bzw. Klick auf «einschalten»)."""
+    try:
+        os.makedirs(WECKER, exist_ok=True)
+        with open(os.path.join(WECKER, name + ".neu"), "w") as f:
+            f.write(str(wert))
+        os.replace(os.path.join(WECKER, name + ".neu"), os.path.join(WECKER, name))
+    except OSError:
+        pass
+
+
+def wecker_status():
+    try:
+        with open(os.path.join(WECKER, "status.json"), encoding="utf-8") as f:
+            st = json.load(f)
+    except (OSError, ValueError):
+        return None
+    return st if jetzt() - (st.get("zeit") or 0) < 60 else None   # Wecker läuft nicht → nichts anzeigen
 
 
 def top_prozesse(proc, vorher, n=10):
@@ -418,7 +440,8 @@ class H(BaseHTTPRequestHandler):
             with sperre:
                 p = dict(puls)
             return self.antwort(200, {"render": p["system"], "render_alter": round(jetzt() - p["zeit"]) if p["zeit"] else None,
-                                      "render_auftrag": p["auftrag"], "nuc": nuc_system(), "zeit": jetzt()})
+                                      "render_auftrag": p["auftrag"], "nuc": nuc_system(), "wecker": wecker_status(),
+                                      "zeit": jetzt()})
         if len(t) == 3 and t[1] == "auftraege" and ID_RE.match(t[2]):
             a = lesen(t[2])
             return self.antwort(200, dict(oeffentlich(a), bilder_liste=bilder(t[2]))) if a else self.fehler(404, "unbekannt")
@@ -448,6 +471,9 @@ class H(BaseHTTPRequestHandler):
                 return self.worker_status(t[3], d)
             return self.fehler(404, "unbekannt")
 
+        if t == ["api", "render", "wecken"]:
+            wecker_schreiben("wecken", jetzt())
+            return self.antwort(202, {"ok": True})
         if t == ["api", "auftraege"]:
             d = self.json_lesen() or {}
             name = str(d.get("name") or "").strip()[:80] or time.strftime("Auftrag %d.%m.%Y %H:%M")
@@ -491,6 +517,7 @@ class H(BaseHTTPRequestHandler):
         laufend = d.get("auftrag") if isinstance(d.get("auftrag"), str) and ID_RE.match(d.get("auftrag")) else None
         with sperre:
             puls.update(zeit=jetzt(), system=system, auftrag=laufend)
+            wecker_schreiben("puls", puls["zeit"])
             if laufend:
                 a = lesen(laufend)
                 if not a:

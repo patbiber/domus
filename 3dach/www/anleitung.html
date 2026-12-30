@@ -116,7 +116,11 @@
       <figure class="rechts schmal"><img src="anleitung/auslastung.jpg" alt="Auslastung Render-PC und NUC" loading="lazy"></figure>
       <p><b>Render-PC</b> (rechnet die Modelle) und <b>NUC</b> (Webseite und Ablage) mit Verlauf der CPU, Balken je Thread,
         Arbeitsspeicher, freiem Platz, GPU und Temperaturen. «bereit, wartet auf Arbeit» heisst: alles in Ordnung.
-        «offline seit …» heisst: der Render-PC ist aus oder ohne Netz – Aufträge warten dann, bis er wieder da ist.</p>
+        «offline seit …» heisst: der Render-PC ist aus oder ohne Netz.</p>
+      <p><b>Ein- und Ausschalten geht von selbst:</b> Sobald ein Auftrag wartet und der Render-PC aus ist, wird er über
+        das Netzwerk eingeschaltet (etwa 1½ Minuten, bis er rechnet). Mit <b>«⚡ Render-PC einschalten»</b> geht das auch
+        von Hand, zum Beispiel schon während die Fotos hochladen. Nach 20 Minuten ohne Auftrag schaltet er sich wieder aus
+        – die Seite zeigt, in wie vielen Minuten. Arbeitet gerade jemand am Render-PC, bleibt er an.</p>
       <p><b>Top 10 Prozesse</b> aufklappen zeigt, welche Programme gerade am meisten Rechenleistung und Speicher brauchen
         (nur der Programmname). Während eines Auftrags stehen dort die Schritte von OpenDroneMap.</p>
     </section>
@@ -218,7 +222,7 @@
         <dd>Seite neu laden und den Auftrag mit «Rendern» starten, falls alle Fotos oben sind; sonst den leeren Auftrag
           löschen und neu hochladen. Fotos über 100 MB werden abgewiesen.</dd>
         <dt>Der Auftrag bleibt auf «wartet».</dt>
-        <dd>Der Render-PC ist offline (siehe Auslastung). Der Auftrag startet von selbst, sobald er wieder läuft.</dd>
+        <dd>Der Render-PC wird gerade eingeschaltet (siehe Auslastung, etwa 1½ Minuten). Steht dort «startet nicht», ist er ohne Strom oder Netz – Patrick melden.</dd>
         <dt>Das Modell hat Löcher oder Klumpen.</dt>
         <dd>Zu wenig Überlappung, zu wenige Fotos oder Bäume über dem Dach. Mehr Fotos und einen Schrägkreis fliegen
           (Kapitel 3).</dd>

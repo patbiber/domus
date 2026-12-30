@@ -1027,7 +1027,38 @@ async function ladeSystem() {
     !d.render ? "hat sich noch nie gemeldet" : online ? (a ? "rechnet" : "bereit, wartet auf Arbeit") : `offline seit ${dauer(d.render_alter)}`,
     "render", a ? `<span>Auftrag <b>${esc(a.name)}</b>${a.gestartet_von || a.von ? ` von <b>${esc(a.gestartet_von || a.von)}</b>` : ""}</span>` : "");
   rechner($("#sys-nuc"), d.nuc, true, "Ablage und Webseite", "nuc");
+  weckerZeigen(d.wecker, online);
 }
+// Wake-on-LAN (3dach-wecker auf dem NUC): Knopf «einschalten», Zustand, Ausschalten nach dem Rendern
+let weckenGeklickt = 0;
+function weckerZeigen(w, online) {
+  const el = $("#sys-wecker");
+  el.hidden = !w;
+  if (!w) return;
+  const wartet = auftraege.some((x) => x.status === "wartet" || x.status === "laeuft");
+  let html;
+  if (online) {
+    html = w.aus_in != null
+      ? `<span>⚡ Schaltet sich in <b>${Math.max(1, Math.round(w.aus_in / 60))} min</b> aus, wenn kein Auftrag kommt.</span>`
+      : `<span>⚡ Bleibt an, solange gerechnet wird; danach 20 min Pause, dann aus.</span>`;
+  } else if (w.zustand === "wird geweckt" || Date.now() / 1000 - weckenGeklickt < 30) {
+    html = `<span class="w-laeuft">⏳ Render-PC wird eingeschaltet …${w.versuche ? ` (Versuch ${w.versuche})` : ""} – dauert etwa 1½ Minuten.</span>`;
+  } else if (w.zustand === "fährt herunter") {
+    html = `<span>⚡ Render-PC fährt herunter.</span>`;
+  } else {
+    html = `<button id="w-an">⚡ Render-PC einschalten</button>
+      <span class="w-info">${wartet ? "" : "Startet sonst automatisch, sobald ein Auftrag wartet."}</span>`;
+  }
+  if (w.meldung) html += `<span class="w-meldung">${esc(w.meldung)}</span>`;
+  if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
+}
+document.addEventListener("click", async (e) => {
+  if (e.target.id !== "w-an") return;
+  e.target.disabled = true;
+  weckenGeklickt = Date.now() / 1000;
+  try { await api("/api/render/wecken", { method: "POST" }); } catch (err) { alert("Einschalten fehlgeschlagen: " + err.message); weckenGeklickt = 0; }
+  ladeSystem();
+});
 
 ladeAuftraege(); ladeSystem();
 setInterval(ladeAuftraege, 3000);

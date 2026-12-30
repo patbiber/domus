@@ -28,6 +28,39 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  wecker:
+    # Wake-on-LAN für den Render-PC und Ausschalten nach dem Rendern (seit 30.12.2026, wecker/wecker.py).
+    # Hostnetz, weil das Magic Packet ein Broadcast ins LAN ist. Tauscht sich mit der API nur über daten/ aus.
+    container_name: 3dach-wecker
+    build: ./wecker
+    image: 3dach-wecker:lokal
+    pull_policy: build
+    restart: unless-stopped
+    user: "1000:1000"
+    command: python -u /app/wecker.py
+    network_mode: host
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    environment:
+      HOME: /tmp
+      RENDER_HOST: 192.168.1.50
+      RENDER_MAC: "00:d8:61:da:bd:bb"       # enp34s0 von nautilus
+      AUS_NACH_MIN: "20"                    # ausschalten nach so vielen Minuten ohne Auftrag
+    volumes:
+      - ./wecker/wecker.py:/app/wecker.py:ro
+      - ./daten/auftraege:/data/auftraege:ro
+      - ./daten/wecker:/data/wecker
+      - ${HOME}/.ssh/renderpc:/ssh/key:ro
+      - ${HOME}/.ssh/known_hosts:/ssh/known_hosts:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
 networks:
   proxy_default:
     external: true

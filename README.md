@@ -20,7 +20,7 @@ Jeder Dienst hat einen eigenen Ordner mit eigener `compose.yml`:
 | `energy/` | https://homi.solar (früher energy.biber.solar): homi-Verkaufsseite mit simulierter Live-Demo, KI-Demo und Anfrageformular | läuft (seit 05.10.2026) |
 | `training/` | https://training.biber.solar: MkDocs-Material-Seite aus github.com/patbiber/solartech (Build bei neuem Commit, nginx-Container) | läuft (seit 03.10.2026) |
 | `mypv/` | https://mypv.biber.solar (Vorschau https://test.mypv.biber.solar, Container `mypv-test`): Solarcheck – Seite seit 22.12.2026 im Repo biber-solar (Ordner `mypv/`, Freigabe wie biber.solar), hier Backend, nginx, Daten; Adresse eingeben, Dach- und Gebäudedaten (Sonnendach.ch, GWR) direkt im Browser über api3.geo.admin.ch (statisch, nginx-Container); seit 22.12.2026 Impulsberatung mit Ablage auf dem NUC (`mypv-api`, Anmeldung homi-login) | Test (seit 13.12.2026) |
-| `3dach/` | https://3dach.biber.solar: Demo «Drohnenfotos → 3D-Dach» – Fotos oder ZIP hochladen, Auftrag, Status, Auslastung, 3D-Ansicht (three.js); gerechnet mit OpenDroneMap auf dem Render-PC 192.168.1.50 (`3dach/worker`), Anmeldung homi-login (Instanz `3dach`) | Demo (seit 29.12.2026) |
+| `3dach/` | https://3dach.biber.solar: Demo «Drohnenfotos → 3D-Dach» – Fotos oder ZIP hochladen, Auftrag, Status, Auslastung, 3D-Ansicht (three.js); Render-PC per Wake-on-LAN ein und nach dem Rendern aus; gerechnet mit OpenDroneMap auf dem Render-PC 192.168.1.50 (`3dach/worker`), Anmeldung homi-login (Instanz `3dach`) | Demo (seit 29.12.2026) |
 | `shine/` | https://shine.biber.solar: Konzeptseite «Shine» (Mineral-Sonnenfluid SPF 50, als Konzept markiert, kein Verkauf, noindex), DE + `/en/`, statisch in `shine/www/` (nginx-Container `shine`, nur über den Proxy) | läuft (seit 16.12.2026) |
 | `biber-solar-test/` | Vorschau https://test.biber.solar = Arbeitskopie von biber-solar (Änderungen ansehen, dann pushen) | läuft |
 | `system/` | Neustart-Bericht, wöchentliches Docker-Image-Update mit Prüfung und Zurückrollen, Überwachung der öffentlichen IP (systemd-User-Dienste) | läuft |
@@ -1055,7 +1055,7 @@ Impulsberatung des Solarchecks einfliessen soll.
   im Repo), Ergebnisse bis 1.5 GB.
 - **Render-PC** 192.168.1.50 («nautilus», Patricks Desktop; Ubuntu 24.04, Ryzen 5 3600X, 32 GB, AMD Radeon PRO
   WX 2100 → kein CUDA, ODM rechnet auf der CPU). Zugang vom NUC `ssh renderpc` (Benutzer `claude`, Gruppe `docker`,
-  kein sudo; ufw lässt SSH nur von 192.168.1.20 zu). Container `3dach-worker` (`3dach/worker/`, Image aus `docker:27-cli`
+  kein sudo ausser `systemctl poweroff`, siehe unten; ufw lässt SSH nur von 192.168.1.20 zu). Container `3dach-worker` (`3dach/worker/`, Image aus `docker:27-cli`
   + Python, `restart: unless-stopped`) schickt alle 5 s einen Puls mit Auslastung (CPU je Thread, RAM, Platz,
   Temperaturen, GPU, Top 10 Prozesse aus `/proc` und `/sys` des Rechners) an `/api/worker/puls` und bekommt dort wartende Aufträge.
   Er holt die Fotos, startet `opendronemap/odm` als Geschwister-Container über den Docker-Socket (`--cpu-shares 512`,
@@ -1068,10 +1068,24 @@ Impulsberatung des Solarchecks einfliessen soll.
   `--dsm --gltf --skip-report --optimize-disk-space`; danach verkleinert `gltf-transform optimize` (Image `3dach-gltf`, `worker/Dockerfile.gltf`) das Modell: Texturen WebP ≤ 4096 px, Netz meshopt (Decoder `vendor/three/addons/libs/meshopt_decoder.module.js`). Nicht `--texturing-single-material`: dabei löscht ODM das GLB, und die Einzeltextur wird über 20 000 px gross. Probelauf 77 Fotos (Datensatz
   odm_data_aukerman): rund 28 min.
 - Fällt der Render-PC während eines Auftrags weg, reiht die API den Auftrag beim nächsten Puls neu ein.
+- **Einschalten / Ausschalten** (seit 30.12.2026): Container `3dach-wecker` (`3dach/wecker/wecker.py`, eigenes Image
+  `3dach-wecker:lokal` = python:3.13-alpine + openssh-client, `pull_policy: build` – das Image-Update überspringt es;
+  neu bauen mit `docker compose build wecker`) im **Hostnetz** des NUC. Wartet oder läuft ein Auftrag und kommt seit 45 s
+  kein Puls, schickt er ein Wake-on-LAN-Paket an nautilus (enp34s0, MAC `00:d8:61:da:bd:bb`, Broadcast Port 9),
+  alle 2½ min erneut (nach 6 Versuchen alle 15 min); ebenso nach dem Knopf «⚡ Render-PC einschalten» auf der Seite
+  (`POST /api/render/wecken`). Bis der Worker sich meldet: rund 80 s. Ist der Render-PC 20 min ohne Auftrag
+  (`AUS_NACH_MIN`), schaltet ihn der Wecker per `ssh renderpc` mit `sudo -n /usr/bin/systemctl poweroff` aus – **nur wenn
+  dort niemand angemeldet ist** (`loginctl list-users` ausser `claude`/`gdm`). Austausch mit der API nur über Dateien in
+  `3dach/daten/wecker/` (`puls`, `wecken` von der API; `status.json` vom Wecker, die Seite zeigt Zustand und
+  «schaltet sich in … min aus»). Voraussetzungen auf nautilus (von Patrick gesetzt, 30.12.2026): BIOS-Grundeinstellung reicht;
+  `nmcli con modify "Wired connection 1" 802-3-ethernet.wake-on-lan magic` und die Verbindung «für andere Benutzer verfügbar»
+  (sonst kommt das Netz erst nach der Anmeldung); fürs Ausschalten `/etc/sudoers.d/3dach-ausschalten` mit
+  `claude ALL=(root) NOPASSWD: /usr/bin/systemctl poweroff` – fehlt die Datei, bleibt der PC an (Hinweis auf der Seite).
+  Wer den PC von Hand ausschaltet, während ein Auftrag wartet, bekommt ihn nach spätestens 2½ min wieder geweckt.
 
 Einrichten:
 ```bash
-cd ~/domus/3dach && docker compose up -d
+cd ~/domus/3dach && docker compose up -d     # API und Wecker (baut 3dach-wecker:lokal beim ersten Mal)
 docker exec nginx nginx -t && docker exec nginx nginx -s reload
 ~/domus/3dach/worker/deploy.sh      # Worker auf dem Render-PC
 ```
