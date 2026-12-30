@@ -37,6 +37,7 @@ steuerung.enableDamping = true;
 steuerung.screenSpacePanning = true;
 steuerung.maxPolarAngle = Math.PI * 0.495;
 szene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 2.2));
+let ziel = new THREE.Vector3(), radiusVoll = 50;
 let modell = null, radius = 50, gitter = false, gewaehlt = null, geladen = null;
 
 function groesse() {
@@ -51,9 +52,9 @@ function groesse() {
 renderer.setAnimationLoop(() => { groesse(); steuerung.update(); renderer.render(szene, kamera); masseZeichnen(); });
 
 function ansicht(oben = false) {
-  if (oben) kamera.position.set(0, radius * 2.3, 0.001);
-  else kamera.position.set(radius * 1.1, radius * 0.9, radius * 1.3);
-  steuerung.target.set(0, 0, 0);
+  if (oben) kamera.position.set(ziel.x, ziel.y + radius * 2.3, ziel.z + 0.001);
+  else kamera.position.set(ziel.x + radius * 1.1, ziel.y + radius * 0.9, ziel.z + radius * 1.3);
+  steuerung.target.copy(ziel);
   kamera.near = radius / 200; kamera.far = radius * 40; kamera.updateProjectionMatrix();
   steuerung.update();
 }
@@ -70,7 +71,7 @@ function modellLaden(a) {
   if (geladen === a.id) return;
   geladen = a.id;
   masseLoeschen();
-  schnittWelt = null; angewandt = "null"; zuletztStand = null;
+  schnittWelt = null; angewandt = "null"; zuletztStand = null; dachLauf++; dachWeg();
   if (modell) { szene.remove(modell); modell.traverse((o) => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose?.(); }); modell = null; }
   $("#v-leer").hidden = true;
   $("#v-laden").hidden = false;
@@ -101,10 +102,10 @@ function modellLaden(a) {
     const huelle = new THREE.Group(); huelle.add(obj);
     szene.add(huelle);
     modell = huelle;
-    schnittAnwenden(a.zuschnitt || null);
     const g = box.getSize(new THREE.Vector3());
-    radius = Math.max(g.x, g.z) * 0.6 || 50;
+    radius = radiusVoll = Math.max(g.x, g.z) * 0.6 || 50; ziel.set(0, 0, 0);
     ansicht(false);
+    schnittAnwenden(a.zuschnitt || null);
     $("#v-laden").hidden = true;
   }, (p) => {
     const total = p.total || a.ergebnis?.["modell.glb"] || 0;
@@ -283,7 +284,8 @@ canvas.addEventListener("dblclick", () => {
   }
 });
 function masseZeichnen() {
-  for (const x of masse) for (const e of x.etiketten) {
+  for (const x of [...masse, { etiketten: dachEtiketten }]) for (const e of x.etiketten) {
+    if (e.el.hidden) continue;
     const s = bildschirm(e.pos);
     e.el.style.display = s.sichtbar ? "" : "none";
     e.el.style.left = s.x + "px"; e.el.style.top = s.y + "px";
@@ -337,6 +339,216 @@ $("#o-laden").onclick = () => {
 };
 orthoBild.addEventListener("load", () => { auswahl = null; auswahlZeigen(); });
 
+
+// ---------------- Dachflächen automatisch erkennen (im Browser, im Zuschnitt) ----------------
+// 1. Dreiecke im Zuschnitt sammeln, Boden = 3%-Quantil der Höhen. 2. Kandidaten: mind. 2.5 m über Boden, Neigung < 65°.
+// 3. RANSAC: grösste Ebene (Abstand < 12 cm, Normale < 25° daneben), mit Hauptachsen nachgerechnet, Inlier in
+//    zusammenhängende Stücke (Raster 0.5 m) teilen, Stücke ab 3 m² = Dachfläche; wiederholen. 4. Gebäude: kleinstes
+//    umschliessendes Rechteck der Dachpunkte (Länge × Breite), First- und Traufhöhe über Boden.
+let dachObjekte = [], dachEtiketten = [], dachSichtbar = true, dachDaten = null, dachLauf = 0;
+const DACH_FARBEN = [0xe6194b, 0x3cb44b, 0xffe119, 0x4363d8, 0xf58231, 0x911eb4, 0x46f0f0, 0xf032e6, 0xbcf60c, 0xfabebe, 0x008080, 0xe6beff];
+function dachWeg() {
+  entsorgen(dachObjekte, dachEtiketten); dachObjekte = []; dachEtiketten = []; dachDaten = null;
+  $("#dach-liste").hidden = true; $("#w-dach").hidden = true;
+}
+function dachErkennen() {
+  dachWeg();
+  const lauf = ++dachLauf;
+  if (!modell || !schnittWelt) return;
+  $("#w-dach").hidden = false; $("#w-dach").textContent = "📐 erkenne Dach …";
+  setTimeout(() => {
+    if (lauf !== dachLauf) return;
+    try { dachDaten = dachRechnen(); } catch (e) { console.error(e); dachDaten = null; }
+    if (lauf !== dachLauf) return;
+    dachZeichnen();
+  }, 50);
+}
+function dachRechnen() {
+  // fester Startwert: gleiche Eingabe → gleiche Flächen (für alle gleich, bei jedem Laden gleich)
+  let saat = 20261230;
+  const zufall = () => { saat |= 0; saat = (saat + 0x6d2b79f5) | 0; let t = Math.imul(saat ^ (saat >>> 15), 1 | saat);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  // Dreiecke sammeln (Weltkoordinaten)
+  const tri = [];                                           // {a,b,c,m,n,f}
+  const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3();
+  modell.updateMatrixWorld(true);
+  modell.traverse((o) => {
+    if (!o.isMesh) return;
+    const pos = o.geometry.attributes.position, idx = o.geometry.index, n = idx ? idx.count : pos.count;
+    for (let i = 0; i < n; i += 3) {
+      const i0 = idx ? idx.getX(i) : i, i1 = idx ? idx.getX(i + 1) : i + 1, i2 = idx ? idx.getX(i + 2) : i + 2;
+      va.fromBufferAttribute(pos, i0).applyMatrix4(o.matrixWorld);
+      vb.fromBufferAttribute(pos, i1).applyMatrix4(o.matrixWorld);
+      vc.fromBufferAttribute(pos, i2).applyMatrix4(o.matrixWorld);
+      const m = new THREE.Vector3().add(va).add(vb).add(vc).divideScalar(3);
+      if (!imSchnitt(m)) continue;
+      const nn = new THREE.Vector3().subVectors(vb, va).cross(new THREE.Vector3().subVectors(vc, va));
+      const f = nn.length() / 2; if (f < 1e-6) continue;
+      nn.normalize(); if (nn.y < 0) nn.negate();
+      tri.push({ a: va.clone(), b: vb.clone(), c: vc.clone(), m, n: nn, f });
+    }
+  });
+  if (tri.length < 50) return null;
+  const hoehen = tri.map((t) => t.m.y).sort((x, y) => x - y);
+  const boden = hoehen[Math.floor(hoehen.length * 0.03)];
+  let kand = tri.filter((t) => t.m.y > boden + 2.5 && t.n.y > 0.42);
+  const flaechen = [];
+  const ABST = 0.12, WINKEL = Math.cos(THREE.MathUtils.degToRad(25));
+  for (let runde = 0; runde < 14 && kand.length > 30; runde++) {
+    const probe = kand.length > 12000 ? Array.from({ length: 12000 }, () => kand[(zufall() * kand.length) | 0]) : kand;
+    let best = null, bestWert = 0;
+    for (let it = 0; it < 350; it++) {
+      const t1 = kand[(zufall() * kand.length) | 0], t2 = kand[(zufall() * kand.length) | 0], t3 = kand[(zufall() * kand.length) | 0];
+      const n = new THREE.Vector3().subVectors(t2.m, t1.m).cross(new THREE.Vector3().subVectors(t3.m, t1.m));
+      if (n.length() < 1e-4) continue;
+      n.normalize(); if (n.y < 0) n.negate(); if (n.y < 0.42) continue;
+      const d = -n.dot(t1.m);
+      let wert = 0;
+      for (const t of probe) if (Math.abs(n.dot(t.m) + d) < ABST && n.dot(t.n) > WINKEL) wert += t.f;
+      if (wert > bestWert) { bestWert = wert; best = { n, d }; }
+    }
+    if (!best) break;
+    // nachrechnen: Ebene durch die Inlier (Hauptachsen: kleinster Eigenvektor der Kovarianz)
+    let inl = kand.filter((t) => Math.abs(best.n.dot(t.m) + best.d) < ABST * 1.5 && best.n.dot(t.n) > WINKEL);
+    if (inl.length < 20) break;
+    const ebene = ebeneFit(inl) || best;
+    inl = kand.filter((t) => Math.abs(ebene.n.dot(t.m) + ebene.d) < ABST * 1.5 && ebene.n.dot(t.n) > WINKEL);
+    const drin = new Set(inl);
+    kand = kand.filter((t) => !drin.has(t));
+    for (const stueck of stuecke(inl, ebene.n)) {
+      const f = stueck.reduce((x, t) => x + t.f, 0);
+      if (f < 3) continue;
+      flaechen.push({ ebene, tri: stueck, f });
+    }
+    if (inl.reduce((x, t) => x + t.f, 0) < 3) break;
+  }
+  if (!flaechen.length) return { boden, flaechen: [] };
+  flaechen.sort((x, y) => y.f - x.f);
+  const UP = new THREE.Vector3(0, 1, 0);
+  flaechen.forEach((fl) => {
+    const n = fl.ebene.n;
+    fl.neigung = THREE.MathUtils.radToDeg(Math.acos(Math.min(1, n.y)));
+    fl.azimut = (THREE.MathUtils.radToDeg(Math.atan2(n.x, -n.z)) + 360) % 360;
+    const ys = fl.tri.flatMap((t) => [t.a.y, t.b.y, t.c.y]).sort((x, y) => x - y);
+    fl.unten = ys[Math.floor(ys.length * 0.02)] - boden; fl.oben = ys[Math.floor(ys.length * 0.98)] - boden;
+    fl.mitte = fl.tri.reduce((x, t) => x.addScaledVector(t.m, t.f), new THREE.Vector3()).divideScalar(fl.f);
+    fl.umriss = umriss(fl.tri, n);
+    void UP;
+  });
+  // Gebäude: kleinstes Rechteck um alle Dachpunkte (von oben)
+  const pts = flaechen.flatMap((fl) => fl.tri.flatMap((t) => [[t.a.x, t.a.z], [t.b.x, t.b.z], [t.c.x, t.c.z]]));
+  const rechteckG = kleinstesRechteck(huelle2d(pts));
+  const first = Math.max(...flaechen.map((fl) => fl.oben));
+  const traufe = flaechen.filter((fl) => fl.f > 8 && fl.neigung > 10).map((fl) => fl.unten);
+  return { boden, flaechen, rechteck: rechteckG, first, traufe: traufe.length ? Math.min(...traufe) : null };
+}
+function ebeneFit(ts) {
+  const m = new THREE.Vector3(); let g = 0;
+  for (const t of ts) { m.addScaledVector(t.m, t.f); g += t.f; }
+  m.divideScalar(g);
+  let xx = 0, xy = 0, xz = 0, yy = 0, yz = 0, zz = 0;
+  for (const t of ts) { const x = t.m.x - m.x, y = t.m.y - m.y, z = t.m.z - m.z; xx += t.f * x * x; xy += t.f * x * y; xz += t.f * x * z; yy += t.f * y * y; yz += t.f * y * z; zz += t.f * z * z; }
+  // Normale = Kreuzprodukt der Zeilen mit dem grössten Betrag (kleinster Eigenwert, Methode nach Eberly)
+  const dx = yy * zz - yz * yz, dy = xx * zz - xz * xz, dz = xx * yy - xy * xy;
+  let n;
+  if (dx >= dy && dx >= dz) n = new THREE.Vector3(dx, xz * yz - xy * zz, xy * yz - xz * yy);
+  else if (dy >= dz) n = new THREE.Vector3(xz * yz - xy * zz, dy, xy * xz - yz * xx);
+  else n = new THREE.Vector3(xy * yz - xz * yy, xy * xz - yz * xx, dz);
+  if (n.length() < 1e-9) return null;
+  n.normalize(); if (n.y < 0) n.negate();
+  return { n, d: -n.dot(m) };
+}
+function ebenenAchsen(n) {
+  const u = new THREE.Vector3(0, 1, 0).cross(n); if (u.length() < 1e-3) u.set(1, 0, 0); u.normalize();
+  return [u, new THREE.Vector3().crossVectors(n, u).normalize()];
+}
+function stuecke(ts, n) {                                    // zusammenhängende Teile über ein 0.5-m-Raster in der Ebene
+  const [u, v] = ebenenAchsen(n), Z = 0.5, zellen = new Map();
+  ts.forEach((t) => { const k = Math.floor(t.m.dot(u) / Z) + "," + Math.floor(t.m.dot(v) / Z); (zellen.get(k) || zellen.set(k, []).get(k)).push(t); });
+  const besucht = new Set(), teile = [];
+  for (const k of zellen.keys()) {
+    if (besucht.has(k)) continue;
+    const teil = [], stapel = [k]; besucht.add(k);
+    while (stapel.length) {
+      const q = stapel.pop(); teil.push(...zellen.get(q));
+      const [i, j] = q.split(",").map(Number);
+      for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
+        const nk = (i + di) + "," + (j + dj);
+        if (zellen.has(nk) && !besucht.has(nk)) { besucht.add(nk); stapel.push(nk); }
+      }
+    }
+    teile.push(teil);
+  }
+  return teile;
+}
+function huelle2d(p) {                                     // konvexe Hülle (Andrew)
+  const q = p.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const kreuz = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const unten = [], oben = [];
+  for (const x of q) { while (unten.length >= 2 && kreuz(unten.at(-2), unten.at(-1), x) <= 0) unten.pop(); unten.push(x); }
+  for (const x of q.reverse()) { while (oben.length >= 2 && kreuz(oben.at(-2), oben.at(-1), x) <= 0) oben.pop(); oben.push(x); }
+  return unten.slice(0, -1).concat(oben.slice(0, -1));
+}
+function kleinstesRechteck(h) {                            // über alle Hüllkanten drehen
+  let best = null;
+  for (let i = 0; i < h.length; i++) {
+    const a = h[i], b = h[(i + 1) % h.length], w = Math.atan2(b[1] - a[1], b[0] - a[0]), c = Math.cos(w), s = Math.sin(w);
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const p of h) { const x = p[0] * c + p[1] * s, y = -p[0] * s + p[1] * c; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    const f = (x1 - x0) * (y1 - y0);
+    if (!best || f < best.f) best = { f, ecken: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => [x * c - y * s, x * s + y * c]) };
+  }
+  return best;
+}
+function umriss(ts, n) {                                   // konvexe Hülle in der Ebene → 3D-Punkte
+  const [u, v] = ebenenAchsen(n), d = ts[0].m.dot(n);
+  const p2 = ts.flatMap((t) => [t.a, t.b, t.c]).map((p) => [p.dot(u), p.dot(v)]);
+  return huelle2d(p2).map(([x, y]) => new THREE.Vector3().addScaledVector(u, x).addScaledVector(v, y).addScaledVector(n, d));
+}
+function dachZeichnen() {
+  const d = dachDaten;
+  if (!d || !d.flaechen.length) { $("#w-dach").textContent = "📐 kein Dach erkannt"; return; }
+  $("#w-dach").textContent = dachSichtbar ? "📐 Dachmasse aus" : "📐 Dachmasse ein";
+  d.flaechen.forEach((fl, i) => {
+    const farbe = DACH_FARBEN[i % DACH_FARBEN.length], pos = [];
+    for (const t of fl.tri) pos.push(...t.a.toArray(), ...t.b.toArray(), ...t.c.toArray());
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: farbe, transparent: true, opacity: 0.38, side: THREE.DoubleSide,
+      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false }));
+    mesh.renderOrder = 5; szene.add(mesh); dachObjekte.push(mesh);
+    const l = linie(fl.umriss, farbe, true); l.material.depthTest = true; dachObjekte.push(l);
+    fl.nr = String.fromCharCode(65 + i);
+    if (fl.f >= 8) dachEtiketten.push(etikett(`<b>${fl.nr} · ${m(fl.f, 1)} m²</b><small>${m(fl.neigung, 0)}° · ${richtung(fl.azimut)} ${m(fl.azimut, 0)}°</small>`, fl.mitte, "dach"));
+  });
+  if (d.rechteck) {
+    const y = d.boden + 0.05, ecken = d.rechteck.ecken.map(([x, z]) => new THREE.Vector3(x, y, z));
+    dachObjekte.push(linie(ecken, 0xffffff, true));
+    for (let i = 0; i < 2; i++) {
+      const a = ecken[i], b = ecken[i + 1];
+      dachEtiketten.push(etikett(`${m(a.distanceTo(b))} m`, a.clone().add(b).multiplyScalar(0.5), "kante"));
+    }
+  }
+  const sued = d.flaechen.filter((fl) => fl.azimut > 90 && fl.azimut < 270 && fl.neigung > 5).reduce((x, fl) => x + fl.f, 0);
+  const total = d.flaechen.reduce((x, fl) => x + fl.f, 0);
+  const seiten = d.rechteck ? d.rechteck.ecken.slice(0, 3).map((p, i, q) => i ? Math.hypot(p[0] - q[i - 1][0], p[1] - q[i - 1][1]) : 0).slice(1).sort((a, b) => b - a) : null;
+  $("#dach-liste").innerHTML = `<div class="dach-kopf"><b>Automatisch erkannt</b> (Richtwerte, bitte mit «Dachfläche» nachmessen):
+      ${seiten ? `Gebäude ca. <b>${m(seiten[0], 1)} × ${m(seiten[1], 1)} m</b> · ` : ""}Firsthöhe <b>${m(d.first, 1)} m</b>${d.traufe != null ? ` · Traufhöhe <b>${m(d.traufe, 1)} m</b>` : ""}
+      · Dachfläche total <b>${m(total, 1)} m²</b>, davon Richtung Süd (O über S bis W) <b>${m(sued, 1)} m²</b></div>
+    <table><thead><tr><th></th><th>Fläche</th><th>Neigung</th><th>Ausrichtung</th><th>Höhe über Boden</th></tr></thead><tbody>
+    ${d.flaechen.map((fl, i) => `<tr><td><i style="background:#${DACH_FARBEN[i % DACH_FARBEN.length].toString(16).padStart(6, "0")}"></i>${fl.nr}</td>
+      <td>${m(fl.f, 1)} m²</td><td>${m(fl.neigung, 0)}°</td><td>${richtung(fl.azimut)} ${m(fl.azimut, 0)}°</td><td>${m(fl.unten, 1)} – ${m(fl.oben, 1)} m</td></tr>`).join("")}
+    </tbody></table>`;
+  dachSichtbarSetzen(dachSichtbar);
+}
+function dachSichtbarSetzen(an) {
+  dachSichtbar = an;
+  dachObjekte.forEach((o) => { o.visible = an; });
+  dachEtiketten.forEach((e) => { e.el.hidden = !an; });
+  $("#dach-liste").hidden = !an || !dachDaten?.flaechen.length;
+  if (dachDaten?.flaechen.length) $("#w-dach").textContent = an ? "📐 Dachmasse aus" : "📐 Dachmasse ein";
+}
+$("#w-dach").onclick = () => { if (dachDaten?.flaechen.length) dachSichtbarSetzen(!dachSichtbar); };
+
 // ---------------- 3D-Modell auf die Grundfläche zuschneiden ----------------
 // Gespeichert wird das Polygon in Modell-Koordinaten (Ost, Nord in Metern, wie modell.obj) – für alle sichtbar; der
 // Server schneidet daraus im Hintergrund das PV*SOL-Paket zu. Im Browser: Clipping-Ebenen (Polygon ist konvex).
@@ -371,16 +583,32 @@ function schnittAnwenden(poly) {
   modell?.traverse((o) => { if (o.isMesh) { o.material.clippingPlanes = ebenen; o.material.needsUpdate = true; } });
   $("#w-schnitt-weg").hidden = !schnittWelt;
   $("#w-schnitt").textContent = schnittWelt ? "⬚ Zuschnitt ändern" : "⬚ Zuschneiden";
+  // Ansicht auf den Zuschnitt (bzw. wieder aufs ganze Gelände) ausrichten
+  if (schnittWelt) {
+    const xs = schnittWelt.map((v) => v.x), zs = schnittWelt.map((v) => v.z);
+    ziel.set((Math.min(...xs) + Math.max(...xs)) / 2, 0, (Math.min(...zs) + Math.max(...zs)) / 2);
+    radius = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs)) * 0.75;
+  } else { ziel.set(0, 0, 0); radius = radiusVoll; }
+  if (modell && !schnittModus) ansicht(false);
+  dachErkennen();
 }
 // Ablauf: «Zuschneiden» → von oben ein Rechteck aufziehen → verschieben (innen ziehen) und an den Ecken anpassen →
 // «✓ Zuschneiden» übernimmt (für alle), «Abbrechen» verwirft. Ein bestehender Zuschnitt erscheint als Startrechteck.
-let rechteck = null, griff = null;                       // rechteck in Bildschirm-Pixeln {x, y, w, h}
+let rechteck = null, griff = null;   // Bildschirm-Pixel: Mitte cx/cy, Breite w, Höhe h, Drehung a (Bogenmass)
+function rechteckEcken(r) {          // lo, ro, ru, lu im Uhrzeigersinn
+  const c = Math.cos(r.a), s = Math.sin(r.a);
+  return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => {
+    const x = (u * r.w) / 2, y = (v * r.h) / 2;
+    return [r.cx + x * c - y * s, r.cy + x * s + y * c];
+  });
+}
 const rEl = $("#schnitt-rechteck");
 function rechteckZeigen() {
   rEl.hidden = !rechteck;
-  if (rechteck) Object.assign(rEl.style, { left: rechteck.x + "px", top: rechteck.y + "px", width: rechteck.w + "px", height: rechteck.h + "px" });
+  if (rechteck) Object.assign(rEl.style, { left: rechteck.cx - rechteck.w / 2 + "px", top: rechteck.cy - rechteck.h / 2 + "px",
+    width: rechteck.w + "px", height: rechteck.h + "px", transform: `rotate(${rechteck.a}rad)` });
   $("#s-ok").disabled = !rechteck;
-  $("#s-text").textContent = rechteck ? "Rechteck verschieben oder an den Ecken anpassen, dann übernehmen" : "Von oben: Rechteck um das Haus aufziehen";
+  $("#s-text").textContent = rechteck ? `Verschieben (innen ziehen), Ecken anpassen, mit dem runden Griff drehen${rechteck.a ? ` (${Math.round(((rechteck.a * 180) / Math.PI + 360) % 360)}°)` : ""} – dann übernehmen` : "Von oben: Rechteck um das Haus aufziehen";
 }
 function schnittModusSetzen(an) {
   schnittModus = an;
@@ -391,12 +619,17 @@ function schnittModusSetzen(an) {
   $("#schnitt-leiste").hidden = !an;
   rechteck = null; griff = null;
   if (an) {
+    ziel.set(0, 0, 0); radius = radiusVoll;                  // ganzes Gelände von oben
     ansicht(true); steuerung.update();
     if (schnittWelt) {                                       // bestehenden Zuschnitt als Startrechteck
-      const pts = schnittWelt.map((v) => bildschirm(new THREE.Vector3(v.x, 0, v.z)));
-      const xs = pts.map((q) => q.x), ys = pts.map((q) => q.y);
-      rechteck = { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+      const q = schnittWelt.map((v) => bildschirm(new THREE.Vector3(v.x, 0, v.z)));
+      if (q.length === 4) {
+        rechteck = { cx: q.reduce((s, p) => s + p.x, 0) / 4, cy: q.reduce((s, p) => s + p.y, 0) / 4,
+          w: Math.hypot(q[1].x - q[0].x, q[1].y - q[0].y), h: Math.hypot(q[2].x - q[1].x, q[2].y - q[1].y),
+          a: Math.atan2(q[1].y - q[0].y, q[1].x - q[0].x) };
+      }
     }
+    dachLauf++; dachWeg();
     // beim Bearbeiten das ganze Gelände zeigen, damit man das Rechteck sinnvoll verschieben kann
     modell?.traverse((o) => { if (o.isMesh) { o.material.clippingPlanes = []; o.material.needsUpdate = true; } });
   } else if (modell) schnittAnwenden(JSON.parse(angewandt));   // Abbrechen: bisherigen Zuschnitt wieder zeigen
@@ -433,19 +666,29 @@ canvas.addEventListener("pointerdown", (e) => {
 rEl.addEventListener("pointerdown", (e) => {
   if (!schnittModus || !rechteck) return;
   e.stopPropagation(); e.preventDefault();
-  griff = { art: e.target.dataset.ecke || "schieben", start: lokal(e), vorher: { ...rechteck } };
+  griff = { art: e.target.dataset.ecke || (e.target.dataset.drehen ? "drehen" : "schieben"), start: lokal(e), vorher: { ...rechteck } };
   rEl.setPointerCapture(e.pointerId);
 });
 function ziehen(e) {
   if (!schnittModus || !griff) return;
   const p = lokal(e), d = { x: p.x - griff.start.x, y: p.y - griff.start.y }, v = griff.vorher;
-  if (griff.art === "neu") rechteck = { x: Math.min(p.x, griff.start.x), y: Math.min(p.y, griff.start.y), w: Math.abs(d.x), h: Math.abs(d.y) };
-  else if (griff.art === "schieben") rechteck = { ...v, x: v.x + d.x, y: v.y + d.y };
-  else {
-    let x1 = v.x, y1 = v.y, x2 = v.x + v.w, y2 = v.y + v.h;
-    if (griff.art.includes("l")) x1 += d.x; else x2 += d.x;
-    if (griff.art.includes("o")) y1 += d.y; else y2 += d.y;
-    rechteck = { x: Math.min(x1, x2), y: Math.min(y1, y2), w: Math.abs(x2 - x1), h: Math.abs(y2 - y1) };
+  if (griff.art === "neu") {
+    rechteck = { cx: (p.x + griff.start.x) / 2, cy: (p.y + griff.start.y) / 2, w: Math.abs(d.x), h: Math.abs(d.y), a: 0 };
+  } else if (griff.art === "schieben") rechteck = { ...v, cx: v.cx + d.x, cy: v.cy + d.y };
+  else if (griff.art === "drehen") {
+    let a = Math.atan2(p.y - v.cy, p.x - v.cx) + Math.PI / 2;
+    const raster = Math.PI / 36;                                 // auf 5° einrasten (Shift = frei)
+    if (!e.shiftKey) a = Math.round(a / raster) * raster;
+    rechteck = { ...v, a };
+  } else {
+    // Ecke ziehen, gegenüberliegende Ecke bleibt stehen (im gedrehten Rahmen rechnen)
+    const c = Math.cos(v.a), s = Math.sin(v.a);
+    const su = griff.art.includes("l") ? -1 : 1, sv = griff.art.includes("o") ? -1 : 1;
+    const fest = [(-su * v.w) / 2, (-sv * v.h) / 2];                       // gegenüber, lokal
+    const rel = [p.x - v.cx, p.y - v.cy], neu = [rel[0] * c + rel[1] * s, -rel[0] * s + rel[1] * c];
+    const w = Math.max(10, Math.abs(neu[0] - fest[0])), h = Math.max(10, Math.abs(neu[1] - fest[1]));
+    const m = [(neu[0] + fest[0]) / 2, (neu[1] + fest[1]) / 2];
+    rechteck = { ...v, w, h, cx: v.cx + m[0] * c - m[1] * s, cy: v.cy + m[0] * s + m[1] * c };
   }
   rechteckZeigen();
 }
@@ -461,8 +704,7 @@ canvas.addEventListener("pointerup", loslassen);
 rEl.addEventListener("pointerup", loslassen);
 $("#s-ok").onclick = async () => {
   if (!rechteck) return;
-  const { x, y, w, h } = rechteck;
-  const ecken = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map(([a, b]) => aufBoden(a, b));
+  const ecken = rechteckEcken(rechteck).map(([a, b]) => aufBoden(a, b));
   if (ecken.some((v) => !v)) return;
   const poly = ecken.map(zuModell).map(([o, n]) => [Math.round(o * 100) / 100, Math.round(n * 100) / 100]);
   schnittModusSetzen(false);

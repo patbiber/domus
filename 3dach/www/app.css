@@ -51,12 +51,22 @@ main{display:grid;align-items:start;grid-template-columns:minmax(0,2fr) minmax(3
 .schnitt-rechteck i[data-ecke="ro"]{right:-8px;top:-8px;cursor:nesw-resize}
 .schnitt-rechteck i[data-ecke="lu"]{left:-8px;bottom:-8px;cursor:nesw-resize}
 .schnitt-rechteck i[data-ecke="ru"]{right:-8px;bottom:-8px;cursor:nwse-resize}
+.schnitt-rechteck b{position:absolute;left:50%;top:-34px;width:22px;height:22px;margin-left:-11px;border-radius:50%;background:#fff;
+  color:#1c2733;border:2px solid var(--sonne);font-size:14px;line-height:18px;text-align:center;cursor:grab}
+.schnitt-rechteck b::after{content:"";position:absolute;left:50%;top:20px;height:12px;border-left:2px dashed var(--sonne)}
 .schnitt-leiste{position:absolute;top:48px;left:10px;right:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#f5a623;color:#1c2733;border-radius:8px;padding:6px 10px;font-size:13px;z-index:2}
 .schnitt-leiste span{flex:1;min-width:180px}
 .schnitt-leiste button{border:0;border-radius:6px;padding:6px 12px;font-size:13px;background:#fff;cursor:pointer}
 .schnitt-leiste button.ok{background:#1a9e5a;color:#fff;font-weight:700}
 .schnitt-leiste button:disabled{opacity:.5;cursor:default}
 .knopf-wartet{font-size:13px;color:var(--leise);align-self:center}
+.mass.dach{border-color:#ffffffaa;background:#0d141cdd}
+.dach-liste{margin-top:10px;font-size:13px}
+.dach-kopf{margin-bottom:6px;line-height:1.5}
+.dach-liste table{border-collapse:collapse;font-variant-numeric:tabular-nums}
+.dach-liste th{text-align:left;color:var(--leise);font-weight:600;padding:3px 14px 3px 0;border-bottom:1px solid var(--linie)}
+.dach-liste td{padding:3px 14px 3px 0;border-bottom:1px solid var(--linie);white-space:nowrap}
+.dach-liste td i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
 .masse-liste{margin-top:10px;font-size:13px;display:grid;gap:4px}
 .masse-liste div{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .masse-liste b{font-variant-numeric:tabular-nums}

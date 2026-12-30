@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>3Dach · Drohnenfotos → 3D-Modell</title>
-<link rel="stylesheet" href="app.css?v=20261230g">
+<link rel="stylesheet" href="app.css?v=20261230i">
 <script type="importmap">
 { "imports": { "three": "/vendor/three/three.module.min.js", "three/addons/": "/vendor/three/addons/" } }
 </script>
@@ -46,9 +46,10 @@
           <span class="trenner"></span>
           <button id="w-schnitt" title="3D-Modell auf die Grundfläche zuschneiden: Rechteck von oben aufziehen">⬚ Zuschneiden</button>
           <button id="w-schnitt-weg" title="Zuschnitt aufheben (für alle)" hidden>✕ Zuschnitt</button>
+          <button id="w-dach" title="Automatisch erkannte Dachflächen und Gebäudemasse ein-/ausblenden" hidden>📐 Dachmasse</button>
         </div>
         <div id="masse-ebene" class="masse-ebene"></div>
-        <div id="schnitt-rechteck" class="schnitt-rechteck" hidden><i data-ecke="lo"></i><i data-ecke="ro"></i><i data-ecke="lu"></i><i data-ecke="ru"></i></div>
+        <div id="schnitt-rechteck" class="schnitt-rechteck" hidden><i data-ecke="lo"></i><i data-ecke="ro"></i><i data-ecke="lu"></i><i data-ecke="ru"></i><b data-drehen="1" title="Drehen (Shift = ohne 5°-Raster)">⟳</b></div>
         <div id="schnitt-leiste" class="schnitt-leiste" hidden>
           <span id="s-text"></span>
           <button id="s-ok" class="ok" disabled>✓ Zuschneiden</button>
@@ -71,6 +72,7 @@
       <div id="r-log" class="flaeche" hidden><pre id="log"></pre></div>
     </div>
     <div class="kennzahlen" id="v-zahlen"></div>
+    <div class="dach-liste" id="dach-liste" hidden></div>
     <div class="masse-liste" id="masse-liste" hidden></div>
     <div class="laden-knoepfe" id="v-laden-knoepfe"></div>
   </section>
@@ -148,6 +150,6 @@
 
 <footer class="fuss">3Dach · Demo von Biber Energy Network · <a href="https://homi.solar/datenschutz.html">Datenschutz</a></footer>
 
-<script type="module" src="app.js?v=20261230g"></script>
+<script type="module" src="app.js?v=20261230i"></script>
 </body>
 </html>
