@@ -1,0 +1,27 @@
+# 3dach-worker auf dem Render-PC (192.168.1.50, «nautilus», Benutzer claude). Wird vom NUC aus verteilt:
+#   ../worker/deploy.sh   (kopiert worker.py, Dockerfile, compose.yml und das Token per SSH, baut und startet)
+# Holt Aufträge von https://3dach.biber.solar (kein offener Port auf dem Render-PC), rechnet mit OpenDroneMap.
+services:
+  worker:
+    container_name: 3dach-worker
+    build: .
+    image: 3dach-worker
+    restart: unless-stopped
+    user: "1002:133"                     # claude : docker (Socket des Render-PC)
+    environment:
+      HOME: /tmp
+      ARBEIT: /media/paede/SamsungSSD/odm/auftraege
+      ODM_USER: "1002:1002"
+      THREADS: "10"
+      RECHNER: "Render-PC «nautilus»"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /media/paede/SamsungSSD/odm/auftraege:/media/paede/SamsungSSD/odm/auftraege   # gleicher Pfad innen/aussen
+      - ./worker-token:/secrets/worker-token:ro
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

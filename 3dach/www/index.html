@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>3Dach · Drohnenfotos → 3D-Modell</title>
+<link rel="stylesheet" href="app.css?v=20261229c">
+<script type="importmap">
+{ "imports": { "three": "/vendor/three/three.module.min.js", "three/addons/": "/vendor/three/addons/" } }
+</script>
+</head>
+<body>
+<header class="kopf">
+  <div class="marke">
+    <svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true"><path d="M4 22 20 8l16 14" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M9 20v13h22V20" fill="none" stroke="currentColor" stroke-width="3"/><path d="M14 24h12M14 28h12" stroke="#f5a623" stroke-width="2.4"/></svg>
+    <div><b>3Dach</b> <span class="demo">Demo</span><small>Drohnenfotos → 3D-Modell · Biber Energy Network</small></div>
+  </div>
+  <div class="wer"><span id="wer"></span> <button class="link" id="abmelden">Abmelden</button></div>
+</header>
+
+<main>
+  <!-- 3D-Ansicht -->
+  <section class="karte ansicht">
+    <div class="ansicht-kopf">
+      <h2 id="v-titel">3D-Ansicht</h2>
+      <div class="reiter" role="tablist">
+        <button class="aktiv" data-reiter="3d">3D</button>
+        <button data-reiter="ortho">Draufsicht</button>
+        <button data-reiter="log">Protokoll</button>
+      </div>
+    </div>
+    <div class="buehne">
+      <div id="r-3d" class="flaeche">
+        <canvas id="szene"></canvas>
+        <div class="werkzeug">
+          <button id="w-reset" title="Ansicht zurücksetzen">⟲ Zurück</button>
+          <button id="w-oben" title="Von oben">⬇ Oben</button>
+          <button id="w-dreh" title="Langsam drehen">↻ Drehen</button>
+          <button id="w-gitter" title="Drahtgitter">▦ Gitter</button>
+          <button id="w-voll" title="Vollbild">⤢ Vollbild</button>
+        </div>
+        <div class="hinweis-maus">Ziehen: drehen · Rechts/zwei Finger: verschieben · Rad/Zwicken: zoomen</div>
+        <div id="v-leer" class="leer">Noch kein fertiges Modell ausgewählt.<br><small>Fotos hochladen und rendern – oder unten einen fertigen Auftrag öffnen.</small></div>
+        <div id="v-laden" class="laden" hidden><div class="balken"><i id="v-laden-b"></i></div><span id="v-laden-t">Modell wird geladen …</span></div>
+      </div>
+      <div id="r-ortho" class="flaeche" hidden><img id="ortho" alt="Draufsicht (Orthofoto)"></div>
+      <div id="r-log" class="flaeche" hidden><pre id="log"></pre></div>
+    </div>
+    <div class="kennzahlen" id="v-zahlen"></div>
+    <div class="laden-knoepfe" id="v-laden-knoepfe"></div>
+  </section>
+
+  <!-- Neuer Auftrag -->
+  <section class="karte neu">
+    <h2>Neuer Auftrag</h2>
+    <label>Name <input id="n-name" maxlength="80" placeholder="z. B. Musterstrasse 12, Bubikon"></label>
+    <label>Qualität
+      <select id="n-qual">
+        <option value="schnell">Schnell – Vorschau, 5 cm/Pixel</option>
+        <option value="normal" selected>Normal – 3 cm/Pixel, empfohlen</option>
+        <option value="fein">Fein – 2 cm/Pixel, dauert deutlich länger</option>
+      </select>
+    </label>
+    <div id="drop" class="drop" tabindex="0">
+      <input type="file" id="n-dateien" multiple accept="image/jpeg,image/png,image/tiff,.dng">
+      <b>Fotos hierher ziehen</b> oder <u>auswählen</u>
+      <small>JPG direkt von der Drohne (mit GPS). Für ein Einfamilienhaus 60–200 Fotos, 70–80 % Überlappung.</small>
+    </div>
+    <div id="n-info" class="n-info"></div>
+    <div id="n-fort" class="fort" hidden><div class="balken"><i id="n-fort-b"></i></div><span id="n-fort-t"></span></div>
+    <button id="n-start" class="haupt" disabled>Hochladen und rendern</button>
+  </section>
+
+  <!-- Auslastung -->
+  <section class="karte system">
+    <h2>Auslastung</h2>
+    <div id="sys-render" class="rechner"></div>
+    <div id="sys-nuc" class="rechner"></div>
+  </section>
+
+  <!-- Aufträge -->
+  <section class="karte auftraege">
+    <h2>Aufträge</h2>
+    <div id="liste"></div>
+  </section>
+
+  <!-- Erklärung -->
+  <section class="karte spaeter">
+    <h2>Wie das später gedacht ist</h2>
+    <p>Diese Seite ist eine <b>Demo</b>: Fotos werden hier von Hand hochgeladen und einzeln gerechnet. Im Betrieb
+      soll das Rendern unsichtbar im Hintergrund der <b>Impulsberatung</b> im Solarcheck (mypv.biber.solar) laufen:</p>
+    <ol class="ablauf">
+      <li><b>Beim Kunden fliegen.</b> Der Berater fliegt das Dach mit der Drohne (DJI Mini 5 Pro) ab: ein Raster aus
+        30–40 m Höhe mit 70–80 % Überlappung und ein schräger Kreis ums Haus – rund 10 Minuten, 80–150 Fotos.</li>
+      <li><b>Fotos landen von selbst auf dem NUC.</b> Das Handy lädt sie mit FolderSync in den Drohnen-Eingang.
+        Über die GPS-Daten der Fotos ordnet der Solarcheck sie der richtigen Beratung zu.</li>
+      <li><b>Der Render-PC holt den Auftrag ab.</b> Er fragt den NUC regelmässig nach Arbeit (kein offener Port,
+        nichts geht in eine fremde Cloud). Ist er aus, weckt ihn der NUC per Wake-on-LAN; gerechnet wird bevorzugt
+        nachts. Zuerst entsteht die Draufsicht, danach das 3D-Modell.</li>
+      <li><b>Ergebnis in der Beratung.</b> Die Draufsicht wird zum Hintergrund für die Modulbelegung (genauer als das
+        Luftbild von swisstopo, mit Kaminen, Dachfenstern und Schatten von heute). Aus dem Höhenmodell kommen
+        Dachneigung, Ausrichtung und Hindernisse.</li>
+      <li><b>3D-Modell fürs Tablet.</b> Beim zweiten Termin dreht der Kunde sein eigenes Haus mit den geplanten
+        Modulen auf dem Tablet – und sieht, wie die Anlage aussieht, bevor jemand aufs Dach steigt.</li>
+    </ol>
+    <h3>Was noch fehlt</h3>
+    <ul>
+      <li>Automatische Übernahme aus dem Drohnen-Eingang und Anzeige im Beratungsbericht.</li>
+      <li>Module direkt auf dem 3D-Dach einzeichnen; Flächen und Neigung im Modell messen.</li>
+      <li>Wake-on-LAN und Nacht-Fenster für den Render-PC.</li>
+      <li>Für PV*SOL nur das Haus ausschneiden statt des ganzen abgeflogenen Geländes (heute: OBJ-Paket mit allem).</li>
+      <li>Eine NVIDIA-Grafikkarte (RTX, 12–16 GB) im Render-PC: heute rechnet er nur mit der CPU
+        (Ryzen 5 3600X) – ein Einfamilienhaus dauert damit etwa eine halbe Stunde, mit GPU etwa halb so lang.</li>
+      <li>Löschfristen: Fotos und Modelle werden nach Abschluss der Beratung gelöscht.</li>
+    </ul>
+    <h3>Technik</h3>
+    <p class="klein">Photogrammetrie mit <b>OpenDroneMap</b> (Open Source) im Docker-Container auf dem Render-PC
+      «nautilus» (Ubuntu 24.04, Ryzen 5 3600X, 32 GB RAM). Ablage, Anmeldung (homi-Login) und diese Seite laufen auf
+      dem NUC. Der Render-PC meldet sich alle 5 Sekunden mit seiner Auslastung, holt Fotos ab und lädt
+      Draufsicht, 3D-Modell (glTF für den Browser) und ein OBJ-Paket für PV*SOL premium zurück. Die 3D-Ansicht läuft mit three.js direkt im Browser.</p>
+  </section>
+</main>
+
+<footer class="fuss">3Dach · Demo von Biber Energy Network · <a href="https://homi.solar/datenschutz.html">Datenschutz</a></footer>
+
+<script type="module" src="app.js?v=20261229c"></script>
+</body>
+</html>

@@ -1,0 +1,4 @@
+# 3dach-gltf: gltf-transform verkleinert das ODM-Modell für den Browser (Texturen WebP ≤ 4096 px, Netz meshopt)
+FROM node:22-slim
+RUN npm install -g @gltf-transform/cli@4
+ENTRYPOINT ["gltf-transform"]

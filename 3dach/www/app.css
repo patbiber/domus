@@ -1,0 +1,111 @@
+[hidden]{display:none!important}
+:root{--bg:#f3f5f8;--karte:#fff;--text:#1c2733;--leise:#667585;--linie:#e1e6ec;--akzent:#1f6feb;--sonne:#f5a623;
+  --gut:#1a9e5a;--warn:#d98e04;--schlecht:#d1453b;--r:12px}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
+h2{font-size:17px;margin:0 0 12px}
+h3{font-size:15px;margin:18px 0 6px}
+button{font:inherit;cursor:pointer}
+.kopf{display:flex;justify-content:space-between;align-items:center;padding:12px 22px;background:#14202d;color:#fff}
+.marke{display:flex;gap:10px;align-items:center}
+.marke b{font-size:20px}
+.marke small{display:block;color:#a8b6c4;font-size:12px}
+.demo{background:var(--sonne);color:#14202d;font-size:11px;font-weight:700;padding:1px 7px;border-radius:9px;vertical-align:3px}
+.wer{font-size:13px;color:#c9d4de}
+.link{background:none;border:0;color:#8fbaff;text-decoration:underline;padding:0 0 0 6px}
+main{display:grid;align-items:start;grid-template-columns:minmax(0,2fr) minmax(300px,1fr);gap:16px;padding:16px 22px;max-width:1500px;margin:auto}
+.karte{background:var(--karte);border:1px solid var(--linie);border-radius:var(--r);padding:16px}
+.ansicht{grid-column:1;grid-row:1 / span 2;display:flex;flex-direction:column;align-self:stretch}
+.neu{grid-column:2;grid-row:1}
+.system{grid-column:2;grid-row:2}
+.auftraege{grid-column:1}
+.spaeter{grid-column:2}
+@media (max-width:980px){main{grid-template-columns:1fr}.ansicht,.neu,.system,.auftraege,.spaeter{grid-column:1;grid-row:auto}}
+
+/* 3D */
+.ansicht-kopf{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.ansicht-kopf h2{margin:0}
+.reiter{display:flex;background:var(--bg);border-radius:9px;padding:3px}
+.reiter button{border:0;background:none;padding:5px 12px;border-radius:7px;color:var(--leise)}
+.reiter button.aktiv{background:#fff;color:var(--text);box-shadow:0 1px 3px #0002}
+.buehne{position:relative;margin-top:12px;flex:1;min-height:520px;border-radius:10px;overflow:hidden;background:#0d141c}
+.flaeche{position:absolute;inset:0}
+#szene{width:100%;height:100%;display:block;touch-action:none}
+.werkzeug{position:absolute;top:10px;left:10px;display:flex;gap:6px;flex-wrap:wrap}
+.werkzeug button{background:#ffffffe6;border:0;border-radius:7px;padding:5px 9px;font-size:13px}
+.werkzeug button.an{background:var(--sonne)}
+.hinweis-maus{position:absolute;bottom:8px;left:10px;color:#ffffff99;font-size:12px;pointer-events:none}
+.leer{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#cfd8e2;text-align:center;gap:6px}
+.leer small{color:#8a99a8}
+.laden{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(340px,80%);color:#fff;text-align:center;font-size:13px}
+.laden .balken{margin-bottom:8px}
+#r-ortho{overflow:auto;background:#0d141c}
+#ortho{max-width:100%;display:block;margin:auto}
+#r-log{overflow:auto;background:#0d141c}
+#log{margin:0;padding:12px;color:#b9f6ca;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap}
+.kennzahlen{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:10px;font-size:13px;color:var(--leise)}
+.kennzahlen b{color:var(--text)}
+
+/* Formular */
+label{display:block;font-size:13px;color:var(--leise);margin-bottom:10px}
+input,select{display:block;width:100%;margin-top:4px;padding:8px 10px;border:1px solid var(--linie);border-radius:8px;font:inherit;color:var(--text);background:#fff}
+.drop{position:relative;border:2px dashed #b8c4d0;border-radius:10px;padding:20px 14px;text-align:center;color:var(--leise);transition:.15s}
+.drop input{position:absolute;inset:0;opacity:0;cursor:pointer;margin:0}
+.drop small{display:block;margin-top:6px;font-size:12px}
+.drop.ueber{border-color:var(--akzent);background:#eef4ff}
+.n-info{font-size:13px;margin:8px 0;color:var(--leise);min-height:18px}
+.n-info .warn{color:var(--warn)}
+.haupt{width:100%;margin-top:6px;background:var(--akzent);color:#fff;border:0;border-radius:9px;padding:10px;font-weight:600}
+.haupt:disabled{background:#a9bad0;cursor:default}
+.fort{font-size:12px;color:var(--leise);margin:8px 0}
+.balken{height:8px;background:#e6ebf0;border-radius:5px;overflow:hidden}
+.balken i{display:block;height:100%;width:0;background:var(--akzent);transition:width .4s}
+.laden .balken{background:#ffffff33}
+
+/* Auslastung */
+.rechner{border-top:1px solid var(--linie);padding:10px 0 4px}
+.rechner:first-of-type{border-top:0;padding-top:0}
+.r-kopf{display:flex;justify-content:space-between;align-items:center;font-weight:600;font-size:14px}
+.punkt{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:var(--schlecht)}
+.punkt.an{background:var(--gut);box-shadow:0 0 0 3px #1a9e5a33}
+.r-sub{font-size:12px;color:var(--leise);font-weight:400}
+.mess{display:grid;grid-template-columns:62px 1fr 64px;align-items:center;gap:8px;font-size:12px;margin:6px 0;color:var(--leise)}
+.mess span:last-child{text-align:right;color:var(--text);font-variant-numeric:tabular-nums}
+.mess .balken i{transition:width .8s}
+.spark{width:100%;height:46px;display:block;margin:6px 0 2px}
+.kerne{display:flex;gap:2px;height:26px;align-items:flex-end;margin:4px 0 6px}
+.kerne i{flex:1;background:var(--akzent);border-radius:2px 2px 0 0;min-height:2px;transition:height .8s}
+.r-info{font-size:12px;color:var(--leise);display:flex;flex-wrap:wrap;gap:4px 14px}
+.r-info b{color:var(--text);font-weight:600}
+
+/* Aufträge */
+.auftrag{display:grid;grid-template-columns:1fr auto;gap:4px 12px;padding:12px 0;border-top:1px solid var(--linie)}
+.auftrag:first-child{border-top:0}
+.auftrag.gewaehlt{background:linear-gradient(90deg,#fff7e6,transparent);margin:0 -16px;padding:12px 16px}
+.a-name{font-weight:600}
+.a-meta{font-size:12px;color:var(--leise)}
+.a-schritt{grid-column:1 / -1;font-size:12px;color:var(--leise)}
+.a-knoepfe{display:flex;gap:6px;align-items:start;flex-wrap:wrap;justify-content:flex-end}
+.a-knoepfe button{border:1px solid var(--linie);background:#fff;border-radius:7px;padding:4px 10px;font-size:13px}
+.a-knoepfe button.ansehen{background:var(--akzent);color:#fff;border-color:var(--akzent)}
+.a-balken{grid-column:1 / -1}
+.status{font-size:11px;font-weight:700;padding:1px 8px;border-radius:9px;margin-left:6px;vertical-align:1px;text-transform:uppercase;letter-spacing:.03em}
+.s-neu{background:#e8edf3;color:#556}
+.s-wartet{background:#fff1d6;color:#8a5a00}
+.s-laeuft{background:#dfeaff;color:#1b4fb5}
+.s-fertig{background:#dcf3e6;color:#13703f}
+.s-fehler,.s-abgebrochen{background:#fde3e1;color:#a5281f}
+.leer-liste{color:var(--leise);font-size:14px}
+
+/* Erklärung */
+.spaeter p,.spaeter li{font-size:14px}
+.ablauf{padding-left:20px}
+.ablauf li{margin-bottom:8px}
+.spaeter ul{padding-left:20px}
+.klein{font-size:13px!important;color:var(--leise)}
+.fuss{text-align:center;font-size:12px;color:var(--leise);padding:10px 0 24px}
+.fuss a{color:var(--leise)}
+.laden-knoepfe{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.laden-knoepfe a{font-size:13px;text-decoration:none;border:1px solid var(--linie);border-radius:8px;padding:6px 11px;color:var(--text);background:#fff}
+.laden-knoepfe a.pvsol{background:var(--sonne);border-color:var(--sonne);font-weight:600}
+.laden-knoepfe small{color:var(--leise)}

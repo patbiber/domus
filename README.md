@@ -20,6 +20,7 @@ Jeder Dienst hat einen eigenen Ordner mit eigener `compose.yml`:
 | `energy/` | https://homi.solar (früher energy.biber.solar): homi-Verkaufsseite mit simulierter Live-Demo, KI-Demo und Anfrageformular | läuft (seit 05.10.2026) |
 | `training/` | https://training.biber.solar: MkDocs-Material-Seite aus github.com/patbiber/solartech (Build bei neuem Commit, nginx-Container) | läuft (seit 03.10.2026) |
 | `mypv/` | https://mypv.biber.solar (Vorschau https://test.mypv.biber.solar, Container `mypv-test`): Solarcheck – Seite seit 22.12.2026 im Repo biber-solar (Ordner `mypv/`, Freigabe wie biber.solar), hier Backend, nginx, Daten; Adresse eingeben, Dach- und Gebäudedaten (Sonnendach.ch, GWR) direkt im Browser über api3.geo.admin.ch (statisch, nginx-Container); seit 22.12.2026 Impulsberatung mit Ablage auf dem NUC (`mypv-api`, Anmeldung homi-login) | Test (seit 13.12.2026) |
+| `3dach/` | https://3dach.biber.solar: Demo «Drohnenfotos → 3D-Dach» – Fotos hochladen, Auftrag, Status, Auslastung, 3D-Ansicht (three.js); gerechnet mit OpenDroneMap auf dem Render-PC 192.168.1.50 (`3dach/worker`), Anmeldung homi-login (Instanz `3dach`) | Demo (seit 29.12.2026) |
 | `shine/` | https://shine.biber.solar: Konzeptseite «Shine» (Mineral-Sonnenfluid SPF 50, als Konzept markiert, kein Verkauf, noindex), DE + `/en/`, statisch in `shine/www/` (nginx-Container `shine`, nur über den Proxy) | läuft (seit 16.12.2026) |
 | `biber-solar-test/` | Vorschau https://test.biber.solar = Arbeitskopie von biber-solar (Änderungen ansehen, dann pushen) | läuft |
 | `system/` | Neustart-Bericht, wöchentliches Docker-Image-Update mit Prüfung und Zurückrollen, Überwachung der öffentlichen IP (systemd-User-Dienste) | läuft |
@@ -1011,6 +1012,43 @@ cd ~/domus/mypv && docker compose up -d
 docker exec nginx nginx -t && docker exec nginx nginx -s reload
 ln -sf ~/domus/mypv/mypv-strompreise.{service,timer} ~/.config/systemd/user/
 systemctl --user daemon-reload && systemctl --user enable --now mypv-strompreise.timer && python3 ~/domus/mypv/strompreise.py
+```
+
+### Demo 3Dach: Drohnenfotos → 3D-Modell (`3dach/`)
+
+https://3dach.biber.solar (seit 29.12.2026): Fotos von Hand hochladen, rendern lassen, Status, Protokoll und Auslastung
+(Render-PC und NUC) sehen, danach das texturierte 3D-Modell im Browser drehen (three.js r170 selbst gehostet unter
+`3dach/www/vendor/three/`) und die Draufsicht (Orthofoto) ansehen. Die Seite erklärt auch, wie es später in die
+Impulsberatung des Solarchecks einfliessen soll.
+
+- **NUC:** Container `3dach-api` (`3dach/api/server.py`, nur Python-Standardbibliothek, read-only, Benutzer 1000, nur
+  im Netz `proxy_default`) liefert die Seite aus `3dach/www/` und die API. Aufträge in `3dach/daten/auftraege/<id>/`
+  (`auftrag.json`, `bilder/`, `ergebnis/` mit `modell.glb`, `ortho.jpg`, `stats.json`; nicht im Repo, von Hand löschen
+  bzw. über die Seite). Proxy `proxy/conf.d/3dach.biber.solar.conf`: alles nur mit homi-login-Sitzung der Instanz
+  `3dach` (`login/data/instanzen/3dach.json`, heute nur Patrick; Anmeldung mit Code per Mail oder Passkey, **kein
+  Passwort**); Fotos bis 100 MB je Datei. Ausnahme `/api/worker/` mit Token (`3dach/secrets/worker-token`, 600, nicht
+  im Repo), Ergebnisse bis 1.5 GB.
+- **Render-PC** 192.168.1.50 («nautilus», Patricks Desktop; Ubuntu 24.04, Ryzen 5 3600X, 32 GB, AMD Radeon PRO
+  WX 2100 → kein CUDA, ODM rechnet auf der CPU). Zugang vom NUC `ssh renderpc` (Benutzer `claude`, Gruppe `docker`,
+  kein sudo; ufw lässt SSH nur von 192.168.1.20 zu). Container `3dach-worker` (`3dach/worker/`, Image aus `docker:27-cli`
+  + Python, `restart: unless-stopped`) schickt alle 5 s einen Puls mit Auslastung (CPU je Thread, RAM, Platz,
+  Temperaturen, GPU aus `/proc` und `/sys` des Rechners) an `/api/worker/puls` und bekommt dort wartende Aufträge.
+  Er holt die Fotos, startet `opendronemap/odm` als Geschwister-Container über den Docker-Socket (`--cpu-shares 512`,
+  `--max-concurrency 10` – der PC bleibt bedienbar), meldet Schritt und Fortschritt aus dem ODM-Log, lädt GLB,
+  Orthofoto (JPEG 3000 px) und `stats.json` hoch und löscht den Arbeitsordner (bei Fehlern bleibt er zur Fehlersuche).
+  Arbeitsordner `/media/paede/SamsungSSD/odm/auftraege` (gleicher Pfad im Worker und für ODM; ACL `x` für `claude` auf
+  `/media/paede` und `/media/paede/SamsungSSD`), Probelauf in `.../odm/projekte/beispiel`. Kein Port offen.
+  Verteilen/Neustarten vom NUC aus: `3dach/worker/deploy.sh`.
+- **Qualität:** schnell (5 cm/px, mesh 150k), normal (3 cm/px, 300k), fein (2 cm/px, 600k, pc-quality high); immer
+  `--dsm --gltf --skip-report --optimize-disk-space`; danach verkleinert `gltf-transform optimize` (Image `3dach-gltf`, `worker/Dockerfile.gltf`) das Modell: Texturen WebP ≤ 4096 px, Netz meshopt (Decoder `vendor/three/addons/libs/meshopt_decoder.module.js`). Nicht `--texturing-single-material`: dabei löscht ODM das GLB, und die Einzeltextur wird über 20 000 px gross. Probelauf 77 Fotos (Datensatz
+  odm_data_aukerman): rund 28 min.
+- Fällt der Render-PC während eines Auftrags weg, reiht die API den Auftrag beim nächsten Puls neu ein.
+
+Einrichten:
+```bash
+cd ~/domus/3dach && docker compose up -d
+docker exec nginx nginx -t && docker exec nginx nginx -s reload
+~/domus/3dach/worker/deploy.sh      # Worker auf dem Render-PC
 ```
 
 ### Kurzfilm «Ein Tag mit homi» (`film/`)

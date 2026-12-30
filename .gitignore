@@ -81,3 +81,6 @@ mypv/beratungen/
 mypv/eingang.yaml
 mypv/api/pakete/
 mypv/dsm-cache/
+
+# 3dach.biber.solar: hochgeladene Drohnenfotos und Render-Ergebnisse (Dienst-Daten)
+3dach/daten/

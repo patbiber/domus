@@ -1,0 +1,32 @@
+# https://3dach.biber.solar: Demo «Drohnenfotos → 3D-Dach» (seit 29.12.2026). Fotos hochladen, Auftrag starten, Status
+# und Auslastung sehen, danach das 3D-Modell im Browser drehen. Nur mit Anmeldung über homi-login (Instanz «3dach»).
+# Gerechnet wird auf dem Render-PC (192.168.1.50): dort holt worker/ die Aufträge selbst ab (Token secrets/worker-token).
+# Kein eigener Port: erreichbar nur über den Proxy (nginx in proxy/) im Netz proxy_default.
+services:
+  api:
+    container_name: 3dach-api
+    image: python:3.13-alpine
+    restart: unless-stopped
+    env_file: ../.env
+    user: "1000:1000"
+    command: python -u /app/server.py
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    volumes:
+      - ./api/server.py:/app/server.py:ro
+      - ./www:/www:ro
+      - ./daten:/data                       # Aufträge: Fotos und Ergebnisse (nicht im Repo)
+      - ./secrets/worker-token:/secrets/worker-token:ro
+    networks:
+      - proxy_default
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  proxy_default:
+    external: true
