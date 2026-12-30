@@ -190,6 +190,7 @@ def rechnen(a):
                 json.dump(a["grenze"], f)
             grenze = ["--boundary", f"/datasets/{aid}/grenze.geojson"]
         befehl = ["docker", "run", "--rm", "--name", f"odm-{aid}", "--cpu-shares", "512", "--user", ODM_USER,
+                  "-w", f"/datasets/{aid}",   # PoissonRecon schreibt Zwischendateien ins aktuelle Verzeichnis (/code: kein Schreibrecht)
                   "-v", f"{ARBEIT}:/datasets", IMAGE, "--project-path", "/datasets", aid,
                   "--max-concurrency", THREADS, "--dsm", "--gltf", "--skip-report",
                   "--optimize-disk-space"] + grenze + QUALITAET.get(a.get("qualitaet"), QUALITAET["normal"])
