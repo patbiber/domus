@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>3Dach · Drohnenfotos → 3D-Modell</title>
-<link rel="stylesheet" href="app.css?v=20261230d">
+<link rel="stylesheet" href="app.css?v=20261230g">
 <script type="importmap">
 { "imports": { "three": "/vendor/three/three.module.min.js", "three/addons/": "/vendor/three/addons/" } }
 </script>
@@ -42,9 +42,18 @@
           <span class="trenner"></span>
           <button id="w-strecke" title="Strecke messen: zwei Punkte anklicken">↔ Strecke</button>
           <button id="w-flaeche" title="Dachfläche messen: Ecken anklicken, mit Klick auf den ersten Punkt (oder Doppelklick) schliessen">◇ Dachfläche</button>
-          <button id="w-masse-weg" title="Alle Masse entfernen" hidden>✕ Masse</button>
+          <button id="w-masse-weg" title="Alle Masse entfernen" hidden>✕ Alle Masse</button>
+          <span class="trenner"></span>
+          <button id="w-schnitt" title="3D-Modell auf die Grundfläche zuschneiden: Rechteck von oben aufziehen">⬚ Zuschneiden</button>
+          <button id="w-schnitt-weg" title="Zuschnitt aufheben (für alle)" hidden>✕ Zuschnitt</button>
         </div>
         <div id="masse-ebene" class="masse-ebene"></div>
+        <div id="schnitt-rechteck" class="schnitt-rechteck" hidden><i data-ecke="lo"></i><i data-ecke="ro"></i><i data-ecke="lu"></i><i data-ecke="ru"></i></div>
+        <div id="schnitt-leiste" class="schnitt-leiste" hidden>
+          <span id="s-text"></span>
+          <button id="s-ok" class="ok" disabled>✓ Zuschneiden</button>
+          <button id="s-abbrechen">Abbrechen</button>
+        </div>
         <div id="mess-hinweis" class="mess-hinweis" hidden></div>
         <div class="hinweis-maus">Ziehen: drehen · Rechts/zwei Finger: verschieben · Rad/Zwicken: zoomen</div>
         <div id="v-leer" class="leer">Noch kein fertiges Modell ausgewählt.<br><small>Fotos hochladen und rendern – oder unten einen fertigen Auftrag öffnen.</small></div>
@@ -139,6 +148,6 @@
 
 <footer class="fuss">3Dach · Demo von Biber Energy Network · <a href="https://homi.solar/datenschutz.html">Datenschutz</a></footer>
 
-<script type="module" src="app.js?v=20261230d"></script>
+<script type="module" src="app.js?v=20261230g"></script>
 </body>
 </html>

@@ -70,6 +70,7 @@ function modellLaden(a) {
   if (geladen === a.id) return;
   geladen = a.id;
   masseLoeschen();
+  schnittWelt = null; angewandt = "null"; zuletztStand = null;
   if (modell) { szene.remove(modell); modell.traverse((o) => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose?.(); }); modell = null; }
   $("#v-leer").hidden = true;
   $("#v-laden").hidden = false;
@@ -96,9 +97,11 @@ function modellLaden(a) {
     box = new THREE.Box3().setFromObject(obj);
     const mitte = box.getCenter(new THREE.Vector3());
     obj.position.sub(mitte);
+    versatz = obj.position.clone();
     const huelle = new THREE.Group(); huelle.add(obj);
     szene.add(huelle);
     modell = huelle;
+    schnittAnwenden(a.zuschnitt || null);
     const g = box.getSize(new THREE.Vector3());
     radius = Math.max(g.x, g.z) * 0.6 || 50;
     ansicht(false);
@@ -134,11 +137,17 @@ function linie(punkte, farbe, geschlossen = false) {
   const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: farbe, depthTest: false, transparent: true }));
   l.renderOrder = 9; szene.add(l); return l;
 }
-function etikett(html, pos, klasse = "") {
+function etikett(html, pos, klasse = "", loeschbar = false) {
   const el = document.createElement("div");
-  el.className = "mass " + klasse; el.innerHTML = html; ebene.append(el);
+  el.className = "mass " + klasse; el.innerHTML = html + (loeschbar ? '<button class="weg" title="Dieses Mass löschen">✕</button>' : "");
+  ebene.append(el);
   return { el, pos: pos.clone() };
 }
+ebene.addEventListener("click", (e) => {
+  if (!e.target.classList.contains("weg")) return;
+  const i = masse.findIndex((x) => x.etiketten.some((t) => t.el.contains(e.target)));
+  if (i >= 0) { const [x] = masse.splice(i, 1); entsorgen(x.objekte, x.etiketten); masseListe(); }
+});
 function entsorgen(objekte, etiketten) {
   objekte.forEach((o) => { szene.remove(o); o.geometry?.dispose(); o.material?.dispose(); });
   etiketten.forEach((e) => e.el.remove());
@@ -166,7 +175,7 @@ function streckeFertig(a, b) {
   const d = a.distanceTo(b), dh = Math.abs(b.y - a.y), dw = Math.hypot(b.x - a.x, b.z - a.z);
   const objekte = [kugel(a, FARBE_STRECKE), kugel(b, FARBE_STRECKE), linie([a, b], FARBE_STRECKE)];
   const mitte = a.clone().add(b).multiplyScalar(0.5);
-  const etiketten = [etikett(`<b>${m(d)} m</b><small>waagrecht ${m(dw)} m · Höhe ${m(dh)} m</small>`, mitte)];
+  const etiketten = [etikett(`<b>${m(d)} m</b><small>waagrecht ${m(dw)} m · Höhe ${m(dh)} m</small>`, mitte, "", true)];
   masse.push({ art: "strecke", punkte: [a, b], objekte, etiketten, text: `Strecke <b>${m(d)} m</b> (waagrecht ${m(dw)} m, Höhenunterschied ${m(dh)} m)` });
   masseListe();
 }
@@ -180,7 +189,7 @@ function flaecheFertig(p) {
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   const fl = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: FARBE_FLAECHE, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthTest: false }));
   fl.renderOrder = 8; szene.add(fl); objekte.push(fl);
-  const etiketten = [etikett(`<b>${m(r.flaeche, 1)} m²</b><small>Neigung ${m(r.neigung, 0)}° · ${richtung(r.azimut)} (${m(r.azimut, 0)}°)</small>`, r.mitte, "mass-flaeche")];
+  const etiketten = [etikett(`<b>${m(r.flaeche, 1)} m²</b><small>Neigung ${m(r.neigung, 0)}° · ${richtung(r.azimut)} (${m(r.azimut, 0)}°)</small>`, r.mitte, "mass-flaeche", true)];
   p.forEach((a, i) => { const b = p[(i + 1) % p.length]; etiketten.push(etikett(`${m(a.distanceTo(b))} m`, a.clone().add(b).multiplyScalar(0.5), "kante")); });
   masse.push({ art: "flaeche", punkte: p, objekte, etiketten,
     text: `Dachfläche <b>${m(r.flaeche, 1)} m²</b> · Neigung <b>${m(r.neigung, 0)}°</b> · Ausrichtung <b>${richtung(r.azimut)} ${m(r.azimut, 0)}°</b> (0° = Nord, 180° = Süd) · Grundriss ${m(r.grundriss, 1)} m² · Kanten ${p.map((a, i) => m(a.distanceTo(p[(i + 1) % p.length]))).join(" / ")} m` });
@@ -202,7 +211,7 @@ function masseListe() {
   const el = $("#masse-liste");
   el.hidden = !masse.length;
   $("#w-masse-weg").hidden = !masse.length;
-  el.innerHTML = masse.map((x, i) => `<div><span>${x.text}</span><button data-weg="${i}" title="Entfernen">✕</button></div>`).join("");
+  el.innerHTML = masse.map((x, i) => `<div><span>${x.text}</span><button data-weg="${i}" title="Dieses Mass löschen">✕ löschen</button></div>`).join("");
 }
 $("#masse-liste").onclick = (e) => {
   const i = e.target.dataset?.weg; if (i == null) return;
@@ -240,7 +249,7 @@ function treffer(e) {
   if (!modell) return null;
   const r = canvas.getBoundingClientRect();
   strahl.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), kamera);
-  return strahl.intersectObject(modell, true)[0]?.point || null;
+  return strahl.intersectObject(modell, true).find((h) => imSchnitt(h.point))?.point || null;
 }
 function bildschirm(p) {
   const v = p.clone().project(kamera);
@@ -328,12 +337,162 @@ $("#o-laden").onclick = () => {
 };
 orthoBild.addEventListener("load", () => { auswahl = null; auswahlZeigen(); });
 
+// ---------------- 3D-Modell auf die Grundfläche zuschneiden ----------------
+// Gespeichert wird das Polygon in Modell-Koordinaten (Ost, Nord in Metern, wie modell.obj) – für alle sichtbar; der
+// Server schneidet daraus im Hintergrund das PV*SOL-Paket zu. Im Browser: Clipping-Ebenen (Polygon ist konvex).
+renderer.localClippingEnabled = true;
+let schnittModus = false, schnittStart = null, schnittWelt = null, versatz = new THREE.Vector3();
+const zuWelt = ([o, n]) => new THREE.Vector3(o + versatz.x, 0, -n + versatz.z);
+const zuModell = (v) => [v.x - versatz.x, -(v.z - versatz.z)];
+function imSchnitt(p) {
+  if (!schnittWelt) return true;
+  let drin = false;
+  for (let i = 0, j = schnittWelt.length - 1; i < schnittWelt.length; j = i++) {
+    const a = schnittWelt[i], b = schnittWelt[j];
+    if ((a.z > p.z) !== (b.z > p.z) && p.x < ((b.x - a.x) * (p.z - a.z)) / (b.z - a.z) + a.x) drin = !drin;
+  }
+  return drin;
+}
+let angewandt = "null", schnittSpeichert = false;
+function schnittAnwenden(poly) {
+  angewandt = JSON.stringify(poly || null);
+  schnittWelt = poly ? poly.map(zuWelt) : null;
+  let ebenen = [];
+  if (schnittWelt) {
+    const mitte = schnittWelt.reduce((s, q) => s.add(q), new THREE.Vector3()).divideScalar(schnittWelt.length);
+    ebenen = schnittWelt.map((a, i) => {
+      const b = schnittWelt[(i + 1) % schnittWelt.length];
+      const n = new THREE.Vector3(-(b.z - a.z), 0, b.x - a.x).normalize();
+      const e = new THREE.Plane().setFromNormalAndCoplanarPoint(n, a);
+      if (e.distanceToPoint(mitte) < 0) e.negate();            // Normale nach innen: aussen wird weggeschnitten
+      return e;
+    });
+  }
+  modell?.traverse((o) => { if (o.isMesh) { o.material.clippingPlanes = ebenen; o.material.needsUpdate = true; } });
+  $("#w-schnitt-weg").hidden = !schnittWelt;
+  $("#w-schnitt").textContent = schnittWelt ? "⬚ Zuschnitt ändern" : "⬚ Zuschneiden";
+}
+// Ablauf: «Zuschneiden» → von oben ein Rechteck aufziehen → verschieben (innen ziehen) und an den Ecken anpassen →
+// «✓ Zuschneiden» übernimmt (für alle), «Abbrechen» verwirft. Ein bestehender Zuschnitt erscheint als Startrechteck.
+let rechteck = null, griff = null;                       // rechteck in Bildschirm-Pixeln {x, y, w, h}
+const rEl = $("#schnitt-rechteck");
+function rechteckZeigen() {
+  rEl.hidden = !rechteck;
+  if (rechteck) Object.assign(rEl.style, { left: rechteck.x + "px", top: rechteck.y + "px", width: rechteck.w + "px", height: rechteck.h + "px" });
+  $("#s-ok").disabled = !rechteck;
+  $("#s-text").textContent = rechteck ? "Rechteck verschieben oder an den Ecken anpassen, dann übernehmen" : "Von oben: Rechteck um das Haus aufziehen";
+}
+function schnittModusSetzen(an) {
+  schnittModus = an;
+  if (an && messModus) modusSetzen(messModus);
+  $("#w-schnitt").classList.toggle("an", an);
+  steuerung.enabled = !an;
+  canvas.style.cursor = an ? "crosshair" : "";
+  $("#schnitt-leiste").hidden = !an;
+  rechteck = null; griff = null;
+  if (an) {
+    ansicht(true); steuerung.update();
+    if (schnittWelt) {                                       // bestehenden Zuschnitt als Startrechteck
+      const pts = schnittWelt.map((v) => bildschirm(new THREE.Vector3(v.x, 0, v.z)));
+      const xs = pts.map((q) => q.x), ys = pts.map((q) => q.y);
+      rechteck = { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+    }
+    // beim Bearbeiten das ganze Gelände zeigen, damit man das Rechteck sinnvoll verschieben kann
+    modell?.traverse((o) => { if (o.isMesh) { o.material.clippingPlanes = []; o.material.needsUpdate = true; } });
+  } else if (modell) schnittAnwenden(JSON.parse(angewandt));   // Abbrechen: bisherigen Zuschnitt wieder zeigen
+  rechteckZeigen();
+}
+$("#w-schnitt").onclick = () => schnittModusSetzen(!schnittModus);
+$("#s-abbrechen").onclick = () => schnittModusSetzen(false);
+$("#w-schnitt-weg").onclick = async () => {
+  if (!confirm("Zuschnitt für dieses Modell aufheben (für alle)?")) return;
+  await api(`/api/auftraege/${gewaehlt}/zuschnitt`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ polygon: null }) });
+  schnittAnwenden(null); ladeAuftraege();
+};
+addEventListener("keydown", (e) => {
+  if (!schnittModus) return;
+  if (e.key === "Escape") schnittModusSetzen(false);
+  if (e.key === "Enter" && rechteck) $("#s-ok").click();
+});
+const bodenEbene = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+function aufBoden(x, y) {
+  const r = canvas.getBoundingClientRect();
+  strahl.setFromCamera(new THREE.Vector2((x / r.width) * 2 - 1, -(y / r.height) * 2 + 1), kamera);
+  return strahl.ray.intersectPlane(bodenEbene, new THREE.Vector3());
+}
+const lokal = (e) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+// neues Rechteck auf der Fläche aufziehen
+canvas.addEventListener("pointerdown", (e) => {
+  if (!schnittModus || e.button !== 0) return;
+  const p = lokal(e);
+  griff = { art: "neu", start: p };
+  rechteck = { x: p.x, y: p.y, w: 0, h: 0 };
+  canvas.setPointerCapture(e.pointerId);
+});
+// bestehendes Rechteck: innen = verschieben, Ecke = Grösse
+rEl.addEventListener("pointerdown", (e) => {
+  if (!schnittModus || !rechteck) return;
+  e.stopPropagation(); e.preventDefault();
+  griff = { art: e.target.dataset.ecke || "schieben", start: lokal(e), vorher: { ...rechteck } };
+  rEl.setPointerCapture(e.pointerId);
+});
+function ziehen(e) {
+  if (!schnittModus || !griff) return;
+  const p = lokal(e), d = { x: p.x - griff.start.x, y: p.y - griff.start.y }, v = griff.vorher;
+  if (griff.art === "neu") rechteck = { x: Math.min(p.x, griff.start.x), y: Math.min(p.y, griff.start.y), w: Math.abs(d.x), h: Math.abs(d.y) };
+  else if (griff.art === "schieben") rechteck = { ...v, x: v.x + d.x, y: v.y + d.y };
+  else {
+    let x1 = v.x, y1 = v.y, x2 = v.x + v.w, y2 = v.y + v.h;
+    if (griff.art.includes("l")) x1 += d.x; else x2 += d.x;
+    if (griff.art.includes("o")) y1 += d.y; else y2 += d.y;
+    rechteck = { x: Math.min(x1, x2), y: Math.min(y1, y2), w: Math.abs(x2 - x1), h: Math.abs(y2 - y1) };
+  }
+  rechteckZeigen();
+}
+canvas.addEventListener("pointermove", ziehen);
+rEl.addEventListener("pointermove", ziehen);
+function loslassen() {
+  if (!griff) return;
+  griff = null;
+  if (rechteck && (rechteck.w < 10 || rechteck.h < 10)) rechteck = null;
+  rechteckZeigen();
+}
+canvas.addEventListener("pointerup", loslassen);
+rEl.addEventListener("pointerup", loslassen);
+$("#s-ok").onclick = async () => {
+  if (!rechteck) return;
+  const { x, y, w, h } = rechteck;
+  const ecken = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map(([a, b]) => aufBoden(a, b));
+  if (ecken.some((v) => !v)) return;
+  const poly = ecken.map(zuModell).map(([o, n]) => [Math.round(o * 100) / 100, Math.round(n * 100) / 100]);
+  schnittModusSetzen(false);
+  schnittAnwenden(poly);
+  schnittSpeichert = true;
+  try {
+    await api(`/api/auftraege/${gewaehlt}/zuschnitt`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ polygon: poly }) });
+  } catch (err) { alert("Zuschnitt nicht gespeichert: " + err.message); }
+  schnittSpeichert = false;
+  ladeAuftraege();
+};
+
 // Reiter 3D / Draufsicht / Protokoll
 document.querySelectorAll(".reiter button").forEach((b) => b.onclick = () => {
   document.querySelectorAll(".reiter button").forEach((x) => x.classList.toggle("aktiv", x === b));
   for (const r of ["3d", "ortho", "log"]) $("#r-" + r).hidden = r !== b.dataset.reiter;
 });
 
+function zeigenKnoepfe(a) {
+  const e = a.ergebnis || {}, mbx = (n) => `<small>${(e[n] / 1e6).toFixed(0)} MB</small>`;
+  const url = (n) => `/api/auftraege/${a.id}/ergebnis/${n}?laden=1`;
+  $("#v-laden-knoepfe").innerHTML = [
+    e["pvsol-zuschnitt.zip"] ? `<a class="pvsol" href="${url("pvsol-zuschnitt.zip")}" title="Nur die zugeschnittene Grundfläche${a.zuschnitt_info ? " – " + esc(a.zuschnitt_info) : ""}">⬇ PV*SOL, zugeschnitten ${mbx("pvsol-zuschnitt.zip")}</a>`
+      : a.zuschnitt_status === "rechnet" ? `<span class="knopf-wartet">PV*SOL-Zuschnitt wird erstellt …</span>`
+      : a.zuschnitt_status === "fehler" ? `<span class="knopf-wartet">Zuschnitt fehlgeschlagen: ${esc(a.zuschnitt_info || "")}</span>` : "",
+    e["pvsol.zip"] ? `<a class="${e["pvsol-zuschnitt.zip"] ? "" : "pvsol"}" href="${url("pvsol.zip")}" title="OBJ + MTL + JPG-Texturen, Meter, Z oben – für PV*SOL premium, SketchUp, Blender">⬇ ${e["pvsol-zuschnitt.zip"] ? "PV*SOL, ganzes Gelände" : "Für PV*SOL (OBJ, ZIP)"} ${mbx("pvsol.zip")}</a>` : "",
+    e["modell.glb"] ? `<a href="${url("modell.glb")}" title="glTF binär (meshopt, WebP) – Browser, Blender, three.js">⬇ 3D-Modell (GLB) ${mbx("modell.glb")}</a>` : "",
+    e["ortho.jpg"] ? `<a href="${url("ortho.jpg")}">⬇ Draufsicht (JPG) ${mbx("ortho.jpg")}</a>` : "",
+  ].join("");
+}
 async function zeigen(a) {
   gewaehlt = a.id;
   $("#v-titel").textContent = a.name;
@@ -341,13 +500,7 @@ async function zeigen(a) {
   if (a.dauer) z.push(`<span>Rechenzeit <b>${dauer(a.dauer)}</b></span>`);
   if (a.ergebnis?.["modell.glb"]) z.push(`<span>3D-Modell <b>${(a.ergebnis["modell.glb"] / 1e6).toFixed(0)} MB</b></span>`);
   $("#v-zahlen").innerHTML = z.join("");
-  const e = a.ergebnis || {}, mbx = (n) => `<small>${(e[n] / 1e6).toFixed(0)} MB</small>`;
-  const url = (n) => `/api/auftraege/${a.id}/ergebnis/${n}?laden=1`;
-  $("#v-laden-knoepfe").innerHTML = [
-    e["pvsol.zip"] ? `<a class="pvsol" href="${url("pvsol.zip")}" title="OBJ + MTL + JPG-Texturen, Meter, Z oben – für PV*SOL premium, SketchUp, Blender">⬇ Für PV*SOL (OBJ, ZIP) ${mbx("pvsol.zip")}</a>` : "",
-    e["modell.glb"] ? `<a href="${url("modell.glb")}" title="glTF binär (meshopt, WebP) – Browser, Blender, three.js">⬇ 3D-Modell (GLB) ${mbx("modell.glb")}</a>` : "",
-    e["ortho.jpg"] ? `<a href="${url("ortho.jpg")}">⬇ Draufsicht (JPG) ${mbx("ortho.jpg")}</a>` : "",
-  ].join("");
+  zeigenKnoepfe(a);
   $("#log").textContent = (a.log || []).join("\n") || "Noch kein Protokoll.";
   $("#ortho").src = a.ergebnis?.["ortho.jpg"] ? `/api/auftraege/${a.id}/ergebnis/ortho.jpg` : "";
   if (a.ergebnis?.["modell.glb"]) modellLaden(a);
@@ -413,6 +566,7 @@ $("#liste").onclick = async (e) => {
   } catch (err) { alert(err.message); }
 };
 
+let zuletztStand = null;
 async function ladeAuftraege() {
   try { auftraege = await api("/api/auftraege"); } catch { return; }
   if (!gewaehlt) {
@@ -423,6 +577,9 @@ async function ladeAuftraege() {
     if (a) {
       $("#log").textContent = (a.log || []).join("\n") || "Noch kein Protokoll.";
       if (a.ergebnis?.["modell.glb"] && geladen !== a.id) return zeigen(a);
+      if (geladen === a.id && !schnittSpeichert && JSON.stringify(a.zuschnitt || null) !== angewandt) schnittAnwenden(a.zuschnitt || null);
+      const stand = JSON.stringify([a.zuschnitt_status, a.ergebnis]);
+      if (geladen === a.id && stand !== zuletztStand) { zuletztStand = stand; zeigenKnoepfe(a); }
       if (!a.ergebnis?.["modell.glb"] && (a.status === "laeuft" || a.status === "wartet")) {
         $("#v-leer").hidden = false;
         $("#v-leer").innerHTML = `Wird gerechnet … ${Math.round(a.fortschritt || 0)} %<br><small>${esc(a.schritt)}</small>`;

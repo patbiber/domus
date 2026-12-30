@@ -11,7 +11,9 @@ Läuft im Container 3dach-api (nur Python-Standardbibliothek) hinter dem Proxy. 
    POST   /api/auftraege/<id>/start            → «wartet» (Render-PC holt ihn ab)
    POST   /api/auftraege/<id>/abbrechen        Abbruch anfordern
    DELETE /api/auftraege/<id>                  Auftrag samt Fotos und Ergebnis löschen
-   GET    /api/auftraege/<id>/ergebnis/<datei> modell.glb, ortho.jpg, stats.json, pvsol.zip (?laden=1: herunterladen)
+   GET    /api/auftraege/<id>/ergebnis/<datei> modell.glb, ortho.jpg, stats.json, pvsol.zip, pvsol-zuschnitt.zip (?laden=1)
+   PUT    /api/auftraege/<id>/zuschnitt {polygon: [[ost, nord], …] | null}   3D-Modell auf die Grundfläche zuschneiden
+                                          (für alle sichtbar; erzeugt im Hintergrund pvsol-zuschnitt.zip)
    GET    /api/system                          Auslastung Render-PC (letzter Puls) und NUC
 
 2. Render-PC (Worker in 3dach/worker, Kopf «Authorization: Bearer <Token>», Token in secrets/worker-token):
@@ -43,7 +45,8 @@ PORT = int(os.environ.get("PORT", "8000"))
 ID_RE = re.compile(r"^[a-z0-9]{10}$")
 DATEI_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._ -]{0,120}\.(jpe?g|JPE?G|png|PNG|tiff?|TIFF?|dng|DNG)$")
 ERGEBNIS = {"modell.glb": "model/gltf-binary", "ortho.jpg": "image/jpeg", "stats.json": "application/json",
-            "pvsol.zip": "application/zip"}
+            "pvsol.zip": "application/zip", "pvsol-zuschnitt.zip": "application/zip"}
+VOM_WORKER = ("modell.glb", "ortho.jpg", "stats.json", "pvsol.zip")
 QUALITAET = ("schnell", "normal", "fein")
 MAX_BILD = 100 * 1024 * 1024
 MAX_ERGEBNIS = 1500 * 1024 * 1024
@@ -192,6 +195,111 @@ def nuc_system():
                 "disk_total": st.f_blocks * st.f_frsize, "disk_frei": st.f_bavail * st.f_frsize, "prozesse": nuc_top()}
     except (OSError, ValueError, IndexError):
         return None
+
+
+# ---- Zuschnitt: PV*SOL-Paket nur mit den Flächen innerhalb der Grundfläche ----
+def im_polygon(x, y, poly):
+    drin = False
+    j = len(poly) - 1
+    for i in range(len(poly)):
+        xi, yi = poly[i]
+        xj, yj = poly[j]
+        if (yi > y) != (yj > y) and x < (xj - xi) * (y - yi) / (yj - yi) + xi:
+            drin = not drin
+        j = i
+    return drin
+
+
+def obj_zuschneiden(obj, poly):
+    """OBJ (bytes) → OBJ mit den Dreiecken, deren Schwerpunkt (Ost/Nord) im Polygon liegt; Indizes neu nummeriert."""
+    v, vt, vn, rest = [], [], [], []
+    for z in obj.splitlines():
+        if z.startswith(b"v "):
+            v.append(z)
+        elif z.startswith(b"vt "):
+            vt.append(z)
+        elif z.startswith(b"vn "):
+            vn.append(z)
+        else:
+            rest.append(z)
+    xy = [tuple(map(float, z.split()[1:3])) for z in v]
+    neu = {0: {}, 1: {}, 2: {}}
+    listen = (v, vt, vn)
+    raus = {0: [], 1: [], 2: []}
+    koerper, flaechen = [], 0
+    def idx(teil, k, n):
+        if not teil:
+            return b""
+        i = int(teil)
+        i = i - 1 if i > 0 else n + i
+        if i not in neu[k]:
+            neu[k][i] = len(raus[k]) + 1
+            raus[k].append(listen[k][i])
+        return str(neu[k][i]).encode()
+    for z in rest:
+        if not z.startswith(b"f "):
+            if not z.startswith(b"mtllib"):
+                koerper.append(z)
+            continue
+        ecken = [e.split(b"/") for e in z.split()[1:]]
+        pts = [xy[int(e[0]) - 1 if int(e[0]) > 0 else len(xy) + int(e[0])] for e in ecken]
+        sx, sy = sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
+        if not im_polygon(sx, sy, poly):
+            continue
+        teile = []
+        for e in ecken:
+            e = e + [b""] * (3 - len(e))
+            t = [idx(e[0], 0, len(v)), idx(e[1], 1, len(vt)), idx(e[2], 2, len(vn))]
+            teile.append(b"/".join(t).rstrip(b"/") if not t[2] else b"/".join(t))
+        koerper.append(b"f " + b" ".join(teile))
+        flaechen += 1
+    # leere usemtl-Blöcke dürfen bleiben (PV*SOL/Blender ignorieren sie)
+    kopf = [b"mtllib modell.mtl"] + raus[0] + raus[1] + raus[2]
+    return b"\n".join(kopf + koerper) + b"\n", len(raus[0]), flaechen
+
+
+def zuschnitt_rechnen(aid, poly, nummer):
+    import zipfile
+    ziel = pfad(aid, "ergebnis", "pvsol-zuschnitt.zip")
+    tmp = ziel + ".teil"
+    status, info = "fertig", ""
+    try:
+        with zipfile.ZipFile(pfad(aid, "ergebnis", "pvsol.zip")) as z, \
+                zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as aus:
+            obj, punkte, flaechen = obj_zuschneiden(z.read("modell.obj"), poly)
+            if not flaechen:
+                raise ValueError("keine Flächen innerhalb der Grundfläche")
+            aus.writestr("modell.obj", obj)
+            for n in z.namelist():
+                if n == "modell.obj":
+                    continue
+                daten = z.read(n)
+                if n == "LIESMICH.txt":
+                    daten = daten.decode("utf-8", "replace")
+                    daten = re.sub(r"Punkte im Netz: [0-9'’]+", f"Punkte im Netz: {punkte:,}".replace(",", "'"), daten)
+                    daten = ("ZUGESCHNITTEN auf die Grundfläche (Ost/Nord, Meter): "
+                             + ", ".join(f"({x:.1f}, {y:.1f})" for x, y in poly) + "\n\n" + daten).encode()
+                aus.writestr(z.getinfo(n), daten, compress_type=zipfile.ZIP_STORED if n.endswith(".jpg") else zipfile.ZIP_DEFLATED)
+        info = f"{punkte:,} Punkte".replace(",", "'")
+    except (OSError, ValueError, KeyError, IndexError, zipfile.BadZipFile) as e:
+        status, info = "fehler", str(e)[:200]
+    with sperre:
+        a = lesen(aid)
+        if not a or a.get("zuschnitt_nr") != nummer:       # inzwischen neu zugeschnitten oder gelöscht
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            return
+        if status == "fertig":
+            os.replace(tmp, ziel)
+        else:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+        a.update(zuschnitt_status=status, zuschnitt_info=info)
+        schreiben(a)
 
 
 class H(BaseHTTPRequestHandler):
@@ -445,7 +553,9 @@ class H(BaseHTTPRequestHandler):
             if not self.datei_empfangen(pfad(t[2], "bilder", name), MAX_BILD):
                 return self.fehler(400, "Datei leer, zu gross (max. 100 MB) oder unvollständig")
             return self.antwort(200, {"ok": True, "name": name})
-        if len(t) == 5 and t[1:3] == ["worker", "ergebnis"] and ID_RE.match(t[3]) and t[4] in ERGEBNIS:
+        if len(t) == 4 and t[1] == "auftraege" and ID_RE.match(t[2]) and t[3] == "zuschnitt":
+            return self.zuschnitt_setzen(t[2])
+        if len(t) == 5 and t[1:3] == ["worker", "ergebnis"] and ID_RE.match(t[3]) and t[4] in VOM_WORKER:
             if not self.worker_ok():
                 return self.fehler(401, "Token fehlt")
             if not lesen(t[3]):
@@ -454,6 +564,37 @@ class H(BaseHTTPRequestHandler):
                 return self.fehler(400, "Datei leer oder zu gross")
             return self.antwort(200, {"ok": True})
         self.fehler(404, "unbekannt")
+
+    def zuschnitt_setzen(self, aid):
+        """{"polygon": [[ost, nord], …]} in lokalen Modell-Koordinaten (Meter, wie modell.obj) oder {"polygon": null}."""
+        d = self.json_lesen()
+        if d is None:
+            return self.fehler(400, "JSON erwartet")
+        poly = d.get("polygon")
+        if poly is not None:
+            try:
+                poly = [[round(float(x), 3), round(float(y), 3)] for x, y in poly]
+            except (TypeError, ValueError):
+                return self.fehler(400, "Polygon ungültig")
+            if not 3 <= len(poly) <= 64 or any(abs(v) > 1e5 for q in poly for v in q):
+                return self.fehler(400, "Polygon ungültig")
+        with sperre:
+            a = lesen(aid)
+            if not a:
+                return self.fehler(404, "unbekannt")
+            if a["status"] != "fertig":
+                return self.fehler(409, "erst nach dem Rendern")
+            nummer = a.get("zuschnitt_nr", 0) + 1
+            a.update(zuschnitt=poly, zuschnitt_nr=nummer, zuschnitt_von=wer(self.headers.get("X-Homi-Email")),
+                     zuschnitt_status="rechnet" if poly else None)
+            schreiben(a)
+        try:
+            os.unlink(pfad(aid, "ergebnis", "pvsol-zuschnitt.zip"))
+        except OSError:
+            pass
+        if poly:
+            threading.Thread(target=zuschnitt_rechnen, args=(aid, poly, nummer), daemon=True).start()
+        return self.antwort(200, {"ok": True})
 
     # ---- DELETE ----
     def do_DELETE(self):

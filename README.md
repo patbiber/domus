@@ -1029,7 +1029,12 @@ grosser Auftrag nach dem Ende neu eingereiht und doppelt gerechnet, 30.12.2026),
 `3dach/www/vendor/three/`) und die Draufsicht (Orthofoto) ansehen. Seit 30.12.2026: im 3D-Modell **messen** (↔ Strecke mit waagrechtem
 Abstand und Höhenunterschied; ◇ Dachfläche: Ecken anklicken → Fläche, Neigung, Ausrichtung 0° = Nord/180° = Süd,
 Grundriss, Kantenlängen; Masse nur im Browser, Modell in Metern, Szene X = Ost, Y = oben, −Z = Nord) und die
-**Draufsicht zuschneiden** (Rechteck ziehen → Ausschnitt in voller Auflösung als JPG, im Browser). Die Seite erklärt auch, wie es später in die
+**Draufsicht zuschneiden** (Rechteck ziehen → Ausschnitt in voller Auflösung als JPG, im Browser).
+**3D-Modell auf die Grundfläche zuschneiden** (⬚ Zuschneiden: von oben Rechteck aufziehen, verschieben, Ecken anpassen,
+«✓ Zuschneiden»; beim Bearbeiten ist das ganze Gelände sichtbar): `PUT /api/auftraege/<id>/zuschnitt` speichert das
+Polygon in Modell-Koordinaten (Ost/Nord, Meter wie `modell.obj`) für alle, im Browser per Clipping-Ebenen; der Server
+schneidet im Hintergrund `pvsol-zuschnitt.zip` zu (Dreiecke mit Schwerpunkt im Polygon, Indizes neu nummeriert,
+Büchnerstrasse: 380 000 → 100 000 Punkte in ~6 s). Masse lassen sich einzeln am ✕ des Etiketts oder in der Liste löschen. Die Seite erklärt auch, wie es später in die
 Impulsberatung des Solarchecks einfliessen soll.
 
 - **NUC:** Container `3dach-api` (`3dach/api/server.py`, nur Python-Standardbibliothek, read-only, Benutzer 1000, nur
