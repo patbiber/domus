@@ -11,7 +11,8 @@ haben) → Sitzung 180 Tage (Cookie __Host-homi, HttpOnly, Secure, SameSite=Lax)
 (Face ID / Fingerabdruck, WebAuthn ES256) für die Anmeldung mit einem Tipp.
 
 Daten (nicht im Repo, nur homi-login und claude lesbar, per ACL) in login/data/:
-  instanzen/<name>.json   {"benutzer": ["mail@…"]}      (gepflegt mit kunden/kunde.py benutzer)
+  instanzen/<name>.json   {"benutzer": ["mail@…"], "domaenen": ["firma.ch"]}   (benutzer gepflegt mit kunden/kunde.py
+                          benutzer; domaenen optional: jede Adresse dieser Domäne darf sich anmelden, z. B. 3dach)
   sitzungen/<sha256>.json {"instanz", "email", "erstellt", "zuletzt", "geraet"}
   passkeys/<name>.json    [{"id", "x", "y", "zaehler", "email", "name", "erstellt", "zuletzt"}]
 
@@ -107,6 +108,15 @@ def benutzer(instanz):
     return [e.lower() for e in lesen(os.path.join(DATEN, "instanzen", instanz + ".json"), {}).get("benutzer", [])]
 
 
+def erlaubt(instanz, email):
+    """Adresse steht in "benutzer" oder ihre Domäne (genau, ohne Subdomänen) in "domaenen"."""
+    d = lesen(os.path.join(DATEN, "instanzen", instanz + ".json"), {})
+    email = (email or "").lower()
+    if email in (e.lower() for e in d.get("benutzer", [])):
+        return True
+    return email.count("@") == 1 and email.rsplit("@", 1)[1] in (x.lower() for x in d.get("domaenen", []))
+
+
 # ---------------------------------------------------------------- Sitzungen
 
 def sitzung_neu(instanz, email, geraet):
@@ -126,7 +136,7 @@ def sitzung(instanz, cookie_kopf):
     s = lesen(pfad, None)
     if not s or s.get("instanz") != instanz or time.time() - s.get("zuletzt", 0) > SITZUNG_S:
         return None, None
-    if s["email"] not in benutzer(instanz):          # Zugang entzogen
+    if not erlaubt(instanz, s["email"]):          # Zugang entzogen
         return None, None
     if time.time() - s["zuletzt"] > 3600:            # gleitend verlängern, höchstens stündlich schreiben
         with VERLAENGERN:                              # wacht die App auf, kommen viele Prüfungen gleichzeitig
@@ -356,7 +366,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def code_senden(self, email):
         antwort = {"ok": True, "text": "Wenn diese Adresse für dieses homi freigeschaltet ist, kommt gleich eine Mail mit dem Code."}
-        if not EMAIL_RE.match(email) or email not in benutzer(self.instanz):
+        if not EMAIL_RE.match(email) or not erlaubt(self.instanz, email):
             time.sleep(0.4)                              # gleiche Antwortzeit wie beim Versand
             return self.antwort(200, antwort)
         jetzt, schl = time.time(), (self.instanz, email)
@@ -444,7 +454,7 @@ homi von Biber Solar
         schluessel.verify(unb64(r["signature"]), ad + hashlib.sha256(roh_cd).digest(), ec.ECDSA(hashes.SHA256()))
         if p.get("zaehler") and zaehler and zaehler <= p["zaehler"]:
             raise ValueError("Zähler zurückgesetzt – möglicher kopierter Schlüssel")
-        if p["email"] not in benutzer(self.instanz):
+        if not erlaubt(self.instanz, p["email"]):
             return self.antwort(403, {"fehler": "Zugang für diese Adresse entfernt."})
         p["zaehler"], p["zuletzt"] = zaehler, datetime.now().isoformat(timespec="minutes")
         schreiben(os.path.join(DATEN, "passkeys", self.instanz + ".json"), liste)

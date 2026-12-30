@@ -720,7 +720,7 @@ gleitend verlängert); «Abmelden» unter «Mehr → Dein Konto» in der App, do
   `X-Homi-Instanz`; nicht angemeldet: Seiten → 302 `/login/`, `/api/` → 401 (die App leitet dann selbst um).
 - Schutz: POST nur mit passendem `Origin`, max. 3 Code-Mails pro Adresse in 15 min, gleiche Antwort für unbekannte
   Adressen (keine Rückschlüsse), nginx-Zone `home_login` (20/min). Mails über `energy/mailer.py` (Absender domus@biber.solar).
-- Daten in `login/data/` (nicht im Repo; per ACL nur `homi-login` und `claude`, neue Dateien 660 mit Default-ACL): `instanzen/<name>.json` (wer sich anmelden darf),
+- Daten in `login/data/` (nicht im Repo; per ACL nur `homi-login` und `claude`, neue Dateien 660 mit Default-ACL): `instanzen/<name>.json` (wer sich anmelden darf: `"benutzer"` einzelne Adressen, optional `"domaenen"` ganze Domänen, genau ohne Subdomänen – heute nur bei 3dach),
   `sitzungen/`, `passkeys/`. Test ohne echten Versand: `LOGIN_MAIL_DATEI=<datei>` (schreibt Mails in die Datei).
 - Service Worker (beide Oberflächen, Cache v3): gibt Weiterleitungen (z. B. zur Anmeldung) als echte Weiterleitung
   zurück – sonst zeigt eine installierte App bei abgelaufener Sitzung eine Fehlerseite.
@@ -1025,7 +1025,7 @@ Impulsberatung des Solarchecks einfliessen soll.
   im Netz `proxy_default`) liefert die Seite aus `3dach/www/` und die API. Aufträge in `3dach/daten/auftraege/<id>/`
   (`auftrag.json`, `bilder/`, `ergebnis/` mit `modell.glb`, `ortho.jpg`, `stats.json`; nicht im Repo, von Hand löschen
   bzw. über die Seite). Proxy `proxy/conf.d/3dach.biber.solar.conf`: alles nur mit homi-login-Sitzung der Instanz
-  `3dach` (`login/data/instanzen/3dach.json`, heute nur Patrick; Anmeldung mit Code per Mail oder Passkey, **kein
+  `3dach` (`login/data/instanzen/3dach.json`, seit 30.12.2026 jede Adresse @biber.solar oder @econnect.ch über `"domaenen"` – genaue Domäne, keine Subdomänen; Anmeldung mit Code per Mail oder Passkey, **kein
   Passwort**); Fotos bis 100 MB je Datei. Ausnahme `/api/worker/` mit Token (`3dach/secrets/worker-token`, 600, nicht
   im Repo), Ergebnisse bis 1.5 GB.
 - **Render-PC** 192.168.1.50 («nautilus», Patricks Desktop; Ubuntu 24.04, Ryzen 5 3600X, 32 GB, AMD Radeon PRO
