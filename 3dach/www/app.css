@@ -34,13 +34,31 @@ main{display:grid;align-items:start;grid-template-columns:minmax(0,2fr) minmax(3
 .werkzeug{position:absolute;top:10px;left:10px;display:flex;gap:6px;flex-wrap:wrap}
 .werkzeug button{background:#ffffffe6;border:0;border-radius:7px;padding:5px 9px;font-size:13px}
 .werkzeug button.an{background:var(--sonne)}
+.werkzeug .trenner{width:1px;background:#ffffff55;margin:2px 2px}
+.masse-ebene{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.mass{position:absolute;transform:translate(-50%,-50%);background:#0d141ccc;color:#fff;border:1px solid #f5a623;border-radius:6px;
+  padding:2px 6px;font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums;line-height:1.3;text-align:center}
+.mass.kante{border-color:#ffffff66;font-size:11px;padding:1px 4px}
+.mass.mass-flaeche{border-color:#3fb6ff}
+.mass small{display:block;color:#ffffffb3;font-size:11px}
+.mess-hinweis{position:absolute;top:48px;left:10px;background:#f5a623;color:#1c2733;border-radius:7px;padding:5px 9px;font-size:13px;max-width:calc(100% - 20px)}
+.masse-liste{margin-top:10px;font-size:13px;display:grid;gap:4px}
+.masse-liste div{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.masse-liste b{font-variant-numeric:tabular-nums}
+.masse-liste button{background:none;border:0;color:var(--leise);cursor:pointer;padding:0 4px}
 .hinweis-maus{position:absolute;bottom:8px;left:10px;color:#ffffff99;font-size:12px;pointer-events:none}
 .leer{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#cfd8e2;text-align:center;gap:6px}
 .leer small{color:#8a99a8}
 .laden{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(340px,80%);color:#fff;text-align:center;font-size:13px}
 .laden .balken{margin-bottom:8px}
 #r-ortho{overflow:auto;background:#0d141c}
-#ortho{max-width:100%;display:block;margin:auto}
+#r-ortho{display:flex;align-items:center;justify-content:center}
+.ortho-rahmen{position:relative;max-width:100%;max-height:100%;line-height:0}
+#ortho{max-width:100%;max-height:calc(100vh - 140px);display:block;user-select:none}
+.buehne:fullscreen #ortho{max-height:100vh}
+.ortho-rahmen.schneiden{cursor:crosshair}
+.ausschnitt{position:absolute;border:2px solid var(--sonne);box-shadow:0 0 0 9999px #0008;pointer-events:none}
+.o-info{color:#fff;font-size:12px;align-self:center;text-shadow:0 1px 2px #000}
 #r-log{overflow:auto;background:#0d141c}
 #log{margin:0;padding:12px;color:#b9f6ca;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap}
 .kennzahlen{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:10px;font-size:13px;color:var(--leise)}

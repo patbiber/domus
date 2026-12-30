@@ -1026,7 +1026,10 @@ alle Angemeldeten sehen alle Aufträge samt Absender (seit 30.12.2026: `von`, `g
 nur unter `/api/` an 3dach-api weiter und überschreibt dabei, was der Browser schickt; ein Puls nach der Schlussmeldung
 ändert den Auftrag nicht mehr, `fertig` bleibt fertig, und der Worker räumt erst nach dem Freimelden auf – sonst wurde ein
 grosser Auftrag nach dem Ende neu eingereiht und doppelt gerechnet, 30.12.2026), danach das texturierte 3D-Modell im Browser drehen (three.js r170 selbst gehostet unter
-`3dach/www/vendor/three/`) und die Draufsicht (Orthofoto) ansehen. Die Seite erklärt auch, wie es später in die
+`3dach/www/vendor/three/`) und die Draufsicht (Orthofoto) ansehen. Seit 30.12.2026: im 3D-Modell **messen** (↔ Strecke mit waagrechtem
+Abstand und Höhenunterschied; ◇ Dachfläche: Ecken anklicken → Fläche, Neigung, Ausrichtung 0° = Nord/180° = Süd,
+Grundriss, Kantenlängen; Masse nur im Browser, Modell in Metern, Szene X = Ost, Y = oben, −Z = Nord) und die
+**Draufsicht zuschneiden** (Rechteck ziehen → Ausschnitt in voller Auflösung als JPG, im Browser). Die Seite erklärt auch, wie es später in die
 Impulsberatung des Solarchecks einfliessen soll.
 
 - **NUC:** Container `3dach-api` (`3dach/api/server.py`, nur Python-Standardbibliothek, read-only, Benutzer 1000, nur

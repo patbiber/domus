@@ -48,7 +48,7 @@ function groesse() {
     kamera.updateProjectionMatrix();
   }
 }
-renderer.setAnimationLoop(() => { groesse(); steuerung.update(); renderer.render(szene, kamera); });
+renderer.setAnimationLoop(() => { groesse(); steuerung.update(); renderer.render(szene, kamera); masseZeichnen(); });
 
 function ansicht(oben = false) {
   if (oben) kamera.position.set(0, radius * 2.3, 0.001);
@@ -69,6 +69,7 @@ $("#w-voll").onclick = () => { const b = $(".buehne"); document.fullscreenElemen
 function modellLaden(a) {
   if (geladen === a.id) return;
   geladen = a.id;
+  masseLoeschen();
   if (modell) { szene.remove(modell); modell.traverse((o) => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose?.(); }); modell = null; }
   $("#v-leer").hidden = true;
   $("#v-laden").hidden = false;
@@ -110,6 +111,222 @@ function modellLaden(a) {
     geladen = null;
   });
 }
+
+
+// ---------------- Messen: Strecke und Dachfläche ----------------
+// Einheiten: das ODM-Modell ist in Metern. Nach dem Drehen gilt in der Szene: X = Osten, Y = oben, −Z = Norden.
+const masse = [];                     // {art: "strecke"|"flaeche", punkte: [Vector3], objekte: [Object3D], etiketten: [{el, pos}]}
+let messModus = null, entwurf = null;
+const ebene = $("#masse-ebene");
+const FARBE_STRECKE = 0xf5a623, FARBE_FLAECHE = 0x3fb6ff;
+const strahl = new THREE.Raycaster();
+const HIMMEL = ["N", "NNO", "NO", "ONO", "O", "OSO", "SO", "SSO", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];
+const m = (x, n = 2) => x.toLocaleString("de-CH", { minimumFractionDigits: n, maximumFractionDigits: n });
+
+function punktGroesse() { return Math.max(0.04, radius / 250); }
+function kugel(p, farbe) {
+  const k = new THREE.Mesh(new THREE.SphereGeometry(punktGroesse(), 12, 8),
+    new THREE.MeshBasicMaterial({ color: farbe, depthTest: false, transparent: true }));
+  k.position.copy(p); k.renderOrder = 10; szene.add(k); return k;
+}
+function linie(punkte, farbe, geschlossen = false) {
+  const g = new THREE.BufferGeometry().setFromPoints(geschlossen ? [...punkte, punkte[0]] : punkte);
+  const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: farbe, depthTest: false, transparent: true }));
+  l.renderOrder = 9; szene.add(l); return l;
+}
+function etikett(html, pos, klasse = "") {
+  const el = document.createElement("div");
+  el.className = "mass " + klasse; el.innerHTML = html; ebene.append(el);
+  return { el, pos: pos.clone() };
+}
+function entsorgen(objekte, etiketten) {
+  objekte.forEach((o) => { szene.remove(o); o.geometry?.dispose(); o.material?.dispose(); });
+  etiketten.forEach((e) => e.el.remove());
+}
+
+// Ebene durch die Punkte (Newell): Normale und Flächenvektor; Fläche = halbe Länge des Flächenvektors
+function flaecheRechnen(p) {
+  const n = new THREE.Vector3();
+  for (let i = 0; i < p.length; i++) {
+    const a = p[i], b = p[(i + 1) % p.length];
+    n.x += (a.y - b.y) * (a.z + b.z); n.y += (a.z - b.z) * (a.x + b.x); n.z += (a.x - b.x) * (a.y + b.y);
+  }
+  const flaeche = n.length() / 2;
+  n.normalize();
+  if (n.y < 0) n.negate();                                   // Normale nach oben
+  const neigung = THREE.MathUtils.radToDeg(Math.acos(Math.min(1, n.y)));
+  // Ausrichtung: wohin die Fläche schaut (waagrechter Anteil der Normalen), 0° = Nord, 90° = Ost, 180° = Süd
+  let azimut = (THREE.MathUtils.radToDeg(Math.atan2(n.x, -n.z)) + 360) % 360;
+  const grundriss = flaeche * n.y;
+  return { flaeche, neigung, azimut, grundriss, mitte: p.reduce((s, q) => s.add(q), new THREE.Vector3()).divideScalar(p.length) };
+}
+function richtung(az) { return HIMMEL[Math.round(az / 22.5) % 16]; }
+
+function streckeFertig(a, b) {
+  const d = a.distanceTo(b), dh = Math.abs(b.y - a.y), dw = Math.hypot(b.x - a.x, b.z - a.z);
+  const objekte = [kugel(a, FARBE_STRECKE), kugel(b, FARBE_STRECKE), linie([a, b], FARBE_STRECKE)];
+  const mitte = a.clone().add(b).multiplyScalar(0.5);
+  const etiketten = [etikett(`<b>${m(d)} m</b><small>waagrecht ${m(dw)} m · Höhe ${m(dh)} m</small>`, mitte)];
+  masse.push({ art: "strecke", punkte: [a, b], objekte, etiketten, text: `Strecke <b>${m(d)} m</b> (waagrecht ${m(dw)} m, Höhenunterschied ${m(dh)} m)` });
+  masseListe();
+}
+function flaecheFertig(p) {
+  if (p.length < 3) return;
+  const r = flaecheRechnen(p);
+  const objekte = [...p.map((q) => kugel(q, FARBE_FLAECHE)), linie(p, FARBE_FLAECHE, true)];
+  // halbdurchsichtig füllen (Fächer genügt für die meist konvexen Dachflächen)
+  const pos = [];
+  for (let i = 1; i < p.length - 1; i++) pos.push(...p[0].toArray(), ...p[i].toArray(), ...p[i + 1].toArray());
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  const fl = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: FARBE_FLAECHE, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthTest: false }));
+  fl.renderOrder = 8; szene.add(fl); objekte.push(fl);
+  const etiketten = [etikett(`<b>${m(r.flaeche, 1)} m²</b><small>Neigung ${m(r.neigung, 0)}° · ${richtung(r.azimut)} (${m(r.azimut, 0)}°)</small>`, r.mitte, "mass-flaeche")];
+  p.forEach((a, i) => { const b = p[(i + 1) % p.length]; etiketten.push(etikett(`${m(a.distanceTo(b))} m`, a.clone().add(b).multiplyScalar(0.5), "kante")); });
+  masse.push({ art: "flaeche", punkte: p, objekte, etiketten,
+    text: `Dachfläche <b>${m(r.flaeche, 1)} m²</b> · Neigung <b>${m(r.neigung, 0)}°</b> · Ausrichtung <b>${richtung(r.azimut)} ${m(r.azimut, 0)}°</b> (0° = Nord, 180° = Süd) · Grundriss ${m(r.grundriss, 1)} m² · Kanten ${p.map((a, i) => m(a.distanceTo(p[(i + 1) % p.length]))).join(" / ")} m` });
+  masseListe();
+}
+function entwurfWeg() { if (entwurf) { entsorgen(entwurf.objekte, []); entwurf = null; } }
+function entwurfZeichnen() {
+  entsorgen(entwurf.objekte, []); entwurf.objekte = [];
+  const farbe = messModus === "strecke" ? FARBE_STRECKE : FARBE_FLAECHE;
+  entwurf.punkte.forEach((q) => entwurf.objekte.push(kugel(q, farbe)));
+  if (entwurf.punkte.length > 1) entwurf.objekte.push(linie(entwurf.punkte, farbe));
+}
+function masseLoeschen() {
+  entwurfWeg();
+  masse.splice(0).forEach((x) => entsorgen(x.objekte, x.etiketten));
+  masseListe();
+}
+function masseListe() {
+  const el = $("#masse-liste");
+  el.hidden = !masse.length;
+  $("#w-masse-weg").hidden = !masse.length;
+  el.innerHTML = masse.map((x, i) => `<div><span>${x.text}</span><button data-weg="${i}" title="Entfernen">✕</button></div>`).join("");
+}
+$("#masse-liste").onclick = (e) => {
+  const i = e.target.dataset?.weg; if (i == null) return;
+  const [x] = masse.splice(+i, 1); entsorgen(x.objekte, x.etiketten); masseListe();
+};
+$("#w-masse-weg").onclick = masseLoeschen;
+
+function modusSetzen(neu) {
+  if (entwurf && messModus === "flaeche" && entwurf.punkte.length >= 3) { const p = entwurf.punkte; entwurfWeg(); flaecheFertig(p); }
+  entwurfWeg();
+  messModus = messModus === neu ? null : neu;
+  $("#w-strecke").classList.toggle("an", messModus === "strecke");
+  $("#w-flaeche").classList.toggle("an", messModus === "flaeche");
+  canvas.style.cursor = messModus ? "crosshair" : "";
+  hinweis();
+}
+function hinweis() {
+  const h = $("#mess-hinweis");
+  h.hidden = !messModus;
+  if (messModus === "strecke") h.textContent = entwurf ? "Zweiten Punkt anklicken" : "Strecke: ersten Punkt auf dem Modell anklicken (Esc = fertig)";
+  if (messModus === "flaeche") h.textContent = !entwurf ? "Dachfläche: Ecken der Reihe nach anklicken"
+    : entwurf.punkte.length < 3 ? `Nächste Ecke anklicken (${entwurf.punkte.length} gesetzt)`
+    : `${entwurf.punkte.length} Ecken – ersten Punkt oder doppelt anklicken (oder Enter) zum Schliessen`;
+}
+$("#w-strecke").onclick = () => modusSetzen("strecke");
+$("#w-flaeche").onclick = () => modusSetzen("flaeche");
+addEventListener("keydown", (e) => {
+  if (!messModus) return;
+  if (e.key === "Escape") { entwurfWeg(); modusSetzen(messModus); }
+  if (e.key === "Enter" && messModus === "flaeche" && entwurf?.punkte.length >= 3) { const p = entwurf.punkte; entwurfWeg(); flaecheFertig(p); hinweis(); }
+  if (e.key === "Backspace" && entwurf) { entwurf.punkte.pop(); entwurf.punkte.length ? entwurfZeichnen() : entwurfWeg(); hinweis(); }
+});
+
+function treffer(e) {
+  if (!modell) return null;
+  const r = canvas.getBoundingClientRect();
+  strahl.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), kamera);
+  return strahl.intersectObject(modell, true)[0]?.point || null;
+}
+function bildschirm(p) {
+  const v = p.clone().project(kamera);
+  return { x: (v.x + 1) / 2 * canvas.clientWidth, y: (1 - v.y) / 2 * canvas.clientHeight, sichtbar: v.z < 1 && v.z > -1 };
+}
+// Klick (nicht Ziehen) setzt einen Punkt; Ziehen dreht weiter wie gewohnt
+let unten = null;
+canvas.addEventListener("pointerdown", (e) => { unten = { x: e.clientX, y: e.clientY, t: Date.now() }; });
+canvas.addEventListener("pointerup", (e) => {
+  if (!messModus || !unten || e.button !== 0 || Math.hypot(e.clientX - unten.x, e.clientY - unten.y) > 5) return;
+  const p = treffer(e); if (!p) return;
+  if (messModus === "strecke") {
+    if (!entwurf) { entwurf = { punkte: [p], objekte: [] }; entwurfZeichnen(); }
+    else { const a = entwurf.punkte[0]; entwurfWeg(); streckeFertig(a, p); }
+  } else {
+    if (!entwurf) entwurf = { punkte: [], objekte: [] };
+    const erster = entwurf.punkte[0];
+    if (erster && entwurf.punkte.length >= 3) {
+      const s = bildschirm(erster), r = canvas.getBoundingClientRect();
+      if (Math.hypot(s.x - (e.clientX - r.left), s.y - (e.clientY - r.top)) < 14) { const q = entwurf.punkte; entwurfWeg(); flaecheFertig(q); hinweis(); return; }
+    }
+    entwurf.punkte.push(p); entwurfZeichnen();
+  }
+  hinweis();
+});
+canvas.addEventListener("dblclick", () => {
+  if (messModus === "flaeche" && entwurf?.punkte.length >= 3) {
+    // der Doppelklick hat vorher noch einen (doppelten) Punkt gesetzt → wieder weg
+    const q = entwurf.punkte; if (q.length > 3 && q.at(-1).distanceTo(q.at(-2)) < punktGroesse() * 3) q.pop();
+    entwurfWeg(); flaecheFertig(q); hinweis();
+  }
+});
+function masseZeichnen() {
+  for (const x of masse) for (const e of x.etiketten) {
+    const s = bildschirm(e.pos);
+    e.el.style.display = s.sichtbar ? "" : "none";
+    e.el.style.left = s.x + "px"; e.el.style.top = s.y + "px";
+  }
+}
+
+// ---------------- Draufsicht zuschneiden (im Browser, volle Auflösung des Orthofotos) ----------------
+let schneiden = false, auswahl = null, ziehStart = null;     // auswahl in Anteilen des Bildes {x, y, w, h}
+const orthoBild = $("#ortho"), rahmen = $("#ortho-rahmen"), aRect = $("#ausschnitt");
+function auswahlZeigen() {
+  aRect.hidden = !auswahl;
+  $("#o-laden").hidden = $("#o-weg").hidden = !auswahl;
+  if (!auswahl) { $("#o-info").textContent = schneiden ? "Rechteck über das Bild ziehen" : ""; return; }
+  Object.assign(aRect.style, { left: auswahl.x * 100 + "%", top: auswahl.y * 100 + "%", width: auswahl.w * 100 + "%", height: auswahl.h * 100 + "%" });
+  $("#o-info").textContent = `${Math.round(auswahl.w * orthoBild.naturalWidth)} × ${Math.round(auswahl.h * orthoBild.naturalHeight)} Pixel`;
+}
+$("#o-schneiden").onclick = (e) => {
+  schneiden = !schneiden; e.currentTarget.classList.toggle("an", schneiden);
+  rahmen.classList.toggle("schneiden", schneiden); auswahlZeigen();
+};
+$("#o-weg").onclick = () => { auswahl = null; auswahlZeigen(); };
+const anteil = (e) => {
+  const r = orthoBild.getBoundingClientRect();
+  return { x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) };
+};
+rahmen.addEventListener("pointerdown", (e) => {
+  if (!schneiden || !orthoBild.naturalWidth) return;
+  e.preventDefault(); rahmen.setPointerCapture(e.pointerId); ziehStart = anteil(e);
+});
+rahmen.addEventListener("pointermove", (e) => {
+  if (!ziehStart) return;
+  const p = anteil(e);
+  auswahl = { x: Math.min(p.x, ziehStart.x), y: Math.min(p.y, ziehStart.y), w: Math.abs(p.x - ziehStart.x), h: Math.abs(p.y - ziehStart.y) };
+  auswahlZeigen();
+});
+rahmen.addEventListener("pointerup", () => {
+  ziehStart = null;
+  if (auswahl && (auswahl.w < 0.01 || auswahl.h < 0.01)) { auswahl = null; auswahlZeigen(); }
+});
+$("#o-laden").onclick = () => {
+  const W = orthoBild.naturalWidth, H = orthoBild.naturalHeight;
+  const sx = Math.round(auswahl.x * W), sy = Math.round(auswahl.y * H), sw = Math.round(auswahl.w * W), sh = Math.round(auswahl.h * H);
+  const c = document.createElement("canvas"); c.width = sw; c.height = sh;
+  c.getContext("2d").drawImage(orthoBild, sx, sy, sw, sh, 0, 0, sw, sh);
+  c.toBlob((blob) => {
+    const a = document.createElement("a");
+    const name = ($("#v-titel").textContent || "draufsicht").replace(/[^\wäöüÄÖÜ -]+/g, "").trim().replace(/\s+/g, "-");
+    a.href = URL.createObjectURL(blob); a.download = `${name}-draufsicht-ausschnitt.jpg`; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  }, "image/jpeg", 0.92);
+};
+orthoBild.addEventListener("load", () => { auswahl = null; auswahlZeigen(); });
 
 // Reiter 3D / Draufsicht / Protokoll
 document.querySelectorAll(".reiter button").forEach((b) => b.onclick = () => {
