@@ -27,6 +27,8 @@ Läuft im Container 3dach-api (nur Python-Standardbibliothek) hinter dem Proxy. 
 
 Daten (nicht im Repo) in /data/auftraege/<id>/: auftrag.json, bilder/, ergebnis/.
 Solaranteil je fertigem Auftrag («solar»: {anteil: %} oder {offen: true}) aus dem homi-Archiv /archiv (10-min-Werte).
+Strom je Auftrag (seit 31.12.2026): während «laeuft» alle 10 s die myStrom-Messsteckdose des Render-PCs (STECKDOSE)
+abfragen, kWh je 10-min-Fenster in «strom»: {kwh, fenster: {unix_t0: kwh}}; daraus «solar»: {anteil, kwh, solar_kwh}.
 """
 import gzip
 import hmac
@@ -62,6 +64,7 @@ puls = {"zeit": 0, "system": None, "auftrag": None, "bereit": True}
 nuc_cpu = {"vorher": None}
 nuc_prozesse = {"liste": [], "lock": threading.Lock()}   # höchstens alle 2 s neu (mehrere Browser fragen)
 HOST_PROC = os.environ.get("HOST_PROC", "/host/proc")
+STECKDOSE = os.environ.get("STECKDOSE", "")    # myStrom-Messsteckdose des Render-PCs (nur lesen: /report)
 
 
 def jetzt():
@@ -187,7 +190,54 @@ def solar_rechnen(a):
         gedeckt += ueber
     if letzte < bis or gedeckt < 0.8 * (bis - von) or verbrauch <= 0:
         return {"offen": True} if time.time() - bis < 3 * 86400 else {"anteil": None}
-    return {"anteil": round(max(0.0, min(1.0, 1 - bezug / verbrauch)) * 100)}
+    r = {"anteil": round(max(0.0, min(1.0, 1 - bezug / verbrauch)) * 100)}
+    fenster = (a.get("strom") or {}).get("fenster") or {}
+    if fenster:                                  # gemessen: kWh des Render-PCs je Fenster × Solaranteil des Hauses darin
+        anteil = {int(t0): max(0.0, min(1.0, 1 - b / v)) if v > 0 else 0.0
+                  for t0, _s, v, b, _pv in archiv_zeilen(von - 600, bis + 600)}
+        kwh = sum(fenster.values())
+        sol = sum(k * anteil.get(int(t), r["anteil"] / 100) for t, k in fenster.items())
+        r = {"anteil": round(sol / kwh * 100) if kwh > 0 else r["anteil"], "kwh": round(kwh, 3), "solar_kwh": round(sol, 3)}
+    return r
+
+
+def strom_messen():
+    """Hintergrund: solange ein Auftrag läuft, alle 10 s die Leistung des Render-PCs an der Messsteckdose lesen
+    und die Energie je 10-min-Fenster (wie das homi-Archiv) im Auftrag aufsummieren (gespeichert jede Minute)."""
+    import urllib.request
+    offen, zuletzt, gespeichert = {}, None, time.time()
+    while True:
+        time.sleep(10)
+        try:
+            aid = next((x for x in os.listdir(AUFTRAEGE) if ID_RE.match(x) and (lesen(x) or {}).get("status") == "laeuft"), None)
+            if not aid:
+                zuletzt = None
+            else:
+                with urllib.request.urlopen(f"http://{STECKDOSE}/report", timeout=5) as f:
+                    w = float(json.load(f).get("power") or 0)
+                t = time.time()
+                if zuletzt and zuletzt[0] == aid and 0 < t - zuletzt[1] < 60:
+                    t0 = str(int(t // 600 * 600))
+                    fe = offen.setdefault(aid, {})
+                    fe[t0] = fe.get(t0, 0.0) + (w + zuletzt[2]) / 2 * (t - zuletzt[1]) / 3.6e6
+                zuletzt = (aid, t, w)
+            if offen and (not aid or time.time() - gespeichert > 60):
+                with sperre:
+                    for x, fe in offen.items():
+                        a = lesen(x)
+                        if a:
+                            st = a.get("strom") or {}
+                            if st.get("beginn") != a.get("beginn"):
+                                st = {"beginn": a.get("beginn"), "fenster": {}}   # neu gerechnet: alte Messung weg
+                            for t0, k in fe.items():
+                                st["fenster"][t0] = round(st["fenster"].get(t0, 0.0) + k, 6)
+                            st["kwh"] = round(sum(st["fenster"].values()), 4)
+                            a["strom"] = st
+                            schreiben(a)
+                offen, gespeichert = {}, time.time()
+        except (OSError, ValueError) as e:
+            print(f"Messsteckdose: {e}", flush=True)
+            zuletzt = None
 
 
 def solar_nachtragen():
@@ -907,5 +957,7 @@ if __name__ == "__main__":
     os.makedirs(AUFTRAEGE, exist_ok=True)
     nuc_system()
     threading.Thread(target=solar_nachtragen, daemon=True).start()
+    if STECKDOSE:
+        threading.Thread(target=strom_messen, daemon=True).start()
     print(f"3dach-api auf Port {PORT}", flush=True)
     ThreadingHTTPServer(("0.0.0.0", PORT), H).serve_forever()

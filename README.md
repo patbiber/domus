@@ -1097,7 +1097,13 @@ Impulsberatung des Solarchecks einfliessen soll.
   gedeckt hat: 1 − Netzbezug/Verbrauch, 10-min-Zeilen nach Überlappung gewichtet (der Render-PC hängt im selben Haus und
   bekommt denselben Mix). Ein Hintergrund-Thread trägt das alle 2 min als `"solar": {"anteil": %}` in fertige Aufträge ein,
   sobald das Archiv die Rechenzeit abdeckt (vorher `{"offen": true}`); Neustart des Auftrags löscht den Wert. Anzeige in
-  der Liste und über dem 3D-Modell («☀️ Solarstrom 92 %»). Die Leistung des Render-PCs selbst wird nicht gemessen.
+  der Liste und über dem 3D-Modell («☀️ Solarstrom 92 %»).
+- **Strom je Auftrag** (seit 31.12.2026): Solange ein Auftrag `laeuft`, liest die API alle 10 s `/report` der
+  myStrom-Messsteckdose des Render-PCs (`STECKDOSE=192.168.1.68` in `3dach/compose.yml`, nur lesen, schaltet nie) und
+  summiert die Energie je 10-min-Fenster (gleiche Fenster wie das homi-Archiv) in `"strom": {"beginn", "kwh", "fenster"}`
+  (gespeichert jede Minute; neuer `beginn` = neu gerechnet → Messung neu). Ist gemessen, rechnet der Solar-Thread
+  kWh × Solaranteil des Hauses je Fenster: `"solar": {"anteil", "kwh", "solar_kwh"}` – der Anteil ist dann nach dem
+  Verbrauch des PCs gewichtet. Anzeige «⚡ Strom 1.24 kWh (☀️ 0.98 kWh)», während der Rechenzeit «… bisher».
 - **Einschalten / Ausschalten** (seit 30.12.2026): Container `3dach-wecker` (`3dach/wecker/wecker.py`, eigenes Image
   `3dach-wecker:lokal` = python:3.13-alpine + openssh-client, `pull_policy: build` – das Image-Update überspringt es;
   neu bauen mit `docker compose build wecker`) im **Hostnetz** des NUC. Wartet oder läuft ein Auftrag und kommt seit 45 s

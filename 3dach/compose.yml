@@ -10,6 +10,8 @@ services:
     env_file: ../.env
     user: "1000:1000"
     command: python -u /app/server.py
+    environment:
+      STECKDOSE: 192.168.1.68               # myStrom-Messsteckdose des Render-PCs: kWh je Auftrag (nur lesen)
     read_only: true
     security_opt:
       - no-new-privileges:true

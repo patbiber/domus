@@ -1056,6 +1056,8 @@ async function zeigen(a) {
   if (a.dauer) z.push(`<span>Rechenzeit <b>${dauer(a.dauer)}</b></span>`);
   if (a.solar?.anteil != null) z.push(`<span title="Anteil des Hausverbrauchs während der Rechenzeit, den die Solaranlage gedeckt hat">☀️ Solarstrom <b>${a.solar.anteil} %</b></span>`);
   else if (a.solar?.offen) z.push(`<span>☀️ Solarstrom <b>wird berechnet</b></span>`);
+  const kwh = a.solar?.kwh ?? a.strom?.kwh;
+  if (kwh != null) z.push(`<span title="Gemessen an der Messsteckdose des Render-PCs während der Rechenzeit">⚡ Strom <b>${kwh < 1 ? kwh.toFixed(2) : kwh.toFixed(1)} kWh</b>${a.solar?.solar_kwh != null ? ` (☀️ ${a.solar.solar_kwh.toFixed(2)} kWh)` : a.status === "laeuft" ? " bisher" : ""}</span>`);
   if (a.ergebnis?.["modell.glb"]) z.push(`<span>3D-Modell <b>${(a.ergebnis["modell.glb"] / 1e6).toFixed(0)} MB</b></span>`);
   $("#v-zahlen").innerHTML = z.join("");
   zeigenKnoepfe(a);
@@ -1094,7 +1096,7 @@ function zeichneListe() {
   el.innerHTML = auftraege.map((a) => {
     const laeuft = a.status === "laeuft" || a.status === "wartet";
     const zeit = a.status === "laeuft" && a.beginn ? ` · läuft seit ${dauer(Date.now() / 1000 - a.beginn)}` : a.dauer ? ` · ${dauer(a.dauer)}` : "";
-    const sonne = a.solar?.anteil != null ? ` · ☀️ ${a.solar.anteil} % Solarstrom` : "";
+    const sonne = (a.solar?.anteil != null ? ` · ☀️ ${a.solar.anteil} % Solarstrom` : "") + (a.solar?.kwh != null ? ` · ⚡ ${a.solar.kwh.toFixed(2)} kWh` : "");
     return `<div class="auftrag${a.id === gewaehlt ? " gewaehlt" : ""}" data-id="${a.id}">
       <div><span class="a-name">${esc(a.name)}</span><span class="status s-${a.status}">${STATUS[a.status] || a.status}</span>
         <div class="a-meta">${datum(a.erstellt)} · ${a.bilder ? a.bilder + " Fotos · " : ""}${QUAL[a.qualitaet] || ""}${zeit}${sonne}</div>
