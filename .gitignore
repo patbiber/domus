@@ -84,3 +84,6 @@ mypv/dsm-cache/
 
 # 3dach.biber.solar: hochgeladene Drohnenfotos und Render-Ergebnisse (Dienst-Daten)
 3dach/daten/
+
+# T-Shirt-Shop shop.biber.solar (Daten: Bestellungen mit Adressen)
+shop/daten/

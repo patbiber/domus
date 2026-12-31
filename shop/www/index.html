@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Biber Shop · T-Shirts mit Sonne</title>
+<meta name="description" content="Bio-T-Shirts mit eigenen Designs von Biber Energy Network – gedruckt auf Bestellung in der Schweiz.">
+<link rel="icon" href="designs/sonnenbiber.svg" type="image/svg+xml">
+<link rel="stylesheet" href="app.css?v=20261231a">
+</head>
+<body>
+<div class="testbalken" id="testbalken" hidden>TESTBETRIEB · Bestellungen werden nicht ausgeliefert, es wird kein echtes Geld belastet</div>
+<header class="kopf">
+  <a class="marke" href="/"><img src="designs/sonnenbiber.svg" alt=""><span>Biber Shop</span></a>
+  <button class="korb-knopf" id="korb-knopf" type="button">🛒 Warenkorb <b id="korb-zahl">0</b></button>
+</header>
+
+<main>
+  <section class="held">
+    <h1>T-Shirts mit Sonne.</h1>
+    <p>Eigene Designs rund um Solarstrom, gedruckt auf Bio-Baumwolle – erst wenn du bestellst, in der Schweiz.
+      Bezahlen mit <b>TWINT</b> oder <b>Karte</b>.</p>
+  </section>
+  <section class="raster" id="raster"></section>
+  <section class="vorteile">
+    <div><b>🌱 Bio-Baumwolle</b><span>GOTS-zertifiziert, 180 g/m²</span></div>
+    <div><b>🇨🇭 Gedruckt in der Schweiz</b><span>auf Bestellung, nichts landet im Lager</span></div>
+    <div><b>📦 Versand</b><span id="v-versand">Schweiz und Liechtenstein</span></div>
+  </section>
+</main>
+
+<dialog id="produkt" class="dlg">
+  <button class="zu" type="button" data-zu aria-label="Schliessen">✕</button>
+  <div class="produkt">
+    <div class="vorschau" id="p-vorschau"></div>
+    <div class="p-text">
+      <h2 id="p-name"></h2>
+      <p id="p-text" class="gedaempft"></p>
+      <p class="preis" id="p-preis"></p>
+      <p class="gedaempft klein" id="p-besch"></p>
+      <div class="feld"><span>Farbe</span><div class="farben" id="p-farben"></div></div>
+      <div class="feld"><span>Grösse</span><div class="groessen" id="p-groessen"></div></div>
+      <div class="feld"><span>Anzahl</span><input type="number" id="p-anzahl" min="1" max="10" value="1"></div>
+      <button class="haupt" id="p-rein" type="button">In den Warenkorb</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="korb" class="dlg">
+  <button class="zu" type="button" data-zu aria-label="Schliessen">✕</button>
+  <h2>Warenkorb</h2>
+  <div id="k-liste"></div>
+  <form id="k-form" hidden>
+    <h3>Lieferadresse</h3>
+    <div class="zwei"><label>Vorname<input name="vorname" required autocomplete="given-name" maxlength="60"></label>
+      <label>Nachname<input name="nachname" required autocomplete="family-name" maxlength="60"></label></div>
+    <label>Strasse und Nr.<input name="strasse" required autocomplete="street-address" maxlength="100"></label>
+    <div class="zwei"><label>PLZ<input name="plz" required pattern="\d{4}" inputmode="numeric" autocomplete="postal-code" maxlength="4"></label>
+      <label>Ort<input name="ort" required autocomplete="address-level2" maxlength="60"></label></div>
+    <label>Land<select name="land" id="k-land"></select></label>
+    <div class="zwei"><label>E-Mail<input name="email" type="email" required autocomplete="email" maxlength="120"></label>
+      <label>Telefon (freiwillig)<input name="telefon" type="tel" autocomplete="tel" maxlength="30"></label></div>
+    <label>Bemerkung (freiwillig)<input name="bemerkung" maxlength="300"></label>
+    <label class="haken"><input type="checkbox" name="agb" required> Ich akzeptiere die <a href="agb.html" target="_blank">AGB</a>
+      und habe die <a href="https://homi.solar/datenschutz.html#shop" target="_blank">Datenschutzerklärung</a> gelesen.</label>
+    <p class="fehler" id="k-fehler" hidden></p>
+    <button class="haupt" type="submit" id="k-zahlen">Weiter zur Bezahlung</button>
+    <p class="gedaempft klein">Du zahlst auf der sicheren Seite unseres Zahlungsanbieters Payrexx (Schweiz) mit TWINT,
+      Visa oder Mastercard. Kartendaten sehen wir nie.</p>
+  </form>
+</dialog>
+
+<footer class="fuss">
+  Biber Energy Network · <a href="agb.html">AGB</a> · <a href="https://biber.solar/impressum_de.html">Impressum</a> ·
+  <a href="https://homi.solar/datenschutz.html#shop">Datenschutz</a> · <a href="https://biber.solar">biber.solar</a>
+</footer>
+<script src="shirt.js?v=20261231a"></script>
+<script src="app.js?v=20261231a"></script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+  <text x="200" y="52" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="38" fill="#ff5a5f">−3.2 Rp/kWh</text>
+  <rect x="110" y="78" width="180" height="210" rx="18" fill="#e9eef5" stroke="#7a8aa3" stroke-width="8"/>
+  <rect x="110" y="78" width="180" height="44" rx="18" fill="#c9d4e8" stroke="#7a8aa3" stroke-width="8"/>
+  <circle cx="140" cy="100" r="8" fill="#55c271"/><rect x="180" y="93" width="80" height="14" rx="7" fill="#7a8aa3"/>
+  <circle cx="200" cy="200" r="62" fill="#7a8aa3"/><circle cx="200" cy="200" r="50" fill="#5ec8f2"/>
+  <path d="M150 210 q25 -22 50 0 t50 0 v28 a50 50 0 0 1 -100 0z" fill="#2f8fd8"/>
+  <g fill="#fff" opacity=".85"><circle cx="178" cy="182" r="7"/><circle cx="214" cy="170" r="5"/><circle cx="226" cy="196" r="4"/></g>
+  <g stroke="#ffc83d" stroke-width="7" stroke-linecap="round"><line x1="62" y1="120" x2="86" y2="132"/><line x1="56" y1="170" x2="84" y2="170"/><line x1="314" y1="132" x2="338" y2="120"/><line x1="316" y1="170" x2="344" y2="170"/></g>
+  <text x="200" y="340" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="44" fill="#ffc83d" letter-spacing="2">WASCHTAG!</text>
+  <text x="200" y="378" text-anchor="middle" font-family="Arial, sans-serif" font-weight="700" font-size="20" fill="#5ec8f2" letter-spacing="1">MINUSPREIS · MASCHINE AN</text>
+</svg>

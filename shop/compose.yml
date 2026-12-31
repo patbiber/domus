@@ -1,0 +1,36 @@
+# https://shop.biber.solar: T-Shirt-Shop von Biber Energy Network (Test seit 31.12.2026). Eigene Designs, gedruckt auf
+# Bestellung; Bezahlung mit TWINT und Karte über Payrexx (Bezahlseite bei Payrexx, Kartendaten nie auf dem NUC).
+# Ohne PAYREXX_INSTANZ/PAYREXX_SCHLUESSEL in ../.env: Demo-Modus (eigene Demo-Bezahlseite, nichts wird belastet).
+# Kein eigener Port: nur über den Proxy (nginx in proxy/, Netz proxy_default). Verwaltung /admin über homi-login (Instanz «shop»).
+# Mails legt die API in daten/ausgang/, verschickt werden sie auf dem Host (shop-mail.py, User-Unit shop-mail.path).
+services:
+  shop:
+    container_name: shop
+    image: python:3.13-alpine
+    restart: unless-stopped
+    user: "1000:1000"
+    command: python -u /app/server.py
+    environment:
+      SHOP_MODUS: ${SHOP_MODUS:-test}              # test = Balken «Testbetrieb» + noindex; live erst nach Patricks «ok»
+      PAYREXX_INSTANZ: ${PAYREXX_INSTANZ:-}
+      PAYREXX_SCHLUESSEL: ${PAYREXX_SCHLUESSEL:-}
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    volumes:
+      - ./api/server.py:/app/server.py:ro
+      - ./katalog.json:/app/katalog.json:ro
+      - ./www:/www:ro
+      - ./daten:/data                       # Bestellungen und Mail-Ausgang (nicht im Repo)
+    networks:
+      - proxy_default
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  proxy_default:
+    external: true

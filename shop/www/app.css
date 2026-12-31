@@ -1,0 +1,64 @@
+:root { --sonne: #ffc83d; --orange: #f5a623; --tinte: #1d1d1f; --grau: #6b6b70; --linie: #e6e2d8; --grund: #faf8f3; --gruen: #2f9e5b; --rot: #c8423b; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--tinte); background: var(--grund); }
+a { color: inherit; }
+.testbalken { background: #ffe9a8; color: #6b4a00; text-align: center; font-size: 13px; padding: 6px 10px; font-weight: 600; }
+.kopf { display: flex; justify-content: space-between; align-items: center; padding: 14px 24px; max-width: 1100px; margin: 0 auto; }
+.marke { display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 800; font-size: 20px; }
+.marke img { width: 40px; height: 40px; }
+.korb-knopf, button.haupt { font: inherit; border: 0; border-radius: 999px; cursor: pointer; }
+.korb-knopf { background: var(--tinte); color: #fff; padding: 9px 16px; }
+.korb-knopf b { background: var(--sonne); color: var(--tinte); border-radius: 999px; padding: 0 8px; margin-left: 4px; }
+main { max-width: 1100px; margin: 0 auto; padding: 0 24px 40px; }
+.held { padding: 28px 0 22px; }
+.held h1 { font-size: clamp(32px, 6vw, 56px); line-height: 1.05; margin: 0 0 10px; letter-spacing: -.02em; }
+.held p { max-width: 36em; color: var(--grau); font-size: 18px; margin: 0; }
+.raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 18px; }
+.karte { font: inherit; text-align: left; background: #fff; border: 1px solid var(--linie); border-radius: 16px; padding: 14px; cursor: pointer;
+  display: flex; flex-direction: column; gap: 2px; transition: transform .15s, box-shadow .15s; }
+.karte:hover { transform: translateY(-3px); box-shadow: 0 10px 28px rgba(0,0,0,.08); }
+.karte .k-bild { background: #f1eee6; border-radius: 12px; margin-bottom: 8px; aspect-ratio: 1; display: grid; place-items: center; }
+.karte svg { width: 88%; }
+.karte span { color: var(--grau); font-size: 14px; }
+.vorteile { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-top: 34px; }
+.vorteile div { background: #fff; border: 1px solid var(--linie); border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; }
+.vorteile span { color: var(--grau); font-size: 14px; }
+.fuss { text-align: center; color: var(--grau); font-size: 13px; padding: 20px; border-top: 1px solid var(--linie); }
+.dlg { border: 0; border-radius: 18px; padding: 26px; width: min(860px, 94vw); max-height: 92vh; box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+.dlg::backdrop { background: rgba(20,18,10,.45); }
+.zu { position: absolute; right: 14px; top: 12px; border: 0; background: none; font-size: 20px; cursor: pointer; color: var(--grau); }
+.produkt { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; }
+@media (max-width: 680px) { .produkt { grid-template-columns: 1fr; } }
+.vorschau { background: #f1eee6; border-radius: 14px; padding: 16px; }
+.p-text h2 { margin: 0 0 4px; font-size: 28px; }
+.preis { font-size: 24px; font-weight: 800; margin: 8px 0 2px; }
+.gedaempft { color: var(--grau); } .klein { font-size: 13px; }
+.feld { margin: 14px 0; } .feld > span { display: block; font-size: 13px; font-weight: 700; margin-bottom: 6px; text-transform: uppercase; letter-spacing: .05em; color: var(--grau); }
+.farben, .groessen { display: flex; gap: 8px; flex-wrap: wrap; }
+.farben button { width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--linie); cursor: pointer; }
+.farben button.aktiv { outline: 3px solid var(--orange); outline-offset: 2px; }
+.groessen button { font: inherit; min-width: 46px; padding: 6px 10px; border: 1px solid var(--linie); background: #fff; border-radius: 10px; cursor: pointer; }
+.groessen button.aktiv { background: var(--tinte); color: #fff; border-color: var(--tinte); }
+input, select { font: inherit; padding: 9px 11px; border: 1px solid #d6d1c4; border-radius: 10px; width: 100%; background: #fff; }
+.feld input { width: 90px; }
+button.haupt { background: var(--orange); color: var(--tinte); font-weight: 800; padding: 13px 22px; width: 100%; margin-top: 10px; }
+button.haupt:hover { background: var(--sonne); } button.haupt:disabled { opacity: .6; cursor: wait; }
+.k-zeile { display: grid; grid-template-columns: 54px 1fr 64px 104px 28px; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--linie); }
+.k-mini { background: #f1eee6; border-radius: 8px; padding: 3px; } .k-mini svg { display: block; }
+.k-zeile b { text-align: right; white-space: nowrap; } .weg { border: 0; background: none; cursor: pointer; color: var(--grau); }
+.k-summe { display: flex; justify-content: space-between; padding: 6px 0; } .k-summe.total { font-size: 19px; font-weight: 800; }
+form h3 { margin: 22px 0 8px; } form label { display: block; font-size: 14px; font-weight: 600; margin: 8px 0; }
+form label input, form label select { margin-top: 3px; font-weight: 400; }
+.zwei { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } @media (max-width: 520px) { .zwei { grid-template-columns: 1fr; } }
+.haken { display: flex !important; gap: 8px; align-items: flex-start; font-weight: 400 !important; }
+.haken input { width: auto; margin-top: 4px; }
+.fehler { color: var(--rot); font-weight: 600; }
+.seite { max-width: 720px; margin: 0 auto; padding: 10px 24px 50px; }
+.box { background: #fff; border: 1px solid var(--linie); border-radius: 16px; padding: 22px; margin: 16px 0; }
+.status { display: inline-block; padding: 3px 12px; border-radius: 999px; font-weight: 700; font-size: 14px; background: #eee; }
+.s-bezahlt, .s-bestellt { background: #dff3e6; color: var(--gruen); } .s-versendet { background: #dbeafe; color: #1d4ed8; }
+.s-offen { background: #fff3cd; color: #8a6200; } .s-abgebrochen, .s-storniert { background: #fde2e1; color: var(--rot); }
+.zahlarten { display: grid; gap: 10px; margin: 16px 0; }
+.zahlarten button { font: inherit; font-weight: 700; padding: 14px; border-radius: 12px; border: 1px solid var(--linie); background: #fff; cursor: pointer; }
+.zahlarten button:hover { border-color: var(--orange); }
+table { width: 100%; border-collapse: collapse; font-size: 14px; } td, th { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--linie); vertical-align: top; }

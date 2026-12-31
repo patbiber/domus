@@ -1,0 +1,16 @@
+{
+ "hinweis": "Preise und Artikel sind Vorschläge für den Test (31.12.2026) – Patrick legt die echten fest.",
+ "versand_chf": 7.0,
+ "laender": {"CH": "Schweiz", "LI": "Liechtenstein"},
+ "lieferzeit": "5–8 Arbeitstage (gedruckt auf Bestellung in der Schweiz)",
+ "artikel": {
+  "tshirt": {"name": "T-Shirt Bio", "beschreibung": "100 % Bio-Baumwolle (GOTS), 180 g/m², Unisex, gerader Schnitt", "lieferant": "Stanley/Stella Creator 2.0 (STTU169) bei dropshirt.ch",
+             "preis_chf": 39.0, "groessen": ["XS", "S", "M", "L", "XL", "XXL"],
+             "farben": {"weiss": {"name": "Weiss", "hex": "#f4f2ec"}, "schwarz": {"name": "Schwarz", "hex": "#1d1d1f"}, "blau": {"name": "Nachtblau", "hex": "#1f2a44"}}}
+ },
+ "designs": [
+  {"id": "sonnenbiber", "name": "Sonnenbiber", "text": "Der Biber, der Sonne sammelt. Für alle mit Solardach.", "bild": "designs/sonnenbiber.svg", "artikel": ["tshirt"]},
+  {"id": "waschtag", "name": "Minuspreis = Waschtag", "text": "Wenn der Strom nichts kostet, läuft die Maschine.", "bild": "designs/waschtag.svg", "artikel": ["tshirt"]},
+  {"id": "kwp", "name": "Kilowatt-Peak", "text": "Für Leute, die ihre Leistung in kWp messen.", "bild": "designs/kwp.svg", "artikel": ["tshirt"]}
+ ]
+}

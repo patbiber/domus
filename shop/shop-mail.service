@@ -1,0 +1,6 @@
+[Unit]
+Description=Biber Shop: Mails verschicken
+
+[Service]
+Type=oneshot
+ExecStart=%h/domus/shop/shop-mail.py

@@ -21,6 +21,7 @@ Jeder Dienst hat einen eigenen Ordner mit eigener `compose.yml`:
 | `training/` | https://training.biber.solar: MkDocs-Material-Seite aus github.com/patbiber/solartech (Build bei neuem Commit, nginx-Container) | läuft (seit 03.10.2026) |
 | `mypv/` | https://mypv.biber.solar (Vorschau https://test.mypv.biber.solar, Container `mypv-test`): Solarcheck – Seite seit 22.12.2026 im Repo biber-solar (Ordner `mypv/`, Freigabe wie biber.solar), hier Backend, nginx, Daten; Adresse eingeben, Dach- und Gebäudedaten (Sonnendach.ch, GWR) direkt im Browser über api3.geo.admin.ch (statisch, nginx-Container); seit 22.12.2026 Impulsberatung mit Ablage auf dem NUC (`mypv-api`, Anmeldung homi-login) | Test (seit 13.12.2026) |
 | `3dach/` | https://3dach.biber.solar: Demo «Drohnenfotos → 3D-Dach» – Fotos oder ZIP hochladen, Auftrag, Status, Auslastung, 3D-Ansicht (three.js); Render-PC per Wake-on-LAN ein und nach dem Rendern aus; gerechnet mit OpenDroneMap auf dem Render-PC 192.168.1.50 (`3dach/worker`), Anmeldung homi-login (Instanz `3dach`) | Demo (seit 29.12.2026) |
+| `shop/` | https://shop.biber.solar: T-Shirt-Shop von Biber Energy Network – eigene Designs, gedruckt auf Bestellung (geplant dropshirt.ch), Bezahlung TWINT/Karte über Payrexx (ohne Schlüssel Demo-Modus), Verwaltung /admin (homi-login, Instanz `shop`) | Test (seit 31.12.2026) |
 | `shine/` | https://shine.biber.solar: Konzeptseite «Shine» (Mineral-Sonnenfluid SPF 50, als Konzept markiert, kein Verkauf, noindex), DE + `/en/`, statisch in `shine/www/` (nginx-Container `shine`, nur über den Proxy) | läuft (seit 16.12.2026) |
 | `biber-solar-test/` | Vorschau https://test.biber.solar = Arbeitskopie von biber-solar (Änderungen ansehen, dann pushen) | läuft |
 | `system/` | Neustart-Bericht, wöchentliches Docker-Image-Update mit Prüfung und Zurückrollen, Überwachung der öffentlichen IP (systemd-User-Dienste) | läuft |
@@ -1137,6 +1138,35 @@ cd ~/domus/3dach && docker compose up -d     # API und Wecker (baut 3dach-wecker
 docker exec nginx nginx -t && docker exec nginx nginx -s reload
 ~/domus/3dach/worker/deploy.sh      # Worker auf dem Render-PC
 ```
+
+### T-Shirt-Shop shop.biber.solar (`shop/`)
+
+Test seit 31.12.2026 (Patrick: Monetarisierung testen – Kunden kaufen per Karte/TWINT, gedruckt auf Bestellung bei einer
+Schweizer Druckerei). Container `shop` (python:3.13-alpine, `shop/api/server.py`, nur stdlib, read-only, nur über den
+Proxy), Seiten in `shop/www/` (ohne Inline-Script, CSP streng), Artikel/Designs/Preise in `shop/katalog.json`
+(Vorschläge: T-Shirt Bio CHF 39, Versand CHF 7, CH + LI; Designs als SVG in `www/designs/` – Platzhalter, bis Patrick
+eigene liefert).
+- **Ablauf:** Design, Farbe, Grösse → Warenkorb (localStorage) → Lieferadresse → `POST /api/bestellung`. Der Server
+  rechnet den Preis selbst, speichert `daten/bestellungen/<id>.json` (Zugangsschlüssel für die Statusseite) und erstellt
+  bei Payrexx ein Gateway (`POST https://api.payrexx.com/v1.19/Gateway/`, Kopf `X-API-KEY`, Betrag in Rappen,
+  `pm` twint/visa/mastercard, `referenceId` = Bestellnummer). Bezahlt wird nur, wenn `GET Gateway/<id>` `confirmed` und
+  den richtigen Betrag meldet – angestossen vom Webhook `POST /api/payrexx` (Inhalt nur als Hinweis) oder von der
+  Statusseite `/bestellt.html`. Danach Mails (an `SHOP_MELDEN_AN` und an den Kunden) über `daten/ausgang/` →
+  `shop/shop-mail.py` (User-Units `shop-mail.path`/`.service`, msmtp Konto proton, Absender «Biber Shop
+  <domus@biber.solar>», Antwort an `SHOP_ANTWORT`). Im Testbetrieb gehen Kundenmails nur an `SHOP_TEST_DOMAENEN`
+  (sonst `ausgang/gesperrt/`), Betreff mit «[TEST]».
+- **Demo-Modus:** ohne `PAYREXX_INSTANZ`/`PAYREXX_SCHLUESSEL` in `.env` (`shop/.env` → `../.env`) statt Payrexx die
+  Seite `/demo-zahlung.html` (TWINT/Karte/Abbrechen simuliert). `SHOP_MODUS=live` blendet den Test-Balken und das
+  noindex aus – erst nach Patricks «ok».
+- **Verwaltung** `/admin` (nginx `auth_request` → homi-login, Instanz `shop`, `login/data/instanzen/shop.json`): alle
+  Bestellungen mit Adresse, Status «bei Druckerei bestellt» / «versendet» (mit Sendungsnummer, Mail an den Kunden) /
+  «storniert» (Rückzahlung von Hand in Payrexx), Notiz. Den Druckauftrag gibt Patrick vorerst von Hand bei der
+  Druckerei auf (Lieferadresse = Kunde); eine API-Anbindung folgt, wenn der Test läuft.
+- **Datenschutz:** Abschnitt 6c in homi.solar/datenschutz.html (DE/EN); unbezahlte Bestellungen nach 7 Tagen gelöscht,
+  bezahlte 10 Jahre (Geschäftsunterlagen). AGB-Entwurf `www/agb.html` (kein Umtausch bei Druck auf Bestellung, Ersatz
+  bei Fehlern innert 14 Tagen). Umami-Website «shop.biber.solar».
+- Proxy `proxy/conf.d/shop.biber.solar.conf` (Let's Encrypt seit 31.12.2026, Bremse 6 Bestellungen/min pro Adresse);
+  in den Reserve-Dienstlisten eingetragen.
 
 ### Kurzfilm «Ein Tag mit homi» (`film/`)
 

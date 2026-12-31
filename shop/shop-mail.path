@@ -1,0 +1,10 @@
+# Startet shop-mail.service, sobald der Shop eine Mail in den Ausgang legt (Bestellbestätigung, Meldung an Patrick)
+[Unit]
+Description=Biber Shop: Mail-Ausgang beobachten
+
+[Path]
+PathExistsGlob=%h/domus/shop/daten/ausgang/*.json
+Unit=shop-mail.service
+
+[Install]
+WantedBy=default.target
