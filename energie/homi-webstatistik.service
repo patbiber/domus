@@ -1,0 +1,7 @@
+# Top 10 der Seiten aus Umami für homi holen (nur lesen) → energie/data/webstatistik.json; siehe webstatistik.py
+[Unit]
+Description=homi: Top 10 der Seiten aus der Webstatistik Umami holen
+
+[Service]
+Type=oneshot
+ExecStart=%h/domus/energie/webstatistik.py

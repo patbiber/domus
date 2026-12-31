@@ -56,6 +56,7 @@ KLINGEL_ZULETZT_FILE = os.environ.get("KLINGEL_ZULETZT_FILE", "/data/klingel-zul
 MONITOR_FILE = os.environ.get("MONITOR_FILE", "/data/monitor.json")
 NETZWERK_FILE = os.environ.get("NETZWERK_FILE", "/data/netzwerk.json")
 NETZVERKEHR_FILE = os.environ.get("NETZVERKEHR_FILE", "/data/netzverkehr.json")   # WLAN-Verkehr je Gerät (netz-verkehr.py, UniFi)   # Handys/Tablets → Bewohner (Retro, Reiter Netzwerk)      # Gang-Monitor: homi-Haus oder Logstalgia
+WEBSTATISTIK_FILE = os.environ.get("WEBSTATISTIK_FILE", "/data/webstatistik.json")   # Top 10 der Seiten (webstatistik.py, Umami) – Retro, Reiter System
 RESERVE_STATUS_FILE = os.environ.get("RESERVE_STATUS_FILE", "/data/reserve-status.json")
 SICHERHEIT_FILE = os.environ.get("SICHERHEIT_FILE", "/data/sicherheit-status.json")   # system/sicherheit-status.py (NUC)
 

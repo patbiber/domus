@@ -120,6 +120,7 @@ def inhalt(name, ziel_url, zugang):
             fehler("platzhalter.html darf keine ' $ oder \\ enthalten (nginx-Zeichenkette)")
         html = " ".join(z.strip() for z in html.splitlines())
         return ("    location / {\n"
+                "        include /etc/nginx/conf.d/umami.inc;                 # Umami-Zählskript (proxy/conf.d/02-umami.conf)\n"
                 "        default_type text/html;\n"
                 "        charset utf-8;\n"
                 "        add_header Cache-Control \"no-cache\";\n"
@@ -140,6 +141,7 @@ def inhalt(name, ziel_url, zugang):
         login = (
             "    # Anmeldung über homi-login (Host-Dienst, nur im Docker-Netz erreichbar)\n"
             "    location /login/ {\n"
+            "        include /etc/nginx/conf.d/umami.inc;                 # Umami-Zählskript (proxy/conf.d/02-umami.conf)\n"
             "        limit_req zone=home_login burst=20 nodelay;\n"
             "        client_max_body_size 16k;\n"
             f"        proxy_pass {lg};\n"
@@ -185,6 +187,7 @@ def inhalt(name, ziel_url, zugang):
             f"{weiter}"
             "    }\n\n"
             "    location / {\n"
+            "        include /etc/nginx/conf.d/umami.inc;                 # Umami-Zählskript (proxy/conf.d/02-umami.conf)\n"
             f"{pruefen}"
             "        limit_req zone=home_api burst=60 nodelay;\n"
             f"{weiter}"

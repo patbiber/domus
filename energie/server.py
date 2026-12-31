@@ -21,6 +21,7 @@ Endpunkte:
   /api/reserve  Reserve-PC: Knopf «Reserve Server On» (dauerhaft an statt nur über Mittag); nur home.biber.solar; POST {"dauerhaft": true|false}
   /api/fernsehen Schalter «Fernsehluege» (Netflix/YouTube über Pi-hole); POST {"an": true|false} nur Retro
   /api/netzwerk Geräte im Heimnetz (Pi-hole + Ping), Handys der Bewohner; POST {"mac", "bewohner"} nur Retro
+  /api/webstatistik Top 10 der Seiten aus Umami (24 h / 7 / 30 Tage, webstatistik.py) – nur Retro
   /api/monitor  Gang-Monitor: Anzeige homi-Haus oder Logstalgia, Bildschirm nur bei Bewegung (Sensi);
                 POST {"anzeige": "haus"|"logstalgia"} / {"nur_bewegung": true|false} nur Retro;
                 der Pi fragt mit ?ist=… und meldet, was er zeigt
@@ -62,7 +63,7 @@ from homi.abregelung import abregelung
 from homi.einspeisung import einspeise_plan
 from homi.erfassung import poll
 from homi.leg import leg, leg_stand, poll_leg
-from homi.konfig import ANLAGE_CFG, ARCHIV_DIR, ARCHIV_TAGE, KUNDE_HOST, PORT, PUSH_DIR, PUSH_HOSTS, PUSH_THEMEN, SPEICHER_FILE, STEUERUNG_FILE, GERAETE_FILE, HEIZUNG_FILE, WWW, WWW_KUNDE
+from homi.konfig import ANLAGE_CFG, ARCHIV_DIR, ARCHIV_TAGE, KUNDE_HOST, PORT, PUSH_DIR, PUSH_HOSTS, PUSH_THEMEN, SPEICHER_FILE, STEUERUNG_FILE, GERAETE_FILE, HEIZUNG_FILE, WEBSTATISTIK_FILE, WWW, WWW_KUNDE
 from homi.prognose import poll_prognose
 from homi.oeffentlich import sonne
 from homi.push_abo import push_lesen, push_schluessel, push_schreiben
@@ -192,6 +193,14 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_error(404)
             q = parse_qs(urlsplit(self.path).query) if self.client_address[0] in MONITOR_PI else {}
             return self.send_json(logstrom.bericht(q.get("ist", [None])[0], q.get("bs", [None])[0]))
+        if path == "/api/webstatistik":
+            if self.host_name() != "home.biber.solar":      # nur in der Retro-Webseite
+                return self.send_error(404)
+            try:
+                with open(WEBSTATISTIK_FILE, encoding="utf-8") as f:
+                    return self.send_json(json.load(f))
+            except (OSError, ValueError):
+                return self.send_json({})
         if path == "/api/netzwerk":
             if self.host_name() != "home.biber.solar" and self.client_address[0] not in MONITOR_PI + ("127.0.0.1",):   # Retro, Monitor im Gang, push.py
                 return self.send_error(404)

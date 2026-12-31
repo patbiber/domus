@@ -301,6 +301,17 @@
   .n-zeile .n-verk { color: #777; white-space: nowrap; } .n-zeile .n-verk b { color: var(--cyan); font-weight: normal; }
   #netzwerk canvas { margin-top: 4px; }
   .n-fuss { font: 18px/1.1 var(--term); color: #777; margin: 8px 0 0; }
+  .w-wahl { display: flex; gap: 6px; margin: 6px 0 8px; }
+  .w-wahl button { font: 12px/1 var(--pix); background: var(--blau); color: var(--eisblau); border: 0; padding: 6px 8px; cursor: pointer; }
+  .w-wahl button.aktiv { background: var(--yellow); color: #000; }
+  .w-liste { font: 20px/1.05 var(--term); }
+  .w-zeile { display: grid; grid-template-columns: 1.6em minmax(0, 1fr) 4.5em 4.5em; gap: 2px 10px; align-items: center; padding: 3px 0; position: relative; }
+  .w-zeile .w-nr { color: var(--yellow); text-align: right; }
+  .w-zeile .w-seite { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--white); }
+  .w-zeile .w-seite small { color: var(--cyan); margin-right: 4px; }
+  .w-zeile .w-auf { color: var(--green); text-align: right; } .w-zeile .w-bes { color: #888; text-align: right; }
+  .w-zeile .w-balken { position: absolute; left: 2.2em; bottom: 0; height: 2px; background: var(--green); opacity: .5; }
+  .w-kopf { color: #777; font: 16px/1 var(--term); }
   @media (max-width: 700px) {
     .n-zeile { grid-template-columns: 14px 1fr 6.5em; }
     .n-zeile .n-her { display: none; } .n-zeile .n-wann { grid-column: 2; } .n-zeile .n-wer { grid-column: 3; }
@@ -456,6 +467,13 @@
     <div class="vg-info" id="n-info">&nbsp;</div>
     <div id="n-liste" class="n-liste"></div>
     <p class="n-fuss" id="n-fuss">&nbsp;</p>
+  </section>
+  <section class="panel" id="webseiten">
+    <h2>WEBSEITEN · TOP 10 · <span id="w-kopf">–</span></h2>
+    <div class="legend"><span>Seitenaufrufe aller Seiten (Umami, stats.biber.solar) · ohne Abfrageteil · alle 10 min neu</span></div>
+    <div class="w-wahl" id="w-wahl"><button type="button" data-b="24h">24 H</button><button type="button" data-b="7t" class="aktiv">7 TAGE</button><button type="button" data-b="30t">30 TAGE</button></div>
+    <div id="w-liste" class="w-liste"></div>
+    <p class="n-fuss" id="w-fuss">&nbsp;</p>
   </section>
   <section class="panel" id="app">
     <h2>homi als App · Push-Nachrichten</h2>
@@ -1037,6 +1055,33 @@ for (const b of document.querySelectorAll("#t-tv button")) b.addEventListener("c
     b.textContent = alt;
   } catch { b.textContent = "nur mit Passwort"; setTimeout(() => { b.textContent = alt; }, 2500); return; }
   pollTv();
+});
+
+// ---------- Webseiten: Top 10 der Seiten aus Umami (webstatistik.py, /api/webstatistik) ----------
+let web = null, webBereich = "7t";
+try { webBereich = localStorage.getItem("homi-web-bereich") || webBereich; } catch {}
+function drawWeb() {
+  const B = web && web.bereiche && web.bereiche[webBereich], wEsc = x => String(x).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  document.querySelectorAll("#w-wahl button").forEach(b => b.classList.toggle("aktiv", b.dataset.b === webBereich));
+  if (!B) { $("w-kopf").textContent = "keine Daten"; $("w-liste").innerHTML = ""; return; }
+  $("w-kopf").textContent = `${B.summe.aufrufe} Aufrufe · ${B.summe.besucher} Besucher`;
+  const max = Math.max(1, ...B.seiten.map(x => x.aufrufe));
+  $("w-liste").innerHTML = B.seiten.length
+    ? `<div class="w-zeile w-kopf"><span></span><span>SEITE</span><span style="text-align:right">AUFRUFE</span><span style="text-align:right">BESUCHER</span></div>`
+      + B.seiten.map((x, i) => `<div class="w-zeile" title="https://${wEsc(x.host + x.pfad)}"><span class="w-nr">${i + 1}.</span>`
+        + `<span class="w-seite"><small>${wEsc(x.host)}</small>${wEsc(x.pfad)}</span><span class="w-auf">${x.aufrufe}</span><span class="w-bes">${x.besucher}</span>`
+        + `<span class="w-balken" style="width:calc((100% - 2.2em) * ${(x.aufrufe / max).toFixed(3)})"></span></div>`).join("")
+    : '<div class="w-kopf">Noch keine Aufrufe in diesem Zeitraum.</div>';
+  $("w-fuss").textContent = "Nach Website: " + (B.websites.slice(0, 8).map(w => `${w.host} ${w.aufrufe}`).join(" · ") || "–")
+    + (web.zeit ? ` · Stand ${new Date(web.zeit * 1000).toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit" })}` : "");
+}
+async function ladeWeb() {
+  try { const r = await fetch("api/webstatistik", { cache: "no-store" }); if (!r.ok) return; web = await r.json(); } catch { return; }
+  drawWeb();
+}
+document.querySelectorAll("#w-wahl button").forEach(b => b.onclick = () => {
+  webBereich = b.dataset.b; try { localStorage.setItem("homi-web-bereich", webBereich); } catch {}
+  drawWeb();
 });
 
 // ---------- Netzwerk: alle Geräte im WLAN (Pi-hole + Ping, homi/netzwerk.py) ----------
@@ -3509,6 +3554,7 @@ pollHeizung(); setInterval(pollHeizung, 30000);
 pollReserve(); setInterval(pollReserve, 30000);
 pollMonitor(); setInterval(pollMonitor, 30000);
 pollNetz(); setInterval(pollNetz, 60000);
+if (!MON) { ladeWeb(); setInterval(ladeWeb, 300000); }
 pollKlingel(); setInterval(pollKlingel, 60000);
 pollTv(); setInterval(pollTv, 60000);
 pollSicherheit(); setInterval(pollSicherheit, 60000);
@@ -3541,6 +3587,7 @@ requestAnimationFrame(frame);
   $("wr-panel").dataset.r = "geraete";
   document.querySelector(".charts").dataset.r = "verlauf";
   $("app").dataset.r = "system";
+  $("webseiten").dataset.r = "system";
   $("netzwerk").dataset.r = "netzwerk";
   document.querySelector(".stats").parentElement.querySelector("h2").dataset.r = "nur-alles";
   const REITER = [["jetzt", "Jetzt"], ["prognose", "Prognose"], ["geraete", "Geräte"], ["bericht", "Bericht"], ["verlauf", "Verlauf"], ["system", "System"], ["netzwerk", "Netzwerk"], ["alles", "Alles"]];

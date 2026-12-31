@@ -1,0 +1,10 @@
+# Alle 10 Minuten: Top 10 der Seiten aus Umami für homi holen (webstatistik.py → data/webstatistik.json)
+[Unit]
+Description=homi: Top 10 der Seiten aus Umami holen (alle 10 Minuten)
+
+[Timer]
+OnCalendar=*:0/10:20
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target

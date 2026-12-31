@@ -226,6 +226,11 @@ Laufzeit-Zustand), `erfassung` (5-s-Schleife), `fronius`, `tarif`, `boerse`, `ar
   WLAN-Verkehr je Gerät (heute, 24 h, letzte 5 min, Signal) und je Stunde: `energie/netz-verkehr.py` liest alle 5 min
   die 5-Minuten-Statistik des UniFi-Controllers (MongoDB im Container `unifi`, nur lesen, `docker exec`) nach
   `energie/data/netzverkehr.json` (User-Timer `homi-netz-verkehr`). Nur WLAN; Kabel-Geräte und Internet-Zähler fehlen.
+- **Webseiten · Top 10** (Retro, Reiter «System», seit 31.12.2026): die zehn meistaufgerufenen Seiten aller Websites
+  aus Umami (Hostname + Pfad, Aufrufe, Besucher) für 24 h / 7 / 30 Tage, dazu die Summe je Website.
+  `energie/webstatistik.py` fragt alle 10 min die Umami-Datenbank nur lesend ab (`docker exec umami-db psql`, User-Timer
+  `homi-webstatistik`) → `energie/data/webstatistik.json`; homi liefert sie unter `/api/webstatistik` nur für
+  home.biber.solar.
   Energie: Computer aus der Liste sind Geräte der Verbrauchs-Zuordnung (`geraet`, sonst «notebooks»: Notebooks nur im
   Inventar, wenn ein Laptop im Netz ist). Für den Desktop ist alles vorbereitet (im Netz = läuft, 14-Tage-Zuordnung aus dem
   Pi-hole-Verlauf `/api/history/database/clients`), aber er hängt hinter dem zweiten Router und ist im Heimnetz unsichtbar;
@@ -614,8 +619,15 @@ kunden/kunde.py entfernen sonnenhof --ja         # Konfiguration, Passwort, Zert
   ist ein Verweis darauf, für die Variablen-Ersetzung von Compose). Login: Benutzer `patrick`, Passwort in
   `~/.config/domus/umami-login` (600; Standard-Login admin/umami ist ersetzt). Zählskript `/s.js`, keine Cookies, keine
   IP gespeichert, «Do Not Track» respektiert, `access_log off` für stats. Login-Bremse: `/api/auth/login` höchstens
-  10 Versuche/Minute pro Adresse (Puffer 5, sonst 429). Websites: biber.solar und homi.solar
-  (IDs in `~/.config/domus/umami-websites.json`, im HTML öffentlich). Ereignisse auf homi.solar: «Anmeldung abgeschickt»
+  10 Versuche/Minute pro Adresse (Puffer 5, sonst 429). Websites: biber.solar, homi.solar, academy.biber.solar
+  (Script im eigenen HTML) und seit 31.12.2026 auf Patricks Wunsch **alle übrigen Seiten, auch mit Anmeldung**:
+  3dach, mypv, home.biber.solar, projects, domus (Home Assistant), shine, training und alle Kunden `<name>.homi.solar`
+  (zusammen als Website «kunden.homi.solar»). nginx setzt das Script vor `</head>` ein (`proxy/conf.d/02-umami.conf`:
+  `map $host $umami_id`; `umami.inc` mit `sub_filter`, `Accept-Encoding ""`, in den HTML-`location`s inkl. `/login/`),
+  mit `data-exclude-search`/`-hash` (der Solarcheck schreibt die Adresse in den Hash) und einem `before-send`-Haken, der
+  den Seitentitel leert (homi-Kundenname, Vikunja-Aufgaben). CSPs erlauben `https://stats.biber.solar` (shine zusätzlich
+  den sha256-Hash des Inline-Hakens). Neue Kunden bekommen das über `kunden/kunde.py` + `kunde.conf.vorlage`.
+  Test-Seiten zählen nicht. IDs in `~/.config/domus/umami-websites.json` (im HTML öffentlich). Ereignisse auf homi.solar: «Anmeldung abgeschickt»
   (mit Rolle), «Minuspreis-Warnung abonniert», Klicks auf «Jetzt anmelden» und «Investoren-Gespräch». CSP von
   homi.solar erlaubt stats.biber.solar. Löschen nach 25 Monaten: `umami/aufraeumen.sh` (Timer `umami-aufraeumen`,
   monatlich). Backup: Datenbank-Auszug im Gesamt-Backup. Wöchentliches Image-Update inkl. Prüfung `/api/heartbeat`.
@@ -686,7 +698,7 @@ kunden/kunde.py entfernen sonnenhof --ja         # Konfiguration, Passwort, Zert
   home.biber.solar mit Anmeldung; Muster in `fernsehen.py` und `pihole/sperre.py` gleich halten). AUS gilt, bis jemand
   wieder AN drückt.
 - **Datenschutzerklärung homi** (`energy/www/datenschutz.html`, https://homi.solar/datenschutz.html): gilt für
-  homi.solar, biber.solar und alle Seiten mit Anmeldung; verlinkt aus Formularen, Fuss von homi.solar, Login-Seite,
+  homi.solar, biber.solar und alle Seiten mit Anmeldung (Webstatistik seit 31.12.2026 auch dort, Abschnitt 3); verlinkt aus Formularen, Fuss von homi.solar, Login-Seite,
   App (Tab «Mehr») und Retro-Seite. biber.solar hat eine eigene, verweist für homi hierher.
 - **Neuladen-Seite statt Fehlermeldung** (`energie/www-kunde/neuladen.html`, `www/neuladen.html` ist ein Verweis darauf,
   seit 19.10.2026): eine Seite ohne externe Dateien mit grossem Pfeil nach unten – nach unten ziehen oder antippen lädt
