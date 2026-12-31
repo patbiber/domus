@@ -1043,11 +1043,14 @@ schneidet im Hintergrund `pvsol-zuschnitt.zip` zu (Dreiecke mit Schwerpunkt im P
 Büchnerstrasse: 380 000 → 100 000 Punkte in ~6 s). Masse lassen sich einzeln am ✕ des Etiketts oder in der Liste löschen.
 Rechteck mit Dreh-Griff (5°-Raster, Shift frei), nach dem Zuschneiden richtet sich die Ansicht auf den Zuschnitt aus.
 **Dachmasse automatisch** (📐, sobald zugeschnitten; seit 30.12.2026 standardmässig ausgeblendet, «📐 Dachmasse ein» zeigt sie; der Knopf ist bei jedem Modell sichtbar und startet ohne Zuschnitt das Zuschneiden; im Browser, `dachRechnen()` in `app.js`): Dreiecke im Zuschnitt,
-Boden = 3%-Quantil, Kandidaten ≥ 2.5 m über Boden und < 65° Neigung; RANSAC mit festem Startwert (Abstand 12 cm,
-Normale < 25°), Ebene mit Hauptachsen nachgerechnet, in zusammenhängende Stücke (Raster 0.5 m) geteilt, ab 3 m² eine
+Gelände = schräge Ebene, robust durch die tiefsten Punkte je 3-m-Zelle gelegt (Hanglage; seit 30.12.2026 abends, vorher
+3%-Quantil, dadurch zählte Garten am Hang als Dach), Kandidaten ≥ 2.2 m über Gelände und < 65° Neigung; Raster 0.5 m von
+oben mit mittlerer Normale je Zelle, unruhige Zellen (Bäume, Kanten) weg; Flächenwachstum von Zelle zu Zelle (Normale
+< 10°, Abstand zur Flächenebene < 15 cm + 2 cm/m), Teile derselben Ebene mit Lücke ≤ 1 m zusammengelegt, unebene Flächen
+(RMS > 12 cm) verworfen (ersetzt RANSAC, das zusammenhängende Flächen in Streifen zerlegte), ab 3 m² eine
 Dachfläche (A, B, …: Fläche, Neigung, Ausrichtung, Höhe über Boden; farbig im Modell, Etiketten ab 8 m²); Gebäude =
 kleinstes umschliessendes Rechteck der Dachpunkte, Firsthöhe, Traufhöhe (tiefste Unterkante der Flächen > 8 m² und
-> 10°), Dachfläche total und Richtung Süd. Richtwerte – Büchnerstrasse: 22.6 × 15.2 m, First 17.9 m, Traufe 13.8 m.
+> 10°), Dachfläche total und Richtung Süd. Richtwerte – Büchnerstrasse: 27.7 × 13.6 m, First 17.7 m, Traufe 13.5 m, 9 Flächen (vorher 21).
 **Anleitung** für die Benutzer: `3dach/www/anleitung.html` (+ `anleitung.css`, Bilder `anleitung/*.jpg`), verlinkt oben
 rechts, im Fuss und bei «Tipps zum Fliegen»; bei neuen Funktionen dort nachführen. Die Seite erklärt auch, wie es später in die
 Impulsberatung des Solarchecks einfliessen soll.

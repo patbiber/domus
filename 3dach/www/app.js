@@ -341,10 +341,12 @@ orthoBild.addEventListener("load", () => { auswahl = null; auswahlZeigen(); });
 
 
 // ---------------- Dachflächen automatisch erkennen (im Browser, im Zuschnitt) ----------------
-// 1. Dreiecke im Zuschnitt sammeln, Boden = 3%-Quantil der Höhen. 2. Kandidaten: mind. 2.5 m über Boden, Neigung < 65°.
-// 3. RANSAC: grösste Ebene (Abstand < 12 cm, Normale < 25° daneben), mit Hauptachsen nachgerechnet, Inlier in
-//    zusammenhängende Stücke (Raster 0.5 m) teilen, Stücke ab 3 m² = Dachfläche; wiederholen. 4. Gebäude: kleinstes
-//    umschliessendes Rechteck der Dachpunkte (Länge × Breite), First- und Traufhöhe über Boden.
+// 1. Dreiecke im Zuschnitt sammeln. 2. Gelände als (schräge) Ebene durch die tiefsten Punkte je 3-m-Zelle (Hanglage).
+// 3. Kandidaten: mind. 2.2 m über dem Gelände, Neigung < 65°. 4. Raster 0.5 m von oben, je Zelle mittlere Normale;
+//    unruhige Zellen (Bäume, Kanten) weg. 5. Flächen wachsen lassen: Nachbarzelle dazu, wenn Normale < 10° daneben
+//    und < 15 cm (+2 cm/m) neben der Flächenebene. 6. Teile derselben Ebene mit Lücke ≤ 1 m zusammenlegen,
+//    unebene Flächen (Abweichung > 12 cm) verwerfen, ab 3 m² = Dachfläche. 7. Gebäude: kleinstes umschliessendes
+//    Rechteck der Dachpunkte (Länge × Breite), First- und Traufhöhe über Gelände.
 let dachObjekte = [], dachEtiketten = [], dachSichtbar = false, dachDaten = null, dachLauf = 0;
 const DACH_FARBEN = [0xe6194b, 0x3cb44b, 0xffe119, 0x4363d8, 0xf58231, 0x911eb4, 0x46f0f0, 0xf032e6, 0xbcf60c, 0xfabebe, 0x008080, 0xe6beff];
 function dachWeg() {
@@ -370,11 +372,7 @@ function dachErkennen() {
   }, 50);
 }
 function dachRechnen() {
-  // fester Startwert: gleiche Eingabe → gleiche Flächen (für alle gleich, bei jedem Laden gleich)
-  let saat = 20261230;
-  const zufall = () => { saat |= 0; saat = (saat + 0x6d2b79f5) | 0; let t = Math.imul(saat ^ (saat >>> 15), 1 | saat);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-  // Dreiecke sammeln (Weltkoordinaten)
+  // Dreiecke im Zuschnitt sammeln (Weltkoordinaten, y = oben)
   const tri = [];                                           // {a,b,c,m,n,f}
   const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3();
   modell.updateMatrixWorld(true);
@@ -395,58 +393,108 @@ function dachRechnen() {
     }
   });
   if (tri.length < 50) return null;
-  const hoehen = tri.map((t) => t.m.y).sort((x, y) => x - y);
-  const boden = hoehen[Math.floor(hoehen.length * 0.03)];
-  let kand = tri.filter((t) => t.m.y > boden + 2.5 && t.n.y > 0.42);
-  const flaechen = [];
-  const ABST = 0.12, WINKEL = Math.cos(THREE.MathUtils.degToRad(25));
-  for (let runde = 0; runde < 14 && kand.length > 30; runde++) {
-    const probe = kand.length > 12000 ? Array.from({ length: 12000 }, () => kand[(zufall() * kand.length) | 0]) : kand;
-    let best = null, bestWert = 0;
-    for (let it = 0; it < 350; it++) {
-      const t1 = kand[(zufall() * kand.length) | 0], t2 = kand[(zufall() * kand.length) | 0], t3 = kand[(zufall() * kand.length) | 0];
-      const n = new THREE.Vector3().subVectors(t2.m, t1.m).cross(new THREE.Vector3().subVectors(t3.m, t1.m));
-      if (n.length() < 1e-4) continue;
-      n.normalize(); if (n.y < 0) n.negate(); if (n.y < 0.42) continue;
-      const d = -n.dot(t1.m);
-      let wert = 0;
-      for (const t of probe) if (Math.abs(n.dot(t.m) + d) < ABST && n.dot(t.n) > WINKEL) wert += t.f;
-      if (wert > bestWert) { bestWert = wert; best = { n, d }; }
-    }
-    if (!best) break;
-    // nachrechnen: Ebene durch die Inlier (Hauptachsen: kleinster Eigenvektor der Kovarianz)
-    let inl = kand.filter((t) => Math.abs(best.n.dot(t.m) + best.d) < ABST * 1.5 && best.n.dot(t.n) > WINKEL);
-    if (inl.length < 20) break;
-    const ebene = ebeneFit(inl) || best;
-    inl = kand.filter((t) => Math.abs(ebene.n.dot(t.m) + ebene.d) < ABST * 1.5 && ebene.n.dot(t.n) > WINKEL);
-    const drin = new Set(inl);
-    kand = kand.filter((t) => !drin.has(t));
-    for (const stueck of stuecke(inl, ebene.n)) {
-      const f = stueck.reduce((x, t) => x + t.f, 0);
-      if (f < 3) continue;
-      flaechen.push({ ebene, tri: stueck, f });
-    }
-    if (inl.reduce((x, t) => x + t.f, 0) < 3) break;
+  // 1. Boden als (schräge) Ebene: tiefster Punkt je 3-m-Zelle, Ebene robust durch diese Punkte (Hanglage!)
+  const tief = new Map();
+  for (const t of tri) { const k = Math.floor(t.m.x / 3) + "," + Math.floor(t.m.z / 3); const q = tief.get(k); if (!q || t.m.y < q.y) tief.set(k, t.m); }
+  let gp = [...tief.values()], g = { a: 0, b: 0, c: Math.min(...gp.map((p) => p.y)) };
+  const hoeheUeber = (p) => p.y - (g.a * p.x + g.b * p.z + g.c);
+  for (let r = 0, lim = [99, 3, 1.5, 0.8, 0.5]; r < lim.length; r++) {
+    const nutz = r ? gp.filter((p) => Math.abs(hoeheUeber(p)) < lim[r]) : gp;
+    if (nutz.length < 4) break;
+    // kleinste Quadrate y = a x + b z + c
+    let sx = 0, sz = 0, sy = 0, sxx = 0, szz = 0, sxz = 0, sxy = 0, szy = 0; const N = nutz.length;
+    for (const p of nutz) { sx += p.x; sz += p.z; sy += p.y; sxx += p.x * p.x; szz += p.z * p.z; sxz += p.x * p.z; sxy += p.x * p.y; szy += p.z * p.y; }
+    const A = [[sxx, sxz, sx], [sxz, szz, sz], [sx, sz, N]], B = [sxy, szy, sy];
+    const det = (M) => M[0][0] * (M[1][1] * M[2][2] - M[1][2] * M[2][1]) - M[0][1] * (M[1][0] * M[2][2] - M[1][2] * M[2][0]) + M[0][2] * (M[1][0] * M[2][1] - M[1][1] * M[2][0]);
+    const D = det(A); if (Math.abs(D) < 1e-9) break;
+    const sp = (i) => A.map((z, j) => z.map((w, k) => (k === i ? B[j] : w)));
+    const neu = { a: det(sp(0)) / D, b: det(sp(1)) / D, c: det(sp(2)) / D };
+    if (Math.hypot(neu.a, neu.b) > 0.6) break;              // steiler als ~31°: kein Gelände, lieber flach lassen
+    g = neu;
+    // Ebene nach unten ziehen: Bodenpunkte sollen darauf, nicht darunter liegen
+    if (r === 0) { const tiefer = gp.map(hoeheUeber).sort((x, y) => x - y); g.c += tiefer[Math.floor(tiefer.length * 0.1)]; }
   }
-  if (!flaechen.length) return { boden, flaechen: [] };
-  flaechen.sort((x, y) => y.f - x.f);
-  const UP = new THREE.Vector3(0, 1, 0);
-  flaechen.forEach((fl) => {
+  // 2. Kandidaten: mind. 2.2 m über dem Gelände, nicht steiler als 65°
+  const kand = tri.filter((t) => hoeheUeber(t.m) > 2.2 && t.n.y > 0.42);
+  // 3. Raster 0.5 m von oben: je Zelle mittlere Normale und wie einheitlich sie ist (Bäume/Kanten = unruhig)
+  const Z = 0.5, zellen = new Map();
+  for (const t of kand) {
+    const i = Math.floor(t.m.x / Z), j = Math.floor(t.m.z / Z), k = i + "," + j;
+    let c = zellen.get(k); if (!c) zellen.set(k, (c = { i, j, k, tri: [], n: new THREE.Vector3(), p: new THREE.Vector3(), f: 0 }));
+    c.tri.push(t); c.n.addScaledVector(t.n, t.f); c.p.addScaledVector(t.m, t.f); c.f += t.f;
+  }
+  for (const c of zellen.values()) { c.ruhe = c.n.length() / c.f; c.n.normalize(); c.p.divideScalar(c.f); }
+  const ruhig = [...zellen.values()].filter((c) => c.ruhe > 0.93 && c.f > 0.05).sort((x, y) => y.ruhe - x.ruhe);
+  // 4. Flächen wachsen lassen: Nachbarzelle gehört dazu, wenn ihre Normale < 10° von der Flächennormale abweicht
+  //    und ihr Mittelpunkt < 15 cm (+2 cm je m Abstand für leicht verzogene Dächer) von der Flächenebene liegt.
+  const WINKEL = Math.cos(THREE.MathUtils.degToRad(10)), region = new Map(), flaechen = [];
+  for (const s of ruhig) {
+    if (region.has(s.k)) continue;
+    const fl = { zellen: [s], n: s.n.clone().multiplyScalar(s.f), p: s.p.clone().multiplyScalar(s.f), f: s.f };
+    region.set(s.k, fl);
+    const rand = [s];
+    while (rand.length) {
+      const c = rand.pop();
+      const nf = fl.n.clone().normalize(), pf = fl.p.clone().divideScalar(fl.f);
+      for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
+        if (!di && !dj) continue;
+        const q = zellen.get((c.i + di) + "," + (c.j + dj));
+        if (!q || region.has(q.k) || q.ruhe <= 0.93) continue;
+        if (q.n.dot(nf) < WINKEL) continue;
+        const abst = Math.abs(nf.dot(new THREE.Vector3().subVectors(q.p, pf)));
+        if (abst > 0.15 + 0.02 * q.p.distanceTo(pf)) continue;
+        region.set(q.k, fl); fl.zellen.push(q); fl.n.addScaledVector(q.n, q.f); fl.p.addScaledVector(q.p, q.f); fl.f += q.f;
+        rand.push(q);
+      }
+    }
+    if (fl.f >= 3) flaechen.push(fl);
+  }
+  // 5. Löcher (unruhige Zellen innerhalb einer Fläche, z. B. Dachfenster-Ränder) nicht nachfüllen – aber
+  //    Teile derselben Ebene, die nur durch eine schmale Lücke getrennt sind, zusammenlegen (Lücke ≤ 1 m).
+  // Ebene je Fläche: Ausgleichsebene; bei schmalen Streifen (Ausgleich kippt) die mittlere Normale. Unebenes (Bäume) weg.
+  const ebeneVon = (ts) => {
+    const nm = ts.reduce((s, t) => s.addScaledVector(t.n, t.f), new THREE.Vector3()).normalize();
+    const pm = ts.reduce((s, t) => s.addScaledVector(t.m, t.f), new THREE.Vector3()).divideScalar(ts.reduce((x, t) => x + t.f, 0));
+    let e = ebeneFit(ts);
+    if (!e || e.n.dot(nm) < Math.cos(THREE.MathUtils.degToRad(12))) e = { n: nm, d: -nm.dot(pm) };
+    let q = 0, w = 0; for (const t of ts) { const a = e.n.dot(t.m) + e.d; q += t.f * a * a; w += t.f; }
+    e.rms = Math.sqrt(q / w); return e;
+  };
+  let liste = flaechen.map((fl) => { const ts = fl.zellen.flatMap((c) => c.tri); return { tri: ts, ebene: ebeneVon(ts), zk: new Set(fl.zellen.map((c) => c.k)), f: ts.reduce((x, t) => x + t.f, 0) }; })
+    .filter((fl) => fl.ebene.rms < 0.12);
+  const nah = (A, Bz) => { for (const k of A.zk) { const [i, j] = k.split(",").map(Number); for (let di = -2; di <= 2; di++) for (let dj = -2; dj <= 2; dj++) if (Bz.zk.has((i + di) + "," + (j + dj))) return true; } return false; };
+  for (let geaendert = true; geaendert;) {
+    geaendert = false;
+    for (let x = 0; x < liste.length && !geaendert; x++) for (let y = x + 1; y < liste.length && !geaendert; y++) {
+      const A = liste[x], Bf = liste[y];
+      if (A.ebene.n.dot(Bf.ebene.n) < Math.cos(THREE.MathUtils.degToRad(7))) continue;
+      const mb = Bf.tri.reduce((s, t) => s.addScaledVector(t.m, t.f), new THREE.Vector3()).divideScalar(Bf.f);
+      if (Math.abs(A.ebene.n.dot(mb) + A.ebene.d) > 0.3) continue;
+      if (!nah(A, Bf)) continue;
+      const ts = A.tri.concat(Bf.tri);
+      liste[x] = { tri: ts, ebene: ebeneVon(ts), zk: new Set([...A.zk, ...Bf.zk]), f: A.f + Bf.f };
+      liste.splice(y, 1); geaendert = true;
+    }
+  }
+  const boden = g.c;                                        // nur für Anzeige/Höhenbezug
+  const fls = liste.filter((fl) => fl.f >= 3);
+  if (!fls.length) return { boden, flaechen: [] };
+  fls.sort((x, y) => y.f - x.f);
+  fls.forEach((fl) => {
     const n = fl.ebene.n;
     fl.neigung = THREE.MathUtils.radToDeg(Math.acos(Math.min(1, n.y)));
     fl.azimut = (THREE.MathUtils.radToDeg(Math.atan2(n.x, -n.z)) + 360) % 360;
-    const ys = fl.tri.flatMap((t) => [t.a.y, t.b.y, t.c.y]).sort((x, y) => x - y);
-    fl.unten = ys[Math.floor(ys.length * 0.02)] - boden; fl.oben = ys[Math.floor(ys.length * 0.98)] - boden;
+    const hs = fl.tri.flatMap((t) => [t.a, t.b, t.c].map(hoeheUeber)).sort((x, y) => x - y);
+    fl.unten = hs[Math.floor(hs.length * 0.02)]; fl.oben = hs[Math.floor(hs.length * 0.98)];
     fl.mitte = fl.tri.reduce((x, t) => x.addScaledVector(t.m, t.f), new THREE.Vector3()).divideScalar(fl.f);
     fl.umriss = umriss(fl.tri, n);
-    void UP;
   });
-  // Gebäude: kleinstes Rechteck um alle Dachpunkte (von oben)
-  const pts = flaechen.flatMap((fl) => fl.tri.flatMap((t) => [[t.a.x, t.a.z], [t.b.x, t.b.z], [t.c.x, t.c.z]]));
+  const pts = fls.flatMap((fl) => fl.tri.flatMap((t) => [[t.a.x, t.a.z], [t.b.x, t.b.z], [t.c.x, t.c.z]]));
   const rechteckG = kleinstesRechteck(huelle2d(pts));
-  const first = Math.max(...flaechen.map((fl) => fl.oben));
-  const traufe = flaechen.filter((fl) => fl.f > 8 && fl.neigung > 10).map((fl) => fl.unten);
-  return { boden, flaechen, rechteck: rechteckG, first, traufe: traufe.length ? Math.min(...traufe) : null };
+  const first = Math.max(...fls.map((fl) => fl.oben));
+  const traufe = fls.filter((fl) => fl.f > 8 && fl.neigung > 10).map((fl) => fl.unten);
+  const bodenBei = (x, z) => g.a * x + g.b * z + g.c;
+  return { boden, bodenBei, flaechen: fls, rechteck: rechteckG, first, traufe: traufe.length ? Math.min(...traufe) : null };
 }
 function ebeneFit(ts) {
   const m = new THREE.Vector3(); let g = 0;
@@ -527,7 +575,7 @@ function dachZeichnen() {
     if (fl.f >= 8) dachEtiketten.push(etikett(`<b>${fl.nr} · ${m(fl.f, 1)} m²</b><small>${m(fl.neigung, 0)}° · ${richtung(fl.azimut)} ${m(fl.azimut, 0)}°</small>`, fl.mitte, "dach"));
   });
   if (d.rechteck) {
-    const y = d.boden + 0.05, ecken = d.rechteck.ecken.map(([x, z]) => new THREE.Vector3(x, y, z));
+    const ecken = d.rechteck.ecken.map(([x, z]) => new THREE.Vector3(x, (d.bodenBei ? d.bodenBei(x, z) : d.boden) + 0.05, z));
     dachObjekte.push(linie(ecken, 0xffffff, true));
     for (let i = 0; i < 2; i++) {
       const a = ecken[i], b = ecken[i + 1];
