@@ -583,6 +583,10 @@ kunden/kunde.py entfernen sonnenhof --ja         # Konfiguration, Passwort, Zert
   Kunden-Oberfläche zeigen sie ohne Knöpfe («misst nur»), sie zählt nicht zur Ladeleistung im Pixelhaus. HA:
   `sensor.render_pc_leistung`, `sensor.render_pc_heute` (per `selectattr('id', 'eq', 'renderpc')`, die
   Solarladestation bleibt `geraete[0]`). Die HA-Integration «myStrom» (nur .211) startet nicht («Unsupported device type: WS2»), wird nicht gebraucht.
+  Vorfall 30.12.2026 ~18:45: Der Eintrag stand in `anlage.json`, bevor der Code `nur_messen` kannte. Die alte Regel setzte
+  beim Start den 5-min-Rückfall-Timer der Steckdose und stürzte dann ab (KeyError) → nach 5 min Relais AUS, nautilus
+  verlor beim Rendern den Strom. Seitdem schaltet homi ein Gerät ohne vollständige Regel (`ein_ab_w` und `aus_unter_w`)
+  nie und setzt keinen Timer. Neue Steckdosen erst nach dem Code-Update in `anlage.json` eintragen.
 - **GitHub nur am Abend** (seit 21.10.2026, Wunsch Patrick): tagsüber nur lokale Commits. Timer `github-abend`
   (täglich 20:00 + Zufall bis 1 h 45 min, keine Nachholläufe) startet `system/github-abend.py`: holt Neues von GitHub
   (rebase), baut die noch nicht hochgeladenen Commits mit Zeitstempeln im Abendfenster nach (gleicher Inhalt, Autor,

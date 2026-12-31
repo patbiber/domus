@@ -147,7 +147,12 @@ class Geraete:
                     q.popleft()
                 mittel = sum(x for _, x in q) / len(q) if q else 0.0
                 grund = ""
-                if g.get("nur_messen"):
+                # Ohne vollständige Schaltregel nie schalten (Lehre vom 30.12.2026: ein neuer Eintrag ohne ein_ab_w/
+                # aus_unter_w lief kurz mit der alten Regel, die den Rückfall-Timer setzte → Steckdose nach 5 min AUS)
+                unvollstaendig = not g.get("nur_messen") and not ("ein_ab_w" in g and "aus_unter_w" in g)
+                if unvollstaendig:
+                    soll, grund, gesperrt = an, "Regel unvollständig (ein_ab_w/aus_unter_w fehlen) – schaltet nicht", False
+                elif g.get("nur_messen"):
                     if not an:
                         try:
                             http(f"http://{ip}/relay?state=1")
@@ -170,11 +175,11 @@ class Geraete:
                     soll, grund = False, f"Überschuss {w(max(mittel, 0))} < {w(g['aus_unter_w'])}"
                 else:
                     soll, grund = an, f"Überschuss {w(mittel)} – bleibt wie es ist"
-                if not g.get("nur_messen"):
+                if not g.get("nur_messen") and not unvollstaendig:
                     gesperrt = modus == "auto" and soll != an and jetzt - i["seit"] < SPERRE_S
                 try:
-                    if g.get("nur_messen"):
-                        pass                                             # nie schalten (Einschalten oben)
+                    if g.get("nur_messen") or unvollstaendig:
+                        pass                                             # nie schalten (nur_messen: Einschalten oben)
                     elif soll and not gesperrt and (not an or jetzt - i["erneuert"] > ERNEUERN_S):
                         http(f"http://{ip}/timer?mode=on&time={RUECKFALL_S}")
                         i["erneuert"] = jetzt
