@@ -165,3 +165,9 @@ input,select{display:block;width:100%;margin-top:4px;padding:8px 10px;border:1px
 .laden-knoepfe a{font-size:13px;text-decoration:none;border:1px solid var(--linie);border-radius:8px;padding:6px 11px;color:var(--text);background:#fff}
 .laden-knoepfe a.pvsol{background:var(--sonne);border-color:var(--sonne);font-weight:600}
 .laden-knoepfe small{color:var(--leise)}
+.dach-liste tr.wahl{cursor:pointer}
+.dach-liste tr.wahl:hover td{background:#ffffff0d}
+.dach-liste tr.aus td{color:var(--leise)}
+.dach-liste td input{margin:0;cursor:pointer}
+.dach-liste .leise{color:var(--leise)}
+.dach-auto{margin-left:6px;font-size:12px;padding:2px 8px}

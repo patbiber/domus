@@ -186,9 +186,11 @@
     <p>Aus den Drohnenaufnahmen deines Dachs können wir eine Draufsicht und ein 3D-Modell rechnen lassen (heute als
       Demo, nur intern). Die Fotos gehen dafür von unserem Server an einen eigenen Rechner in unserem Netz, der sie mit
       der freien Software OpenDroneMap verarbeitet; Draufsicht und Modell kommen auf unseren Server zurück, die
-      Zwischendaten auf dem Rechner werden danach gelöscht. Es ist kein Cloud-Dienst beteiligt, und die Seite ist nur
+      Zwischendaten auf dem Rechner werden danach gelöscht. Es ist kein Cloud-Dienst beteiligt. Für die Dachflächen fragt
+      unser Server beim Bund (api3.geo.admin.ch, Sonnendach des Bundesamts für Energie) die Dachdaten im Umkreis des Modells ab;
+      der Dienst sieht dabei nur die Koordinaten dieses Ausschnitts, keine Fotos, keinen Namen und nicht deine IP-Adresse. Die Seite ist nur
       nach Anmeldung erreichbar – für Mitarbeitende von Biber Energy Network und econnect. Zu jedem Auftrag speichern wir,
-      mit welcher E-Mail-Adresse er geschickt, gestartet oder abgebrochen wurde; alle Angemeldeten sehen alle Aufträge
+      mit welcher E-Mail-Adresse er geschickt, gestartet oder abgebrochen und wer die Dachflächen gewählt hat; alle Angemeldeten sehen alle Aufträge
       samt dieser Adresse. Zweck, Zugriff und Aufbewahrung wie bei der Impulsberatung oben.</p>
   </section>
 

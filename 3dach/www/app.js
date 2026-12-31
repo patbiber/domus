@@ -364,108 +364,146 @@ function dachErkennen() {
   }
   $("#w-dach").title = "Automatisch erkannte Dachflächen und Gebäudemasse ein-/ausblenden";
   $("#w-dach").textContent = "📐 erkenne Dach …";
-  const swiss = api(`/api/auftraege/${gewaehlt}/swissdach`).catch(() => null);
+  const swiss = api(`/api/auftraege/${gewaehlt}/sonnendach`).catch(() => null);
+  const info = api(`/api/auftraege/${gewaehlt}`).catch(() => null);
   setTimeout(async () => {
-    const sd = await swiss;
+    const [sd, a] = await Promise.all([swiss, info]);
+    const w = a?.dachwahl;
+    dachWahl = w && JSON.stringify(w.zuschnitt) === angewandt && (w.an?.length || w.aus?.length) ? { an: w.an || [], aus: w.aus || [] } : null;
     if (lauf !== dachLauf) return;
     try { dachDaten = dachRechnen(sd); } catch (e) { console.error(e); dachDaten = null; }
     if (lauf !== dachLauf) return;
     dachZeichnen();
+    // erste Auswahl dieses Zuschnitts einmal speichern (für DACHFLAECHEN.txt im PV*SOL-Paket)
+    if (dachDaten?.quelle?.sonnendach && JSON.stringify(w?.zuschnitt) !== angewandt) dachWahlSpeichern();
   }, 50);
 }
-// ---------------- Dachflächen aus swissBUILDINGS3D (swisstopo) aufs Drohnenmodell einpassen ----------------
-// Die API liefert die Dächer im Zuschnitt als ebene Flächen (Ost, Nord, Höhe ü. M.). Lage (±5 m) und Höhe (beliebig:
-// Drohnen-GPS misst die Höhe anders) werden gesucht: die Verschiebung, bei der möglichst viele Dachpunkte auf der
-// Oberfläche des Drohnenmodells liegen (±35 cm). Sticht keine Lage heraus (< 30 % oder < 12 Prozentpunkte über dem Median aller Lagen), gilt die eigene Erkennung.
-function swissEinpassen(sd, tri) {
-  const S = 0.33, summe = new Map(), hoch = new Map();     // mittlere Höhe des Drohnenmodells je 33-cm-Zelle
+// ---------------- Dachflächen aus Sonnendach (BFE) aufs Drohnenmodell legen (seit 31.12.2026) ----------------
+// Die API liefert je Dachfläche den Umriss (2D, Ost/Nord), Neigung, Ausrichtung und Eignung aus sonnendach.ch. Die
+// Seite sucht die Verschiebung (±6 m, Lage-Ungenauigkeit von Drohnen-GPS und Umrechnung), bei der die Höhen des
+// Drohnenmodells innerhalb der Umrisse am besten auf je einer Ebene mit der Sonnendach-Neigung liegen (±15 cm). Daraus
+// kommt die Höhe jeder Fläche. Vorausgewählt für die Belegung: ab 2 m², nicht steiler als 60°, Sonnendach-Eignung
+// nicht «gering» und keine Terrasse/kein Balkon (= flach, und neben dem Umriss steigt auf ≥ 15 % des Randes eine Wand ≥ 2 m an).
+// Von Hand an-/abwählen (Klick aufs Dach oder in die Liste); gespeichert im Auftrag («dachwahl»), für alle sichtbar.
+function hoehenRaster(tri) {
+  const S = 0.33, summe = new Map(), key = (x, z) => (Math.floor(x / S) + 30000) * 65536 + Math.floor(z / S) + 30000;
   for (const t of tri) {
     if (t.n.y < 0.17) continue;                             // Wände nicht mitteln
-    // ganzes Dreieck abtasten (grosse flache Dreiecke hätten sonst Löcher)
     const L = Math.max(t.a.distanceTo(t.b), t.a.distanceTo(t.c), t.b.distanceTo(t.c)), k = Math.max(1, Math.ceil(L / (S * 0.7)));
     for (let i = 0; i <= k; i++) for (let j = 0; j <= k - i; j++) {
       const s = i / k, r = j / k, x = t.a.x + s * (t.b.x - t.a.x) + r * (t.c.x - t.a.x), z = t.a.z + s * (t.b.z - t.a.z) + r * (t.c.z - t.a.z);
-      const y = t.a.y + s * (t.b.y - t.a.y) + r * (t.c.y - t.a.y), key = Math.floor(x / S) + "," + Math.floor(z / S), q = summe.get(key);
-      if (q) { q[0] += y; q[1]++; } else summe.set(key, [y, 1]);
+      const y = t.a.y + s * (t.b.y - t.a.y) + r * (t.c.y - t.a.y), q = summe.get(key(x, z));
+      if (q) { q[0] += y; q[1]++; } else summe.set(key(x, z), [y, 1]);
     }
   }
-  for (const [k, [y, c]] of summe) hoch.set(k, y / c);
-  const huebsch = [];                                       // Flächen in Weltkoordinaten (ohne Verschiebung)
-  const W = ([e, n, h]) => new THREE.Vector3(e + versatz.x, h, -n + versatz.z);
-  for (const g of sd.gebaeude) for (const fl of g.flaechen) {
-    const ts = [];
-    for (let i = 0; i + 8 < fl.tri.length; i += 9) ts.push([W(fl.tri.slice(i, i + 3)), W(fl.tri.slice(i + 3, i + 6)), W(fl.tri.slice(i + 6, i + 9))]);
-    let f = 0; const nsum = new THREE.Vector3(), msum = new THREE.Vector3();
-    for (const [a, b, c] of ts) { const nn = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a)); if (nn.y < 0) nn.negate();
-      const fa = nn.length() / 2; f += fa; nsum.add(nn); msum.addScaledVector(a.clone().add(b).add(c).divideScalar(3), fa); }
-    if (f < 1.5 || fl.rand.length < 3) continue;          // Kamine, Mini-Dreiecke weg
-    huebsch.push({ ts, f, n: nsum.normalize(), mitte: msum.divideScalar(f), rand: fl.rand.map(W), boden: g.boden });
+  const hoch = new Map(); for (const [k, [y, c]] of summe) hoch.set(k, y / c);
+  return (x, z) => hoch.get(key(x, z));
+}
+const imPoly2 = (x, z, p) => { let d = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const a = p[i], b = p[j];
+  if ((a[1] > z) !== (b[1] > z) && x < ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) + a[0]) d = !d; } return d; };
+function sonnendachEinpassen(sd, tri, bodenBei) {
+  const H = hoehenRaster(tri), D = Math.PI / 180;
+  const fls = sd.flaechen.map((f) => {
+    const az = (((f.ausrichtung + 180) % 360) + 360) % 360, ng = f.neigung * D;   // Sonnendach: 0 = Süd, −90 = Ost
+    const n = new THREE.Vector3(Math.sin(ng) * Math.sin(az * D), Math.cos(ng), -Math.sin(ng) * Math.cos(az * D));
+    let p2 = f.umriss.map(([o, nn]) => [o + versatz.x, -nn + versatz.z]);
+    let fl2 = 0; for (let i = 0; i < p2.length; i++) { const a = p2[i], b = p2[(i + 1) % p2.length]; fl2 += a[0] * b[1] - b[0] * a[1]; }
+    if (fl2 < 0) p2 = p2.reverse();                          // gegen den Uhrzeigersinn (x, z)
+    return { roh: f, n, p2, az, probe: [] };
+  });
+  // Stichproben in den Umrissen (zusammen höchstens ~6000)
+  const gesF = fls.reduce((x, fl) => x + Math.max(fl.roh.f, 1), 0), a = Math.max(0.35, Math.sqrt(gesF / 6000));
+  for (const fl of fls) {
+    const xs = fl.p2.map((p) => p[0]), zs = fl.p2.map((p) => p[1]);
+    for (let x = Math.min(...xs) + a / 2; x < Math.max(...xs); x += a) for (let z = Math.min(...zs) + a / 2; z < Math.max(...zs); z += a)
+      if (imPoly2(x, z, fl.p2)) fl.probe.push([x, z, (fl.n.x * x + fl.n.z * z) / fl.n.y]);
+    if (!fl.probe.length) { const x = xs.reduce((s, v) => s + v, 0) / xs.length, z = zs.reduce((s, v) => s + v, 0) / zs.length; fl.probe.push([x, z, (fl.n.x * x + fl.n.z * z) / fl.n.y]); }
   }
-  if (!huebsch.length) return null;
-  // Stichproben auf den Dächern (Raster ~0.5 m, höchstens ~5000)
-  const ges = huebsch.reduce((x, fl) => x + fl.f, 0), dichte = Math.min(4, 5000 / ges), probe = [];
-  for (const fl of huebsch) for (const [a, b, c] of fl.ts) {
-    const fa = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a)).length() / 2;
-    const k = Math.max(1, Math.round(Math.sqrt(fa * dichte)));
-    for (let i = 0; i <= k; i++) for (let j = 0; j <= k - i; j++) {
-      const s = (i + 0.33) / (k + 1), r = (j + 0.33) / (k + 1); if (s + r > 1) continue;
-      probe.push([a.x + s * (b.x - a.x) + r * (c.x - a.x), a.y + s * (b.y - a.y) + r * (c.y - a.y), a.z + s * (b.z - a.z) + r * (c.z - a.z)]);
+  const alleProben = fls.reduce((x, fl) => x + fl.probe.length, 0), puffer = new Float64Array(alleProben);
+  // c = Höhe der Ebene im Nullpunkt; y(x, z) = c − (n.x·x + n.z·z) / n.y. Je Fläche das dichteste 30-cm-Fenster der c-Werte.
+  const bewerten = (dx, dz, mitFlaechen) => {
+    let treffer = 0; const je = [];
+    for (const fl of fls) {
+      const k0 = (fl.n.x * dx + fl.n.z * dz) / fl.n.y; let n = 0;
+      for (const [x, z, k] of fl.probe) { const h = H(x + dx, z + dz); if (h !== undefined) puffer[n++] = h + k + k0; }
+      if (!n) { je.push({ c: null, t: 0 }); continue; }
+      const d = puffer.subarray(0, n).sort();
+      let best = 0, bc = d[n >> 1];
+      for (let i = 0, j = 0; i < n; i++) { while (d[j] < d[i] - 0.3) j++; if (i - j + 1 > best) { best = i - j + 1; bc = (d[i] + d[j]) / 2; } }
+      treffer += best; if (mitFlaechen) je.push({ c: bc, t: best / fl.probe.length });
     }
-  }
-  const diff = new Float32Array(probe.length);
-  const bewerten = (dx, dz) => {                            // dx = Ost, dz = Welt-z (= −Nord)
-    let n = 0;
-    for (const [x, y, z] of probe) { const h = hoch.get(Math.floor((x + dx) / S) + "," + Math.floor((z + dz) / S)); if (h !== undefined) diff[n++] = h - y; }
-    if (n < probe.length * 0.5) return null;
-    const d = diff.subarray(0, n).slice().sort(), med = d[n >> 1];
-    // Höhe = Mitte des dichtesten 50-cm-Fensters (robuster als der Median, wenn Bäume darüber ragen)
-    let best = 0, bh = med;
-    for (let i = 0, j = 0; i < n; i++) { while (d[j] < d[i] - 0.5) j++; if (i - j + 1 > best) { best = i - j + 1; bh = (d[i] + d[j]) / 2; } }
-    let treffer = 0; for (let i = 0; i < n; i++) if (Math.abs(d[i] - bh) < 0.35) treffer++;
-    return { dx, dz, dy: bh, treffer: treffer / probe.length };
+    return { dx, dz, treffer: treffer / alleProben, je };
   };
   let bestW = null; const alle = [];
-  for (let dx = -5; dx <= 5.001; dx += 0.5) for (let dz = -5; dz <= 5.001; dz += 0.5) { const w = bewerten(dx, dz); alle.push(w ? w.treffer : 0); if (w && (!bestW || w.treffer > bestW.treffer)) bestW = w; }
-  alle.sort((x, y) => x - y); const typisch = alle[alle.length >> 1];
-  if (!bestW) return null;
+  for (let dx = -6; dx <= 6.001; dx += 0.5) for (let dz = -6; dz <= 6.001; dz += 0.5) { const w = bewerten(dx, dz); alle.push(w.treffer); if (!bestW || w.treffer > bestW.treffer) bestW = w; }
   const grob = bestW;
-  for (let dx = grob.dx - 0.5; dx <= grob.dx + 0.501; dx += 0.1) for (let dz = grob.dz - 0.5; dz <= grob.dz + 0.501; dz += 0.1) { const w = bewerten(dx, dz); if (w && w.treffer > bestW.treffer) bestW = w; }
-  bestW.typisch = typisch;
-  console.debug("swissBUILDINGS3D Prüfung " + JSON.stringify(bestW));
-  // passt, wenn die beste Lage klar heraussticht (bepflanzte Terrassen, Kies, Geländer streuen; daher kein fester Wert)
-  if (bestW.treffer < 0.3 || bestW.treffer - typisch < 0.12) return { passtNicht: bestW };
-  const V = new THREE.Vector3(bestW.dx, bestW.dy, bestW.dz), hoeheUeberM = bestW.dy;   // Welt-y = Höhe ü. M. + dy
-  const flaechen = huebsch.map((fl) => {
-    const n = fl.n, [u, v] = ebenenAchsen(n);
-    const mitte = fl.mitte.clone().add(V), d = -n.dot(mitte);
-    let rand = fl.rand.map((p) => p.clone().add(V));
-    for (let geaendert = true; geaendert && rand.length > 3;) {      // Punkte auf einer Geraden weglassen
-      geaendert = false;
-      for (let i = 0; i < rand.length; i++) {
-        const a = rand[(i - 1 + rand.length) % rand.length], p = rand[i], b = rand[(i + 1) % rand.length];
-        const ab = new THREE.Vector3().subVectors(b, a), L = ab.length();
-        if (L > 0 && new THREE.Vector3().subVectors(p, a).cross(ab).length() / L < 0.08) { rand.splice(i, 1); geaendert = true; break; }
+  for (let dx = grob.dx - 0.5; dx <= grob.dx + 0.501; dx += 0.1) for (let dz = grob.dz - 0.5; dz <= grob.dz + 0.501; dz += 0.1) { const w = bewerten(dx, dz); if (w.treffer > bestW.treffer) bestW = w; }
+  alle.sort((x, y) => x - y); bestW.typisch = alle[alle.length >> 1];
+  console.debug("Sonnendach einpassen", JSON.stringify({ dx: bestW.dx, dz: bestW.dz, treffer: bestW.treffer, typisch: bestW.typisch }));
+  if (bestW.treffer < 0.3) return { passtNicht: bestW };
+  const { dx, dz } = bestW, je = bewerten(dx, dz, true).je;
+  const flaechen = fls.map((fl, i) => {
+    const { c, t } = je[i]; if (c == null) return null;
+    const n = fl.n, yBei = (x, z) => c - (n.x * x + n.z * z) / n.y;
+    const p2w = fl.p2.map(([x, z]) => [x + dx, z + dz]);
+    const roh = p2w.map(([x, z]) => new THREE.Vector3(x, yBei(x, z), z));
+    const heben = n.clone().multiplyScalar(0.06), [u, v] = ebenenAchsen(n);
+    const umriss2 = roh.map((p) => [p.dot(u), p.dot(v)]);
+    let fl2 = 0; for (let k = 0; k < umriss2.length; k++) { const A = umriss2[k], B = umriss2[(k + 1) % umriss2.length]; fl2 += A[0] * B[1] - B[0] * A[1]; }
+    if (fl2 < 0) { umriss2.reverse(); roh.reverse(); }
+    const r = kleinstesRechteck(huelle2d(umriss2)), [e0, e1, e2] = r.ecken;
+    const s1 = Math.hypot(e1[0] - e0[0], e1[1] - e0[1]), s2 = Math.hypot(e2[0] - e1[0], e2[1] - e1[1]);
+    let umfang = 0; for (let k = 0; k < umriss2.length; k++) { const A = umriss2[k], B = umriss2[(k + 1) % umriss2.length]; umfang += Math.hypot(B[0] - A[0], B[1] - A[1]); }
+    // Terrasse/Balkon: 1 m ausserhalb jeder Kante ist das Modell ≥ 2 m höher als die Fläche (Hauswand darüber)
+    let wand = 0, rand = 0;
+    for (let k = 0; k < p2w.length; k++) {
+      const A = p2w[k], B = p2w[(k + 1) % p2w.length], L = Math.hypot(B[0] - A[0], B[1] - A[1]); if (L < 0.2) continue;
+      const ox = (B[1] - A[1]) / L, oz = -(B[0] - A[0]) / L;  // nach aussen (Umriss gegen den Uhrzeigersinn in x/z → rechts)
+      for (let s = 0.25; s < L; s += 0.5) {
+        const x = A[0] + (B[0] - A[0]) * s / L, z = A[1] + (B[1] - A[1]) * s / L, sx = imPoly2(x + ox, z + oz, p2w) ? -1 : 1;
+        const h = H(x + sx * ox, z + sx * oz); if (h === undefined) continue;
+        rand++; if (h - yBei(x, z) > 2) wand++;
       }
     }
-    const heben = n.clone().multiplyScalar(0.06);           // knapp über der Dachhaut zeichnen
-    let p2 = rand.map((p) => [p.dot(u), p.dot(v)]);
-    let fl2 = 0; for (let i = 0; i < p2.length; i++) { const a = p2[i], b = p2[(i + 1) % p2.length]; fl2 += a[0] * b[1] - b[0] * a[1]; }
-    if (fl2 < 0) { p2.reverse(); rand.reverse(); }
-    const r = kleinstesRechteck(huelle2d(p2)), [e0, e1, e2] = r.ecken;
-    const s1 = Math.hypot(e1[0] - e0[0], e1[1] - e0[1]), s2 = Math.hypot(e2[0] - e1[0], e2[1] - e1[1]);
-    const hs = rand.map((p) => p.y - hoeheUeberM - fl.boden).sort((x, y) => x - y);
-    const ts = fl.ts.map(([a, b, c]) => { const A = a.clone().add(V), B = b.clone().add(V), C = c.clone().add(V);
-      return { a: A, b: B, c: C, m: A.clone().add(B).add(C).divideScalar(3) }; });
-    return { ebene: { n, d }, tri: ts, f: fl.f, umriss: rand.map((p) => p.clone().add(heben)), umriss2: p2, laenge: Math.max(s1, s2), breite: Math.min(s1, s2),
-      neigung: THREE.MathUtils.radToDeg(Math.acos(Math.min(1, n.y))), azimut: (THREE.MathUtils.radToDeg(Math.atan2(n.x, -n.z)) + 360) % 360,
-      unten: hs[0], oben: hs.at(-1), mitte: mitte.clone().add(heben), boden: fl.boden };
-  }).sort((x, y) => y.f - x.f);
-  const pts = flaechen.flatMap((fl) => fl.umriss.map((p) => [p.x, p.z]));
-  const traufe = flaechen.filter((fl) => fl.f > 8 && fl.neigung > 10).map((fl) => fl.unten);
-  const bodenMin = Math.min(...huebsch.map((fl) => fl.boden));
-  return { boden: bodenMin + hoeheUeberM, bodenBei: (x, z) => bodenMin + hoeheUeberM, flaechen, rechteck: kleinstesRechteck(huelle2d(pts)),
+    const hs = roh.map((p) => p.y - bodenBei(p.x, p.z)).sort((x, y) => x - y);
+    const mitte = roh.reduce((s, p) => s.add(p), new THREE.Vector3()).divideScalar(roh.length);
+    const f = fl.roh.f, neigung = fl.roh.neigung, wandAnteil = rand ? wand / rand : 0;
+    const grund = f < 2 ? "unter 2 m²" : t < 0.15 ? "passt nicht zum Drohnenmodell (umgebaut?)" : neigung < 10 && wandAnteil >= 0.15 ? "Terrasse/Balkon (Hauswand daneben)"
+      : neigung > 60 ? "steiler als 60°" : fl.roh.klasse === 1 ? "Sonnendach: Eignung gering" : "";
+    return { id: fl.roh.id, egid: fl.roh.egid, klasse: fl.roh.klasse, ertrag: fl.roh.ertrag, ebene: { n, d: -n.dot(mitte) }, f, umfang,
+      roh, umriss: roh.map((p) => p.clone().add(heben)), umriss2, laenge: Math.max(s1, s2), breite: Math.min(s1, s2), neigung, azimut: fl.az,
+      unten: hs[0], oben: hs.at(-1), mitte: mitte.clone().add(heben), passt: t, grund, auto: !grund };
+  }).filter(Boolean).sort((x, y) => (y.auto - x.auto) || (y.f - x.f));
+  if (!flaechen.length) return { passtNicht: bestW };
+  const pts = flaechen.filter((fl) => fl.f >= 2).flatMap((fl) => fl.roh.map((p) => [p.x, p.z]));
+  const traufe = flaechen.filter((fl) => fl.auto && fl.f > 8 && fl.neigung > 10).map((fl) => fl.unten);
+  return { boden: bodenBei(0, 0), bodenBei, flaechen, rechteck: pts.length > 2 ? kleinstesRechteck(huelle2d(pts)) : null,
     first: Math.max(...flaechen.map((fl) => fl.oben)), traufe: traufe.length ? Math.min(...traufe) : null,
-    quelle: { name: sd.quelle, ost: Math.round(bestW.dx * 10) / 10 || 0, nord: Math.round(-bestW.dz * 10) / 10 || 0, treffer: bestW.treffer } };
+    quelle: { name: sd.quelle, sonnendach: true, ost: Math.round(dx * 10) / 10 || 0, nord: Math.round(-dz * 10) / 10 || 0, treffer: bestW.treffer } };
+}
+function gelaende(tri) {
+  // 1. Boden als (schräge) Ebene: tiefster Punkt je 3-m-Zelle, Ebene robust durch diese Punkte (Hanglage!)
+  const tief = new Map();
+  for (const t of tri) { const k = Math.floor(t.m.x / 3) + "," + Math.floor(t.m.z / 3); const q = tief.get(k); if (!q || t.m.y < q.y) tief.set(k, t.m); }
+  const gp = [...tief.values()]; let g = { a: 0, b: 0, c: Math.min(...gp.map((p) => p.y)) };
+  const hoeheUeber = (p) => p.y - (g.a * p.x + g.b * p.z + g.c);
+  for (let r = 0, lim = [99, 3, 1.5, 0.8, 0.5]; r < lim.length; r++) {
+    const nutz = r ? gp.filter((p) => Math.abs(hoeheUeber(p)) < lim[r]) : gp;
+    if (nutz.length < 4) break;
+    // kleinste Quadrate y = a x + b z + c
+    let sx = 0, sz = 0, sy = 0, sxx = 0, szz = 0, sxz = 0, sxy = 0, szy = 0; const N = nutz.length;
+    for (const p of nutz) { sx += p.x; sz += p.z; sy += p.y; sxx += p.x * p.x; szz += p.z * p.z; sxz += p.x * p.z; sxy += p.x * p.y; szy += p.z * p.y; }
+    const A = [[sxx, sxz, sx], [sxz, szz, sz], [sx, sz, N]], B = [sxy, szy, sy];
+    const det = (M) => M[0][0] * (M[1][1] * M[2][2] - M[1][2] * M[2][1]) - M[0][1] * (M[1][0] * M[2][2] - M[1][2] * M[2][0]) + M[0][2] * (M[1][0] * M[2][1] - M[1][1] * M[2][0]);
+    const D = det(A); if (Math.abs(D) < 1e-9) break;
+    const sp = (i) => A.map((z, j) => z.map((w, k) => (k === i ? B[j] : w)));
+    const neu = { a: det(sp(0)) / D, b: det(sp(1)) / D, c: det(sp(2)) / D };
+    if (Math.hypot(neu.a, neu.b) > 0.6) break;              // steiler als ~31°: kein Gelände, lieber flach lassen
+    g = neu;
+    // Ebene nach unten ziehen: Bodenpunkte sollen darauf, nicht darunter liegen
+    if (r === 0) { const tiefer = gp.map(hoeheUeber).sort((x, y) => x - y); g.c += tiefer[Math.floor(tiefer.length * 0.1)]; }
+  }
+  return g;
 }
 function dachRechnen(sd) {
   // Dreiecke im Zuschnitt sammeln (Weltkoordinaten, y = oben)
@@ -489,32 +527,12 @@ function dachRechnen(sd) {
     }
   });
   if (tri.length < 50) return null;
+  const g = gelaende(tri), hoeheUeber = (p) => p.y - (g.a * p.x + g.b * p.z + g.c), bodenBei = (x, z) => g.a * x + g.b * z + g.c;
   let swissFehl = null;
-  if (sd?.gebaeude?.length) {                               // zuerst die vermessenen Dächer von swisstopo
-    const r = swissEinpassen(sd, tri);
+  if (sd?.flaechen?.length) {                               // zuerst die Dachflächen von Sonnendach
+    const r = sonnendachEinpassen(sd, tri, bodenBei);
     if (r && !r.passtNicht) return r;
     swissFehl = r?.passtNicht || { treffer: 0 };
-  }
-  // 1. Boden als (schräge) Ebene: tiefster Punkt je 3-m-Zelle, Ebene robust durch diese Punkte (Hanglage!)
-  const tief = new Map();
-  for (const t of tri) { const k = Math.floor(t.m.x / 3) + "," + Math.floor(t.m.z / 3); const q = tief.get(k); if (!q || t.m.y < q.y) tief.set(k, t.m); }
-  let gp = [...tief.values()], g = { a: 0, b: 0, c: Math.min(...gp.map((p) => p.y)) };
-  const hoeheUeber = (p) => p.y - (g.a * p.x + g.b * p.z + g.c);
-  for (let r = 0, lim = [99, 3, 1.5, 0.8, 0.5]; r < lim.length; r++) {
-    const nutz = r ? gp.filter((p) => Math.abs(hoeheUeber(p)) < lim[r]) : gp;
-    if (nutz.length < 4) break;
-    // kleinste Quadrate y = a x + b z + c
-    let sx = 0, sz = 0, sy = 0, sxx = 0, szz = 0, sxz = 0, sxy = 0, szy = 0; const N = nutz.length;
-    for (const p of nutz) { sx += p.x; sz += p.z; sy += p.y; sxx += p.x * p.x; szz += p.z * p.z; sxz += p.x * p.z; sxy += p.x * p.y; szy += p.z * p.y; }
-    const A = [[sxx, sxz, sx], [sxz, szz, sz], [sx, sz, N]], B = [sxy, szy, sy];
-    const det = (M) => M[0][0] * (M[1][1] * M[2][2] - M[1][2] * M[2][1]) - M[0][1] * (M[1][0] * M[2][2] - M[1][2] * M[2][0]) + M[0][2] * (M[1][0] * M[2][1] - M[1][1] * M[2][0]);
-    const D = det(A); if (Math.abs(D) < 1e-9) break;
-    const sp = (i) => A.map((z, j) => z.map((w, k) => (k === i ? B[j] : w)));
-    const neu = { a: det(sp(0)) / D, b: det(sp(1)) / D, c: det(sp(2)) / D };
-    if (Math.hypot(neu.a, neu.b) > 0.6) break;              // steiler als ~31°: kein Gelände, lieber flach lassen
-    g = neu;
-    // Ebene nach unten ziehen: Bodenpunkte sollen darauf, nicht darunter liegen
-    if (r === 0) { const tiefer = gp.map(hoeheUeber).sort((x, y) => x - y); g.c += tiefer[Math.floor(tiefer.length * 0.1)]; }
   }
   // 2. Kandidaten: mind. 2.2 m über dem Gelände, nicht steiler als 65°
   const kand = tri.filter((t) => hoeheUeber(t.m) > 2.2 && t.n.y > 0.42);
@@ -595,9 +613,8 @@ function dachRechnen(sd) {
   const rechteckG = kleinstesRechteck(huelle2d(pts));
   const first = Math.max(...fls.map((fl) => fl.oben));
   const traufe = fls.filter((fl) => fl.f > 8 && fl.neigung > 10).map((fl) => fl.unten);
-  const bodenBei = (x, z) => g.a * x + g.b * z + g.c;
   return { boden, bodenBei, flaechen: fls, rechteck: rechteckG, first, traufe: traufe.length ? Math.min(...traufe) : null,
-    swissFehl, swissLeer: !sd?.gebaeude?.length };
+    swissFehl, swissLeer: !sd?.flaechen?.length, sdFehler: sd?.fehler };
 }
 function ebeneFit(ts) {
   const m = new THREE.Vector3(); let g = 0;
@@ -810,21 +827,28 @@ function umriss(ts, ebene) {                               // gerader Umriss in 
   if (!(fertig.f > rasterF * 0.7 && fertig.f < rasterF * 1.35)) { console.debug("Umriss: Einrasten verworfen", fertig.f, rasterF); return ergebnis(poly); }
   return fertig;
 }
+let dachWahl = null, dachWahlTimer = null;                 // gespeicherte Abweichungen {an: [ids], aus: [ids]} für diesen Zuschnitt
+const MODUL = 1.95;                                         // m² je Modul (ca. 1.72 × 1.13 m)
 function dachZeichnen() {
   const d = dachDaten;
+  entsorgen(dachObjekte, dachEtiketten); dachObjekte = []; dachEtiketten = [];
   if (!d || !d.flaechen.length) { $("#w-dach").textContent = "📐 kein Dach erkannt"; return; }
-  $("#w-dach").textContent = dachSichtbar ? "📐 Dachmasse aus" : "📐 Dachmasse ein";
+  const wahl = !!d.quelle?.sonnendach;
+  if (wahl) for (const fl of d.flaechen) fl.gewaehlt = dachWahl?.an?.includes(fl.id) ? true : dachWahl?.aus?.includes(fl.id) ? false : fl.auto;
+  else for (const fl of d.flaechen) fl.gewaehlt = true;
+  let farbNr = 0;
   d.flaechen.forEach((fl, i) => {
-    const farbe = DACH_FARBEN[i % DACH_FARBEN.length], pos = [];
+    fl.nr = fl.nr || (i >= 26 ? String.fromCharCode(64 + Math.floor(i / 26)) : "") + String.fromCharCode(65 + (i % 26));   // A … Z, AA …
+    fl.farbe = fl.gewaehlt ? DACH_FARBEN[farbNr++ % DACH_FARBEN.length] : 0x8a8f98;
+    const pos = [];
     for (const [p, q, r] of THREE.ShapeUtils.triangulateShape(fl.umriss2.map(([x, y]) => new THREE.Vector2(x, y)), []))
       pos.push(...fl.umriss[p].toArray(), ...fl.umriss[q].toArray(), ...fl.umriss[r].toArray());
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-    const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: farbe, transparent: true, opacity: 0.38, side: THREE.DoubleSide,
+    const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: fl.farbe, transparent: true, opacity: fl.gewaehlt ? 0.42 : 0.12, side: THREE.DoubleSide,
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false }));
-    mesh.renderOrder = 5; szene.add(mesh); dachObjekte.push(mesh);
-    const l = linie(fl.umriss, farbe, true); l.material.depthTest = true; dachObjekte.push(l);
-    fl.nr = (i >= 26 ? String.fromCharCode(64 + Math.floor(i / 26)) : "") + String.fromCharCode(65 + (i % 26));   // A … Z, AA …
-    if (fl.f >= 8 && i < 14) dachEtiketten.push(etikett(`<b>${fl.nr} · ${m(fl.f, 1)} m²</b><small>${m(fl.laenge, 1)} × ${m(fl.breite, 1)} m · ${ausrichtung(fl)}</small>`, fl.mitte, "dach"));
+    mesh.renderOrder = 5; mesh.userData.fl = fl; szene.add(mesh); dachObjekte.push(mesh);
+    const l = linie(fl.umriss, fl.farbe, true); l.material.depthTest = true; if (!fl.gewaehlt) { l.material.transparent = true; l.material.opacity = 0.5; } dachObjekte.push(l);
+    if (fl.gewaehlt && fl.f >= 8 && farbNr <= 14) dachEtiketten.push(etikett(`<b>${fl.nr} · ${m(fl.f, 1)} m²</b><small>${m(fl.laenge, 1)} × ${m(fl.breite, 1)} m · ${ausrichtung(fl)}</small>`, fl.mitte, "dach"));
   });
   if (d.rechteck) {
     const ecken = d.rechteck.ecken.map(([x, z]) => new THREE.Vector3(x, (d.bodenBei ? d.bodenBei(x, z) : d.boden) + 0.05, z));
@@ -834,22 +858,66 @@ function dachZeichnen() {
       dachEtiketten.push(etikett(`${m(a.distanceTo(b))} m`, a.clone().add(b).multiplyScalar(0.5), "kante"));
     }
   }
-  const sued = d.flaechen.filter((fl) => fl.azimut > 90 && fl.azimut < 270 && fl.neigung > 5).reduce((x, fl) => x + fl.f, 0);
-  const flachF = d.flaechen.filter((fl) => fl.neigung < 3).reduce((x, fl) => x + fl.f, 0);
-  const total = d.flaechen.reduce((x, fl) => x + fl.f, 0);
+  const gew = d.flaechen.filter((fl) => fl.gewaehlt);
+  const total = gew.reduce((x, fl) => x + fl.f, 0);
+  const sued = gew.filter((fl) => fl.azimut > 90 && fl.azimut < 270 && fl.neigung > 5).reduce((x, fl) => x + fl.f, 0);
+  const flachF = gew.filter((fl) => fl.neigung < 3).reduce((x, fl) => x + fl.f, 0);
+  // grobe Modulzahl: 50 cm Randabstand ringsum; Flachdach aufgeständert (Ost/West) braucht ~2.8 m² je Modul, Schrägdach ~2.15 m²
+  const module = gew.reduce((x, fl) => x + Math.max(0, fl.f - (fl.umfang || 0) * 0.5) / (fl.neigung < 10 ? 2.8 : 2.15), 0);
   const seiten = d.rechteck ? d.rechteck.ecken.slice(0, 3).map((p, i, q) => i ? Math.hypot(p[0] - q[i - 1][0], p[1] - q[i - 1][1]) : 0).slice(1).sort((a, b) => b - a) : null;
   const q = d.quelle, herkunft = q
-    ? `<b>Dachflächen aus swissBUILDINGS3D</b> (swisstopo, vermessen), aufs Drohnenmodell eingepasst (${m(q.ost, 1)} m Ost, ${m(q.nord, 1)} m Nord, ${m(q.treffer * 100, 0)} % Übereinstimmung) – Neubauten/Umbauten seit der Vermessung fehlen, bitte mit «Dachfläche» prüfen:`
-    : `<b>Automatisch erkannt</b> aus dem Drohnenmodell${d.swissFehl ? ` (swissBUILDINGS3D passt hier nicht: ${m((d.swissFehl.treffer || 0) * 100, 0)} % Übereinstimmung – Haus neu oder umgebaut?)` : d.swissLeer ? " (kein Gebäude aus swissBUILDINGS3D im Zuschnitt)" : ""} – Richtwerte, bitte mit «Dachfläche» nachmessen:`;
+    ? `<b>Dachflächen aus Sonnendach</b> (BFE), Höhe aus dem Drohnenmodell (eingepasst ${m(q.ost, 1)} m Ost, ${m(q.nord, 1)} m Nord, ${m(q.treffer * 100, 0)} % Übereinstimmung).
+       <b>Für die Belegung anklicken</b> (im Modell oder in der Liste) – vorausgewählt: ab 2 m², keine Terrassen/Balkone, nicht steiler als 60°, Eignung nicht «gering».
+       ${dachWahl ? `<button class="dach-auto" id="dach-auto">Auswahl zurücksetzen</button>` : ""}<br>`
+    : `<b>Automatisch erkannt</b> aus dem Drohnenmodell${d.sdFehler ? ` (Sonnendach: ${esc(d.sdFehler)})` : d.swissFehl ? ` (Sonnendach passt hier nicht: ${m((d.swissFehl.treffer || 0) * 100, 0)} % Übereinstimmung – Haus neu oder umgebaut?)` : d.swissLeer ? " (keine Sonnendach-Fläche im Zuschnitt)" : ""} – Richtwerte, bitte mit «Dachfläche» nachmessen:<br>`;
   $("#dach-liste").innerHTML = `<div class="dach-kopf">${herkunft}
       ${seiten ? `Gebäude ca. <b>${m(seiten[0], 1)} × ${m(seiten[1], 1)} m</b> · ` : ""}Firsthöhe <b>${m(d.first, 1)} m</b>${d.traufe != null ? ` · Traufhöhe <b>${m(d.traufe, 1)} m</b>` : ""}
-      · Dachfläche total <b>${m(total, 1)} m²</b>, davon Richtung Süd (O über S bis W) <b>${m(sued, 1)} m²</b>${flachF > 0 ? `, flach <b>${m(flachF, 1)} m²</b>` : ""}</div>
-    <table><thead><tr><th></th><th>Fläche</th><th>Länge × Breite</th><th>Neigung</th><th>Ausrichtung</th><th>Höhe über Boden</th></tr></thead><tbody>
-    ${d.flaechen.map((fl, i) => `<tr><td><i style="background:#${DACH_FARBEN[i % DACH_FARBEN.length].toString(16).padStart(6, "0")}"></i>${fl.nr}</td>
-      <td>${m(fl.f, 1)} m²</td><td>${m(fl.laenge, 1)} × ${m(fl.breite, 1)} m</td><td>${m(fl.neigung, 0)}°</td><td>${fl.neigung < 3 ? "flach" : `${richtung(fl.azimut)} ${m(fl.azimut, 0)}°`}</td><td>${m(fl.unten, 1)} – ${m(fl.oben, 1)} m</td></tr>`).join("")}
-    </tbody></table>`;
+      · ${wahl ? "gewählt" : "Dachfläche total"} <b>${m(total, 1)} m²</b>${sued > 0 ? `, davon Richtung Süd (O über S bis W) <b>${m(sued, 1)} m²</b>` : ""}${flachF > 0 ? `, flach <b>${m(flachF, 1)} m²</b>` : ""}
+      ${wahl && total ? `· Platz für grob <b>${m(Math.floor(module), 0)} Module</b> <span class="leise" title="50 cm Randabstand, Flachdach Ost/West aufgeständert ~2.8 m² je Modul, Schrägdach ~2.15 m² – ohne Hindernisse (Lüftungen, Oblichter, Kamine)">(à ${m(MODUL, 2)} m², ohne Hindernisse)</span>` : ""}</div>
+    <table><thead><tr>${wahl ? "<th></th>" : ""}<th></th><th>Fläche</th><th>Länge × Breite</th><th>Neigung</th><th>Ausrichtung</th><th>Höhe über Boden</th>${wahl ? "<th>Hinweis</th>" : ""}</tr></thead><tbody>
+    ${d.flaechen.filter((fl) => !wahl || fl.f >= 2 || fl.gewaehlt).map((fl) => `<tr data-id="${fl.id ?? ""}" class="${wahl ? "wahl" : ""} ${fl.gewaehlt ? "" : "aus"}">
+      ${wahl ? `<td><input type="checkbox" ${fl.gewaehlt ? "checked" : ""} aria-label="Fläche ${fl.nr} für die Belegung"></td>` : ""}
+      <td><i style="background:#${fl.farbe.toString(16).padStart(6, "0")}"></i>${fl.nr}</td>
+      <td>${m(fl.f, 1)} m²</td><td>${m(fl.laenge, 1)} × ${m(fl.breite, 1)} m</td><td>${m(fl.neigung, 0)}°</td><td>${fl.neigung < 3 ? "flach" : `${richtung(fl.azimut)} ${m(fl.azimut, 0)}°`}</td><td>${m(fl.unten, 1)} – ${m(fl.oben, 1)} m</td>
+      ${wahl ? `<td class="leise">${esc(fl.grund || "")}</td>` : ""}</tr>`).join("")}
+    </tbody></table>${wahl ? `<p class="leise">Kleinstflächen unter 2 m² sind ausgeblendet. Die gewählten Flächen (mit Ecken) kommen als DACHFLAECHEN.txt ins zugeschnittene PV*SOL-Paket.</p>` : ""}`;
   dachSichtbarSetzen(dachSichtbar);
 }
+function dachUmschalten(fl) {
+  if (!dachDaten?.quelle?.sonnendach || fl.id == null) return;
+  const an = new Set(dachWahl?.an || []), aus = new Set(dachWahl?.aus || []), neu = !fl.gewaehlt;
+  an.delete(fl.id); aus.delete(fl.id);
+  if (neu !== fl.auto) (neu ? an : aus).add(fl.id);
+  dachWahl = an.size || aus.size ? { an: [...an], aus: [...aus] } : null;
+  dachZeichnen();
+  clearTimeout(dachWahlTimer);
+  dachWahlTimer = setTimeout(dachWahlSpeichern, 500);
+}
+async function dachWahlSpeichern() {
+  const d = dachDaten; if (!d?.quelle?.sonnendach || !gewaehlt) return;
+  const flaechen = d.flaechen.filter((fl) => fl.gewaehlt).map((fl) => ({ id: fl.id, nr: fl.nr, f: fl.f, laenge: fl.laenge, breite: fl.breite, neigung: fl.neigung,
+    richtung: fl.neigung < 3 ? "flach" : `${richtung(fl.azimut)} ${Math.round(fl.azimut)}°`,
+    ecken: fl.roh.map((p) => [p.x - versatz.x, -(p.z - versatz.z), p.y - versatz.y]) }));
+  const body = dachWahl ? { ...dachWahl, flaechen } : { an: [], aus: [], flaechen };
+  try { await api(`/api/auftraege/${gewaehlt}/dachwahl`, { method: "PUT", body: JSON.stringify(body) }); }
+  catch (e) { console.error(e); $("#w-dach").title = "Auswahl konnte nicht gespeichert werden: " + (e.message || e); }
+}
+$("#dach-liste").addEventListener("click", (e) => {
+  if (e.target.id === "dach-auto") { dachWahl = null; dachZeichnen(); dachWahlSpeichern(); return; }
+  const tr = e.target.closest("tr.wahl"); if (!tr || !dachDaten) return;
+  const fl = dachDaten.flaechen.find((x) => String(x.id) === tr.dataset.id); if (fl) dachUmschalten(fl);
+});
+// Klick (nicht Ziehen) auf eine Dachfläche im Modell schaltet sie an/aus – nur wenn kein Messen/Zuschneiden läuft
+let dachUnten = null;
+canvas.addEventListener("pointerdown", (e) => { dachUnten = { x: e.clientX, y: e.clientY }; });
+canvas.addEventListener("pointerup", (e) => {
+  if (messModus || schnittModus || !dachSichtbar || !dachDaten?.quelle?.sonnendach || !dachUnten || e.button !== 0) return;
+  if (Math.hypot(e.clientX - dachUnten.x, e.clientY - dachUnten.y) > 5) return;
+  const r = canvas.getBoundingClientRect();
+  strahl.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), kamera);
+  const h = strahl.intersectObjects(dachObjekte.filter((o) => o.isMesh && o.userData.fl), false)[0];
+  if (h) dachUmschalten(h.object.userData.fl);
+});
 const ausrichtung = (fl) => fl.neigung < 3 ? "flach" : `${m(fl.neigung, 0)}° · ${richtung(fl.azimut)} ${m(fl.azimut, 0)}°`;
 function dachSichtbarSetzen(an) {
   dachSichtbar = an;

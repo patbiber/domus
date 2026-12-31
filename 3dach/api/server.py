@@ -14,7 +14,9 @@ Läuft im Container 3dach-api (nur Python-Standardbibliothek) hinter dem Proxy. 
    GET    /api/auftraege/<id>/ergebnis/<datei> modell.glb, ortho.jpg, stats.json, pvsol.zip, pvsol-zuschnitt.zip (?laden=1)
    PUT    /api/auftraege/<id>/zuschnitt {polygon: [[ost, nord], …] | null}   3D-Modell auf die Grundfläche zuschneiden
                                           (für alle sichtbar; erzeugt im Hintergrund pvsol-zuschnitt.zip)
-   GET    /api/auftraege/<id>/swissdach       Dachflächen der Gebäude im Zuschnitt aus swissBUILDINGS3D (mypv-Daten)
+   GET    /api/auftraege/<id>/sonnendach      Dachflächen im Zuschnitt aus Sonnendach (BFE, geo.admin.ch; zwischengespeichert)
+   PUT    /api/auftraege/<id>/dachwahl {an: [ids], aus: [ids], flaechen: [...]}  von Hand gewählte Dachflächen für die
+                                          Belegung (für alle sichtbar; kommt als DACHFLAECHEN.txt ins zugeschnittene PV*SOL-Paket)
    GET    /api/system                          Auslastung Render-PC (letzter Puls), NUC und Wecker-Zustand
    POST   /api/render/wecken                   Render-PC per Wake-on-LAN einschalten (macht 3dach-wecker)
 
@@ -357,10 +359,11 @@ def im_polygon(x, y, poly):
     return drin
 
 
-# ---- Dachflächen aus swissBUILDINGS3D (swisstopo, aufbereitet von mypv: /sb3d/<E_km>_<N_km>.json) ----
-# Lage des Modells: Versatz UTM 32N aus pvsol.zip/LIESMICH.txt; Umrechnung UTM ↔ WGS84 (exakt) ↔ LV95 (Näherungsformeln
-# swisstopo, ~1 m). Den Restversatz (Lage und Höhe) passt die Seite selbst ans Drohnenmodell an.
-SB3D = os.environ.get("SB3D", "/sb3d")
+# ---- Dachflächen aus Sonnendach (BFE, sonnendach.ch; seit 31.12.2026) ----
+# Umrisse, Neigung, Ausrichtung und Eignung je Dachfläche aus dem Layer ch.bfe.solarenergie-eignung-daecher (geo.admin.ch,
+# nur 2D). Lage des Modells: Versatz UTM 32N aus pvsol.zip/LIESMICH.txt; Umrechnung UTM ↔ WGS84 (exakt) ↔ LV95
+# (Näherungsformeln swisstopo, ~1 m). Restversatz und Höhe passt die Seite selbst ans Drohnenmodell an.
+GEO_ADMIN = "https://api3.geo.admin.ch/rest/services/api/MapServer/identify"
 _A, _F = 6378137.0, 1 / 298.257223563
 
 
@@ -419,13 +422,22 @@ def modell_versatz(aid):
     return (float(m.group(1)), float(m.group(2))) if m else None
 
 
-def swissdach(aid):
-    """Dächer der Gebäude im Zuschnitt als ebene Flächen in Modellkoordinaten (Ost, Nord, Höhe ü. M. LN02)."""
-    import math
+def sonnendach(aid):
+    """Sonnendach-Flächen im Zuschnitt in Modellkoordinaten (Ost, Nord). Zwischengespeichert je Zuschnitt (sonnendach.json)."""
+    import urllib.parse
+    import urllib.request
     a = lesen(aid) or {}
     poly = a.get("zuschnitt")
     if not poly:
         return {"fehler": "kein Zuschnitt"}
+    cache = pfad(aid, "sonnendach.json")
+    try:
+        with open(cache) as f:
+            c = json.load(f)
+        if c.get("zuschnitt") == poly:
+            return c
+    except (OSError, ValueError):
+        pass
     try:
         v = modell_versatz(aid)
     except (OSError, KeyError, ValueError):
@@ -437,99 +449,101 @@ def swissdach(aid):
         ue, un = wgs_zu_utm(*lv95_zu_wgs(e, n))
         return ue - v[0], un - v[1]
     ecken = [zu_lv(x, y) for x, y in poly]
-    e0, e1 = min(p[0] for p in ecken) - 5, max(p[0] for p in ecken) + 5
-    n0, n1 = min(p[1] for p in ecken) - 5, max(p[1] for p in ecken) + 5
-    gebaeude = []
-    for ek in range(int(e0 // 1000), int(e1 // 1000) + 1):
-        for nk in range(int(n0 // 1000), int(n1 // 1000) + 1):
-            try:
-                with open(os.path.join(SB3D, f"{ek}_{nk}.json")) as f:
-                    k = json.load(f)
-            except (OSError, ValueError):
-                continue
-            oe, on = k["o"]
-            for egid, boden, p in k["b"]:
-                xs, ys = p[0::3], p[1::3]
-                if not xs or oe + max(xs) / 10 < e0 or oe + min(xs) / 10 > e1 or on + max(ys) / 10 < n0 or on + min(ys) / 10 > n1:
-                    continue
-                pkt = []
-                for i in range(0, len(p), 3):
-                    x, y = zu_lokal(oe + p[i] / 10, on + p[i + 1] / 10)
-                    pkt.append((x, y, p[i + 2] / 10))
-                drin = sum(im_polygon(x, y, poly) for x, y, _ in pkt)
-                if drin < len(pkt) * 0.6:                    # Gebäude muss überwiegend im Zuschnitt liegen
-                    continue
-                gebaeude.append({"egid": egid, "boden": boden / 10, "flaechen": flaechen_bilden(pkt)})
-    return {"quelle": "swissBUILDINGS3D 3.0 (swisstopo)", "gebaeude": gebaeude}
-
-
-def flaechen_bilden(pkt):
-    """Dreiecke (je 3 Punkte) → ebene Flächen: Nachbardreiecke (gemeinsame Kante) mit Normale < 10° zusammenlegen (Koordinaten auf dm gerundet);
-    je Fläche Dreiecke und Aussenrand (Kanten, die nur einmal vorkommen, verkettet)."""
-    import math
-    tri = [pkt[i:i + 3] for i in range(0, len(pkt) - 2, 3)]
-    def normale(t):
-        (ax, ay, az), (bx, by, bz), (cx, cy, cz) = t
-        ux, uy, uz, wx, wy, wz = bx - ax, by - ay, bz - az, cx - ax, cy - ay, cz - az
-        nx, ny, nz = uy * wz - uz * wy, uz * wx - ux * wz, ux * wy - uy * wx
-        L = math.sqrt(nx * nx + ny * ny + nz * nz)
-        if L < 1e-9:
-            return None
-        nx, ny, nz = nx / L, ny / L, nz / L
-        return (-nx, -ny, -nz) if nz < 0 else (nx, ny, nz)
-    ns = [normale(t) for t in tri]
-    key = lambda p: (round(p[0], 2), round(p[1], 2), round(p[2], 2))
-    kanten = {}
-    for i, t in enumerate(tri):
-        if ns[i] is None:
+    box = (min(p[0] for p in ecken) - 6, min(p[1] for p in ecken) - 6, max(p[0] for p in ecken) + 6, max(p[1] for p in ecken) + 6)
+    roh, offset = [], 0
+    while offset < 2000:
+        q = urllib.parse.urlencode({"geometry": ",".join(f"{x:.1f}" for x in box), "geometryType": "esriGeometryEnvelope",
+                                    "layers": "all:ch.bfe.solarenergie-eignung-daecher", "tolerance": 0, "sr": 2056,
+                                    "returnGeometry": "true", "geometryFormat": "geojson", "limit": 200, "offset": offset})
+        try:
+            with urllib.request.urlopen(urllib.request.Request(f"{GEO_ADMIN}?{q}", headers={"User-Agent": "3dach"}), timeout=20) as r:
+                teil = json.load(r).get("results", [])
+        except (OSError, ValueError) as e:
+            return {"fehler": f"Sonnendach nicht erreichbar ({str(e)[:80]})"}
+        roh += teil
+        if len(teil) < 200:
+            break
+        offset += 200
+    flaechen, gesehen = [], set()
+    for r in roh:
+        p, g = r.get("properties") or {}, r.get("geometry") or {}
+        if r.get("id") in gesehen or g.get("type") not in ("Polygon", "MultiPolygon"):
             continue
-        for j in range(3):
-            k = tuple(sorted((key(t[j]), key(t[(j + 1) % 3]))))
-            kanten.setdefault(k, []).append(i)
-    eltern = list(range(len(tri)))
-    def wurzel(i):
-        while eltern[i] != i:
-            eltern[i] = eltern[eltern[i]]
-            i = eltern[i]
-        return i
-    for k, liste in kanten.items():
-        for x in liste[1:]:
-            a, b = liste[0], x
-            if sum(p * q for p, q in zip(ns[a], ns[b])) > math.cos(math.radians(10)):   # dm-Rundung: kleine Dreiecke kippen
-                eltern[wurzel(a)] = wurzel(b)
-    gruppen = {}
-    for i in range(len(tri)):
-        if ns[i] is not None and ns[i][2] > 0.17:           # nur Dachflächen bis 80° (keine Wände)
-            gruppen.setdefault(wurzel(i), []).append(i)
-    aus = []
-    for g in gruppen.values():
-        zaehl, gerichtet = {}, {}
-        for i in g:
-            t = tri[i]
-            for j in range(3):
-                a, b = key(t[j]), key(t[(j + 1) % 3])
-                k = tuple(sorted((a, b)))
-                zaehl[k] = zaehl.get(k, 0) + 1
-                gerichtet[k] = (a, b)
-        nxt = {}
-        for k, c in zaehl.items():
-            if c == 1:
-                a, b = gerichtet[k]
-                nxt.setdefault(a, []).append(b)
-        rand, besucht = [], set()
-        for s in list(nxt):
-            if s in besucht:
+        gesehen.add(r.get("id"))
+        teile = [g["coordinates"]] if g["type"] == "Polygon" else g["coordinates"]
+        for teil in teile:
+            ring = [zu_lokal(e, n) for e, n, *_ in teil[0]]
+            if len(ring) > 3 and ring[0] == ring[-1]:
+                ring = ring[:-1]
+            if len(ring) < 3:
                 continue
-            ring, p = [], s
-            while p in nxt and p not in besucht:
-                besucht.add(p)
-                ring.append(p)
-                p = nxt[p][0]
-            if len(ring) > len(rand):
-                rand = ring
-        aus.append({"tri": [c for i in g for p in tri[i] for c in (round(p[0], 2), round(p[1], 2), round(p[2], 2))],
-                    "rand": [list(p) for p in rand]})
-    return aus
+            drin = sum(im_polygon(x, y, poly) for x, y in ring)
+            if drin < len(ring) * 0.5:                     # Fläche muss mindestens zur Hälfte im Zuschnitt liegen
+                continue
+            flaechen.append({"id": r["id"], "egid": p.get("gwr_egid"), "gebaeude": p.get("building_id"),
+                             "f": round(float(p.get("flaeche") or 0), 2), "neigung": p.get("neigung") or 0,
+                             "ausrichtung": p.get("ausrichtung") or 0, "klasse": p.get("klasse"),
+                             "ertrag": p.get("stromertrag"), "umriss": [[round(x, 2), round(y, 2)] for x, y in ring]})
+    erg = {"quelle": "Sonnendach (BFE, geo.admin.ch)", "zuschnitt": poly, "flaechen": flaechen}
+    try:
+        with open(cache + ".tmp", "w") as f:
+            json.dump(erg, f)
+        os.replace(cache + ".tmp", cache)
+    except OSError:
+        pass
+    return erg
+
+
+def dachwahl_text(a):
+    """Gewählte Dachflächen als Text für das PV*SOL-Paket (DACHFLAECHEN.txt) oder None."""
+    w = a.get("dachwahl") or {}
+    fl = w.get("flaechen") or []
+    if not fl or w.get("zuschnitt") != a.get("zuschnitt"):
+        return None
+    z = ["GEWÄHLTE DACHFLÄCHEN für die Belegung (3dach.biber.solar, Umrisse aus Sonnendach, Höhe aus dem Drohnenmodell)",
+         f"gewählt von {w.get('von') or '?'} am {time.strftime('%d.%m.%Y %H:%M', time.localtime(w.get('zeit') or 0))}",
+         "Koordinaten wie modell.obj: Ost, Nord, Höhe (Meter). Fläche = geneigte Fläche laut Sonnendach.", ""]
+    total = 0
+    for f in fl:
+        total += f.get("f", 0)
+        z.append(f"Fläche {f.get('nr')}: {f.get('f', 0):.1f} m², {f.get('laenge', 0):.1f} × {f.get('breite', 0):.1f} m, "
+                 f"Neigung {f.get('neigung', 0):.0f}°, Ausrichtung {f.get('richtung', '')}, Sonnendach-Nr. {f.get('id')}")
+        z.append("  Ecken: " + "  ".join(f"({x:.2f}, {y:.2f}, {h:.2f})" for x, y, h in f.get("ecken", [])))
+    z += ["", f"Total {total:.1f} m²", ""]
+    return "\n".join(z).encode()
+
+
+zip_sperre = threading.Lock()
+
+
+def zip_dachwahl(aid):
+    """DACHFLAECHEN.txt im zugeschnittenen PV*SOL-Paket ersetzen (Datei wird neu geschrieben, nur Kopieren)."""
+    import zipfile
+    with zip_sperre:
+        ziel = pfad(aid, "ergebnis", "pvsol-zuschnitt.zip")
+        a = lesen(aid)
+        if not a or not os.path.exists(ziel):
+            return
+        text = dachwahl_text(a)
+        tmp = ziel + ".dach"
+        try:
+            with zipfile.ZipFile(ziel) as z, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as aus:
+                for i in z.infolist():
+                    if i.filename != "DACHFLAECHEN.txt":
+                        aus.writestr(i, z.read(i.filename), compress_type=i.compress_type)
+                if text:
+                    aus.writestr("DACHFLAECHEN.txt", text)
+            with sperre:
+                b = lesen(aid)
+                if b and b.get("zuschnitt_nr") == a.get("zuschnitt_nr") and os.path.exists(ziel):
+                    os.replace(tmp, ziel)
+        except (OSError, KeyError, zipfile.BadZipFile):
+            pass
+        finally:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
 
 
 def obj_zuschneiden(obj, poly):
@@ -592,8 +606,11 @@ def zuschnitt_rechnen(aid, poly, nummer):
             if not flaechen:
                 raise ValueError("keine Flächen innerhalb der Grundfläche")
             aus.writestr("modell.obj", obj)
+            text = dachwahl_text(lesen(aid) or {})
+            if text:
+                aus.writestr("DACHFLAECHEN.txt", text)
             for n in z.namelist():
-                if n == "modell.obj":
+                if n in ("modell.obj", "DACHFLAECHEN.txt"):
                     continue
                 daten = z.read(n)
                 if n == "LIESMICH.txt":
@@ -750,10 +767,10 @@ class H(BaseHTTPRequestHandler):
             roh = re.sub(r"[^A-Za-z0-9äöüÄÖÜ_-]+", "-", a.get("name", "3dach")).strip("-")[:50] or "3dach"
             herunter = f"{roh}-{t[4]}" if "laden=1" in self.path else None
             return self.datei_senden(pfad(t[2], "ergebnis", t[4]), ERGEBNIS[t[4]], herunter)
-        if len(t) == 4 and t[1] == "auftraege" and ID_RE.match(t[2]) and t[3] == "swissdach":
+        if len(t) == 4 and t[1] == "auftraege" and ID_RE.match(t[2]) and t[3] == "sonnendach":
             if not lesen(t[2]):
                 return self.fehler(404, "unbekannt")
-            return self.antwort(200, swissdach(t[2]))
+            return self.antwort(200, sonnendach(t[2]))
         if len(t) == 5 and t[1:3] == ["worker", "bild"] and ID_RE.match(t[3]) and DATEI_RE.match(t[4]):
             if not self.worker_ok():
                 return self.fehler(401, "Token fehlt")
@@ -888,6 +905,8 @@ class H(BaseHTTPRequestHandler):
             return self.antwort(200, {"ok": True, "name": name})
         if len(t) == 4 and t[1] == "auftraege" and ID_RE.match(t[2]) and t[3] == "zuschnitt":
             return self.zuschnitt_setzen(t[2])
+        if len(t) == 4 and t[1] == "auftraege" and ID_RE.match(t[2]) and t[3] == "dachwahl":
+            return self.dachwahl_setzen(t[2])
         if len(t) == 5 and t[1:3] == ["worker", "ergebnis"] and ID_RE.match(t[3]) and t[4] in VOM_WORKER:
             if not self.worker_ok():
                 return self.fehler(401, "Token fehlt")
@@ -927,6 +946,36 @@ class H(BaseHTTPRequestHandler):
             pass
         if poly:
             threading.Thread(target=zuschnitt_rechnen, args=(aid, poly, nummer), daemon=True).start()
+        return self.antwort(200, {"ok": True})
+
+    def dachwahl_setzen(self, aid):
+        """{"an": [Sonnendach-ids], "aus": [ids], "flaechen": [{id, nr, f, laenge, breite, neigung, richtung, ecken}]}:
+        Abweichungen von der automatischen Auswahl und die gewählten Flächen (für DACHFLAECHEN.txt). {"zuruecksetzen": true} = automatisch."""
+        d = self.json_lesen()
+        if not isinstance(d, dict):
+            return self.fehler(400, "JSON erwartet")
+        wahl = None
+        if not d.get("zuruecksetzen"):
+            try:
+                ids = lambda k: sorted({int(x) for x in (d.get(k) or [])})[:500]
+                fl = []
+                for f in (d.get("flaechen") or [])[:200]:
+                    fl.append({"id": int(f["id"]), "nr": str(f.get("nr", ""))[:4], "f": round(float(f["f"]), 2),
+                               "laenge": round(float(f.get("laenge", 0)), 2), "breite": round(float(f.get("breite", 0)), 2),
+                               "neigung": round(float(f.get("neigung", 0)), 1), "richtung": str(f.get("richtung", ""))[:20],
+                               "ecken": [[round(float(x), 3), round(float(y), 3), round(float(h), 3)] for x, y, h in f.get("ecken", [])[:200]]})
+                wahl = {"an": ids("an"), "aus": ids("aus"), "flaechen": fl}
+            except (TypeError, ValueError, KeyError):
+                return self.fehler(400, "Auswahl ungültig")
+        with sperre:
+            a = lesen(aid)
+            if not a:
+                return self.fehler(404, "unbekannt")
+            if wahl is not None:
+                wahl.update(zuschnitt=a.get("zuschnitt"), von=wer(self.headers.get("X-Homi-Email")), zeit=jetzt())
+            a["dachwahl"] = wahl
+            schreiben(a)
+        threading.Thread(target=zip_dachwahl, args=(aid,), daemon=True).start()
         return self.antwort(200, {"ok": True})
 
     # ---- DELETE ----
