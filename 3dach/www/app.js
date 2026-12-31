@@ -364,14 +364,110 @@ function dachErkennen() {
   }
   $("#w-dach").title = "Automatisch erkannte Dachflächen und Gebäudemasse ein-/ausblenden";
   $("#w-dach").textContent = "📐 erkenne Dach …";
-  setTimeout(() => {
+  const swiss = api(`/api/auftraege/${gewaehlt}/swissdach`).catch(() => null);
+  setTimeout(async () => {
+    const sd = await swiss;
     if (lauf !== dachLauf) return;
-    try { dachDaten = dachRechnen(); } catch (e) { console.error(e); dachDaten = null; }
+    try { dachDaten = dachRechnen(sd); } catch (e) { console.error(e); dachDaten = null; }
     if (lauf !== dachLauf) return;
     dachZeichnen();
   }, 50);
 }
-function dachRechnen() {
+// ---------------- Dachflächen aus swissBUILDINGS3D (swisstopo) aufs Drohnenmodell einpassen ----------------
+// Die API liefert die Dächer im Zuschnitt als ebene Flächen (Ost, Nord, Höhe ü. M.). Lage (±5 m) und Höhe (beliebig:
+// Drohnen-GPS misst die Höhe anders) werden gesucht: die Verschiebung, bei der möglichst viele Dachpunkte auf der
+// Oberfläche des Drohnenmodells liegen (±35 cm). Sticht keine Lage heraus (< 30 % oder < 12 Prozentpunkte über dem Median aller Lagen), gilt die eigene Erkennung.
+function swissEinpassen(sd, tri) {
+  const S = 0.33, summe = new Map(), hoch = new Map();     // mittlere Höhe des Drohnenmodells je 33-cm-Zelle
+  for (const t of tri) {
+    if (t.n.y < 0.17) continue;                             // Wände nicht mitteln
+    // ganzes Dreieck abtasten (grosse flache Dreiecke hätten sonst Löcher)
+    const L = Math.max(t.a.distanceTo(t.b), t.a.distanceTo(t.c), t.b.distanceTo(t.c)), k = Math.max(1, Math.ceil(L / (S * 0.7)));
+    for (let i = 0; i <= k; i++) for (let j = 0; j <= k - i; j++) {
+      const s = i / k, r = j / k, x = t.a.x + s * (t.b.x - t.a.x) + r * (t.c.x - t.a.x), z = t.a.z + s * (t.b.z - t.a.z) + r * (t.c.z - t.a.z);
+      const y = t.a.y + s * (t.b.y - t.a.y) + r * (t.c.y - t.a.y), key = Math.floor(x / S) + "," + Math.floor(z / S), q = summe.get(key);
+      if (q) { q[0] += y; q[1]++; } else summe.set(key, [y, 1]);
+    }
+  }
+  for (const [k, [y, c]] of summe) hoch.set(k, y / c);
+  const huebsch = [];                                       // Flächen in Weltkoordinaten (ohne Verschiebung)
+  const W = ([e, n, h]) => new THREE.Vector3(e + versatz.x, h, -n + versatz.z);
+  for (const g of sd.gebaeude) for (const fl of g.flaechen) {
+    const ts = [];
+    for (let i = 0; i + 8 < fl.tri.length; i += 9) ts.push([W(fl.tri.slice(i, i + 3)), W(fl.tri.slice(i + 3, i + 6)), W(fl.tri.slice(i + 6, i + 9))]);
+    let f = 0; const nsum = new THREE.Vector3(), msum = new THREE.Vector3();
+    for (const [a, b, c] of ts) { const nn = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a)); if (nn.y < 0) nn.negate();
+      const fa = nn.length() / 2; f += fa; nsum.add(nn); msum.addScaledVector(a.clone().add(b).add(c).divideScalar(3), fa); }
+    if (f < 1.5 || fl.rand.length < 3) continue;          // Kamine, Mini-Dreiecke weg
+    huebsch.push({ ts, f, n: nsum.normalize(), mitte: msum.divideScalar(f), rand: fl.rand.map(W), boden: g.boden });
+  }
+  if (!huebsch.length) return null;
+  // Stichproben auf den Dächern (Raster ~0.5 m, höchstens ~5000)
+  const ges = huebsch.reduce((x, fl) => x + fl.f, 0), dichte = Math.min(4, 5000 / ges), probe = [];
+  for (const fl of huebsch) for (const [a, b, c] of fl.ts) {
+    const fa = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a)).length() / 2;
+    const k = Math.max(1, Math.round(Math.sqrt(fa * dichte)));
+    for (let i = 0; i <= k; i++) for (let j = 0; j <= k - i; j++) {
+      const s = (i + 0.33) / (k + 1), r = (j + 0.33) / (k + 1); if (s + r > 1) continue;
+      probe.push([a.x + s * (b.x - a.x) + r * (c.x - a.x), a.y + s * (b.y - a.y) + r * (c.y - a.y), a.z + s * (b.z - a.z) + r * (c.z - a.z)]);
+    }
+  }
+  const diff = new Float32Array(probe.length);
+  const bewerten = (dx, dz) => {                            // dx = Ost, dz = Welt-z (= −Nord)
+    let n = 0;
+    for (const [x, y, z] of probe) { const h = hoch.get(Math.floor((x + dx) / S) + "," + Math.floor((z + dz) / S)); if (h !== undefined) diff[n++] = h - y; }
+    if (n < probe.length * 0.5) return null;
+    const d = diff.subarray(0, n).slice().sort(), med = d[n >> 1];
+    // Höhe = Mitte des dichtesten 50-cm-Fensters (robuster als der Median, wenn Bäume darüber ragen)
+    let best = 0, bh = med;
+    for (let i = 0, j = 0; i < n; i++) { while (d[j] < d[i] - 0.5) j++; if (i - j + 1 > best) { best = i - j + 1; bh = (d[i] + d[j]) / 2; } }
+    let treffer = 0; for (let i = 0; i < n; i++) if (Math.abs(d[i] - bh) < 0.35) treffer++;
+    return { dx, dz, dy: bh, treffer: treffer / probe.length };
+  };
+  let bestW = null; const alle = [];
+  for (let dx = -5; dx <= 5.001; dx += 0.5) for (let dz = -5; dz <= 5.001; dz += 0.5) { const w = bewerten(dx, dz); alle.push(w ? w.treffer : 0); if (w && (!bestW || w.treffer > bestW.treffer)) bestW = w; }
+  alle.sort((x, y) => x - y); const typisch = alle[alle.length >> 1];
+  if (!bestW) return null;
+  const grob = bestW;
+  for (let dx = grob.dx - 0.5; dx <= grob.dx + 0.501; dx += 0.1) for (let dz = grob.dz - 0.5; dz <= grob.dz + 0.501; dz += 0.1) { const w = bewerten(dx, dz); if (w && w.treffer > bestW.treffer) bestW = w; }
+  bestW.typisch = typisch;
+  console.debug("swissBUILDINGS3D Prüfung " + JSON.stringify(bestW));
+  // passt, wenn die beste Lage klar heraussticht (bepflanzte Terrassen, Kies, Geländer streuen; daher kein fester Wert)
+  if (bestW.treffer < 0.3 || bestW.treffer - typisch < 0.12) return { passtNicht: bestW };
+  const V = new THREE.Vector3(bestW.dx, bestW.dy, bestW.dz), hoeheUeberM = bestW.dy;   // Welt-y = Höhe ü. M. + dy
+  const flaechen = huebsch.map((fl) => {
+    const n = fl.n, [u, v] = ebenenAchsen(n);
+    const mitte = fl.mitte.clone().add(V), d = -n.dot(mitte);
+    let rand = fl.rand.map((p) => p.clone().add(V));
+    for (let geaendert = true; geaendert && rand.length > 3;) {      // Punkte auf einer Geraden weglassen
+      geaendert = false;
+      for (let i = 0; i < rand.length; i++) {
+        const a = rand[(i - 1 + rand.length) % rand.length], p = rand[i], b = rand[(i + 1) % rand.length];
+        const ab = new THREE.Vector3().subVectors(b, a), L = ab.length();
+        if (L > 0 && new THREE.Vector3().subVectors(p, a).cross(ab).length() / L < 0.08) { rand.splice(i, 1); geaendert = true; break; }
+      }
+    }
+    const heben = n.clone().multiplyScalar(0.06);           // knapp über der Dachhaut zeichnen
+    let p2 = rand.map((p) => [p.dot(u), p.dot(v)]);
+    let fl2 = 0; for (let i = 0; i < p2.length; i++) { const a = p2[i], b = p2[(i + 1) % p2.length]; fl2 += a[0] * b[1] - b[0] * a[1]; }
+    if (fl2 < 0) { p2.reverse(); rand.reverse(); }
+    const r = kleinstesRechteck(huelle2d(p2)), [e0, e1, e2] = r.ecken;
+    const s1 = Math.hypot(e1[0] - e0[0], e1[1] - e0[1]), s2 = Math.hypot(e2[0] - e1[0], e2[1] - e1[1]);
+    const hs = rand.map((p) => p.y - hoeheUeberM - fl.boden).sort((x, y) => x - y);
+    const ts = fl.ts.map(([a, b, c]) => { const A = a.clone().add(V), B = b.clone().add(V), C = c.clone().add(V);
+      return { a: A, b: B, c: C, m: A.clone().add(B).add(C).divideScalar(3) }; });
+    return { ebene: { n, d }, tri: ts, f: fl.f, umriss: rand.map((p) => p.clone().add(heben)), umriss2: p2, laenge: Math.max(s1, s2), breite: Math.min(s1, s2),
+      neigung: THREE.MathUtils.radToDeg(Math.acos(Math.min(1, n.y))), azimut: (THREE.MathUtils.radToDeg(Math.atan2(n.x, -n.z)) + 360) % 360,
+      unten: hs[0], oben: hs.at(-1), mitte: mitte.clone().add(heben), boden: fl.boden };
+  }).sort((x, y) => y.f - x.f);
+  const pts = flaechen.flatMap((fl) => fl.umriss.map((p) => [p.x, p.z]));
+  const traufe = flaechen.filter((fl) => fl.f > 8 && fl.neigung > 10).map((fl) => fl.unten);
+  const bodenMin = Math.min(...huebsch.map((fl) => fl.boden));
+  return { boden: bodenMin + hoeheUeberM, bodenBei: (x, z) => bodenMin + hoeheUeberM, flaechen, rechteck: kleinstesRechteck(huelle2d(pts)),
+    first: Math.max(...flaechen.map((fl) => fl.oben)), traufe: traufe.length ? Math.min(...traufe) : null,
+    quelle: { name: sd.quelle, ost: Math.round(bestW.dx * 10) / 10 || 0, nord: Math.round(-bestW.dz * 10) / 10 || 0, treffer: bestW.treffer } };
+}
+function dachRechnen(sd) {
   // Dreiecke im Zuschnitt sammeln (Weltkoordinaten, y = oben)
   const tri = [];                                           // {a,b,c,m,n,f}
   const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3();
@@ -393,6 +489,12 @@ function dachRechnen() {
     }
   });
   if (tri.length < 50) return null;
+  let swissFehl = null;
+  if (sd?.gebaeude?.length) {                               // zuerst die vermessenen Dächer von swisstopo
+    const r = swissEinpassen(sd, tri);
+    if (r && !r.passtNicht) return r;
+    swissFehl = r?.passtNicht || { treffer: 0 };
+  }
   // 1. Boden als (schräge) Ebene: tiefster Punkt je 3-m-Zelle, Ebene robust durch diese Punkte (Hanglage!)
   const tief = new Map();
   for (const t of tri) { const k = Math.floor(t.m.x / 3) + "," + Math.floor(t.m.z / 3); const q = tief.get(k); if (!q || t.m.y < q.y) tief.set(k, t.m); }
@@ -479,7 +581,6 @@ function dachRechnen() {
   const boden = g.c;                                        // nur für Anzeige/Höhenbezug
   const fls = liste.filter((fl) => fl.f >= 3);
   if (!fls.length) return { boden, flaechen: [] };
-  fls.sort((x, y) => y.f - x.f);
   fls.forEach((fl) => {
     const n = fl.ebene.n;
     fl.neigung = THREE.MathUtils.radToDeg(Math.acos(Math.min(1, n.y)));
@@ -487,14 +588,16 @@ function dachRechnen() {
     const hs = fl.tri.flatMap((t) => [t.a, t.b, t.c].map(hoeheUeber)).sort((x, y) => x - y);
     fl.unten = hs[Math.floor(hs.length * 0.02)]; fl.oben = hs[Math.floor(hs.length * 0.98)];
     fl.mitte = fl.tri.reduce((x, t) => x.addScaledVector(t.m, t.f), new THREE.Vector3()).divideScalar(fl.f);
-    fl.umriss = umriss(fl.tri, n);
+    const um = umriss(fl.tri, fl.ebene); fl.umriss = um.pkt; fl.umriss2 = um.p2; fl.f = um.f; fl.laenge = um.laenge; fl.breite = um.breite;   // Fläche = gerader Umriss
   });
+  fls.sort((x, y) => y.f - x.f);
   const pts = fls.flatMap((fl) => fl.tri.flatMap((t) => [[t.a.x, t.a.z], [t.b.x, t.b.z], [t.c.x, t.c.z]]));
   const rechteckG = kleinstesRechteck(huelle2d(pts));
   const first = Math.max(...fls.map((fl) => fl.oben));
   const traufe = fls.filter((fl) => fl.f > 8 && fl.neigung > 10).map((fl) => fl.unten);
   const bodenBei = (x, z) => g.a * x + g.b * z + g.c;
-  return { boden, bodenBei, flaechen: fls, rechteck: rechteckG, first, traufe: traufe.length ? Math.min(...traufe) : null };
+  return { boden, bodenBei, flaechen: fls, rechteck: rechteckG, first, traufe: traufe.length ? Math.min(...traufe) : null,
+    swissFehl, swissLeer: !sd?.gebaeude?.length };
 }
 function ebeneFit(ts) {
   const m = new THREE.Vector3(); let g = 0;
@@ -554,10 +657,158 @@ function kleinstesRechteck(h) {                            // über alle Hüllka
   }
   return best;
 }
-function umriss(ts, n) {                                   // konvexe Hülle in der Ebene → 3D-Punkte
-  const [u, v] = ebenenAchsen(n), d = ts[0].m.dot(n);
-  const p2 = ts.flatMap((t) => [t.a, t.b, t.c]).map((p) => [p.dot(u), p.dot(v)]);
-  return huelle2d(p2).map(([x, y]) => new THREE.Vector3().addScaledVector(u, x).addScaledVector(v, y).addScaledVector(n, d));
+function umriss(ts, ebene) {                               // gerader Umriss in der Ebene → {pkt: 3D-Punkte, p2, f}
+  // Fläche auf 25-cm-Raster in der Ebene legen, Löcher schliessen, Fransen weg, Rand verfolgen,
+  // vereinfachen (Douglas-Peucker ab 30 cm, bei grossen Flächen mehr) und Kanten auf die Hauptrichtung rechtwinklig ausrichten.
+  const n = ebene.n, o = -ebene.d + Math.min(0.3, 0.05 + 2 * (ebene.rms || 0)), Z = 0.25;   // knapp über Bewuchs/Kies
+  let [u, v] = ebenenAchsen(n);
+  {                                                        // Raster nach der Fläche ausrichten (kleinstes Rechteck)
+    const r = kleinstesRechteck(huelle2d(ts.map((t) => [t.m.dot(u), t.m.dot(v)])));
+    const w = Math.atan2(r.ecken[1][1] - r.ecken[0][1], r.ecken[1][0] - r.ecken[0][0]), c = Math.cos(w), si = Math.sin(w);
+    [u, v] = [u.clone().multiplyScalar(c).addScaledVector(v, si), v.clone().multiplyScalar(c).addScaledVector(u, -si)];
+  }
+  const flach = n.y > Math.cos(THREE.MathUtils.degToRad(10));
+  const zu3d = ([x, y]) => new THREE.Vector3().addScaledVector(u, x).addScaledVector(v, y).addScaledVector(n, o);
+  const p2 = ts.flatMap((t) => [t.a, t.b, t.c, t.m]).map((p) => [p.dot(u), p.dot(v)]);
+  const hull = huelle2d(p2);
+  const ergebnis = (poly) => { let f = 0; for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length]; f += a[0] * b[1] - b[0] * a[1]; }
+    if (f < 0) poly.reverse();
+    const r = kleinstesRechteck(huelle2d(poly)), [e0, e1, e2] = r.ecken;
+    const s1 = Math.hypot(e1[0] - e0[0], e1[1] - e0[1]), s2 = Math.hypot(e2[0] - e1[0], e2[1] - e1[1]);
+    return { p2: poly, pkt: poly.map(zu3d), f: Math.abs(f) / 2, laenge: Math.max(s1, s2), breite: Math.min(s1, s2) }; };
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const [x, y] of p2) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+  const R = 3, W = Math.ceil((x1 - x0) / Z) + 2 * R + 1, H = Math.ceil((y1 - y0) / Z) + 2 * R + 1;
+  if (W * H > 4e6) return ergebnis(hull);
+  const X = (x) => Math.floor((x - x0) / Z) + R, Y = (y) => Math.floor((y - y0) / Z) + R;
+  let g = new Uint8Array(W * H);
+  for (const t of ts) {                                    // Dreieck abtasten (Ecken, Kantenmitten, Mitte, Viertel)
+    const a = [t.a.dot(u), t.a.dot(v)], b = [t.b.dot(u), t.b.dot(v)], c = [t.c.dot(u), t.c.dot(v)];
+    const k = Math.max(1, Math.ceil(Math.max(Math.hypot(b[0] - a[0], b[1] - a[1]), Math.hypot(c[0] - a[0], c[1] - a[1])) / (Z * 0.7)));
+    for (let i = 0; i <= k; i++) for (let j = 0; j <= k - i; j++) {
+      const s = i / k, r = j / k, x = a[0] + s * (b[0] - a[0]) + r * (c[0] - a[0]), y = a[1] + s * (b[1] - a[1]) + r * (c[1] - a[1]);
+      g[Y(y) * W + X(x)] = 1;
+    }
+  }
+  const morph = (q, rad, dehnen) => { const z = new Uint8Array(W * H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      let val = dehnen ? 0 : 1;
+      for (let dy = -rad; dy <= rad && val === (dehnen ? 0 : 1); dy++) for (let dx = -rad; dx <= rad; dx++) {
+        const xx = x + dx, yy = y + dy, w = xx >= 0 && yy >= 0 && xx < W && yy < H ? q[yy * W + xx] : 0;
+        if (dehnen && w) { val = 1; break; } if (!dehnen && !w) { val = 0; break; }
+      }
+      z[y * W + x] = val;
+    } return z; };
+  g = morph(morph(g, 2, true), 2, false);                  // schliessen: Löcher und Risse zu
+  const fRoh = ts.reduce((x, t) => x + t.f, 0), gross = Math.sqrt(fRoh);   // Glättung wächst mit der Fläche
+  const rOeff = Math.max(1, Math.min(4, Math.round(gross * 0.12 / Z)));
+  g = morph(morph(g, rOeff, false), rOeff, true);          // öffnen: Fransen und Ausläufer (Pflanzen, Geländer) weg
+  // grösster zusammenhängender Teil
+  const lab = new Int32Array(W * H); let best = 0, bestN = 0, nr = 0;
+  for (let s = 0; s < W * H; s++) {
+    if (!g[s] || lab[s]) continue;
+    nr++; let cnt = 0; const st = [s]; lab[s] = nr;
+    while (st.length) { const q = st.pop(); cnt++; const x = q % W, y = (q / W) | 0;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const xx = x + dx, yy = y + dy, w = yy * W + xx;
+        if (xx >= 0 && yy >= 0 && xx < W && yy < H && g[w] && !lab[w]) { lab[w] = nr; st.push(w); } } }
+    if (cnt > bestN) { bestN = cnt; best = nr; }
+  }
+  if (bestN < 8) return ergebnis(hull);
+  // Randkanten (gegen den Uhrzeigersinn um jede Zelle), zu Schleifen verketten
+  const naechste = new Map(), key = (x, y) => x + "," + y;
+  const voll = (x, y) => x >= 0 && y >= 0 && x < W && y < H && lab[y * W + x] === best;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (!voll(x, y)) continue;
+    if (!voll(x, y - 1)) naechste.set(key(x, y), [x + 1, y]);
+    if (!voll(x + 1, y)) naechste.set(key(x + 1, y), [x + 1, y + 1]);
+    if (!voll(x, y + 1)) naechste.set(key(x + 1, y + 1), [x, y + 1]);
+    if (!voll(x - 1, y)) naechste.set(key(x, y + 1), [x, y]);
+  }
+  let ring = [];
+  for (const [k0] of naechste) {                           // längste Schleife = Aussenrand
+    const r = [], gesehen = new Set(); let k = k0;
+    while (naechste.has(k) && !gesehen.has(k)) { gesehen.add(k); const [x, y] = k.split(",").map(Number); r.push([x, y]); const nx = naechste.get(k); k = key(nx[0], nx[1]); }
+    if (r.length > ring.length) ring = r;
+    if (ring.length > naechste.size / 2) break;
+  }
+  if (ring.length < 4) return ergebnis(hull);
+  let poly = ring.map(([x, y]) => [x0 + (x - R) * Z, y0 + (y - R) * Z]);
+  if (flach) {                                             // Flachdach: nur rechte Winkel, kleine Stufen weg
+    const tolR = Math.max(0.5, gross * 0.05);
+    const kollinear = (q) => q.filter((p, i) => { const a = q[(i - 1 + q.length) % q.length], b = q[(i + 1) % q.length];
+      return !((Math.abs(a[0] - p[0]) < 1e-6 && Math.abs(b[0] - p[0]) < 1e-6) || (Math.abs(a[1] - p[1]) < 1e-6 && Math.abs(b[1] - p[1]) < 1e-6)); });
+    let q = kollinear(poly);
+    const len = (i) => { const a = q[i], b = q[(i + 1) % q.length]; return Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]); };
+    for (let schutz = 0; q.length > 4 && schutz < 2000; schutz++) {
+      let k = -1, kl = tolR;
+      for (let i = 0; i < q.length; i++) { const l = len(i); if (l < kl) { kl = l; k = i; } }
+      if (k < 0) break;
+      const N = q.length, im1 = (k - 1 + N) % N, i1 = (k + 1) % N, i2 = (k + 2) % N;
+      const ax = Math.abs(q[i1][0] - q[k][0]) > 1e-6 ? 0 : 1;          // Achse, entlang der die kurze Kante läuft
+      if (len(im1) < len(i1)) { q[im1] = ax === 0 ? [q[i1][0], q[im1][1]] : [q[im1][0], q[i1][1]]; }
+      else { q[i2] = ax === 0 ? [q[k][0], q[i2][1]] : [q[i2][0], q[k][1]]; }
+      q = q.filter((_, i) => i !== k && i !== i1);
+      q = kollinear(q);
+    }
+    const fq = ergebnis(q);
+    if (q.length >= 4 && fq.f > bestN * Z * Z * 0.75 && fq.f < bestN * Z * Z * 1.3) return fq;
+  }
+  // Douglas-Peucker (geschlossen: an den zwei entferntesten Punkten aufteilen)
+  const dp = (pts, tol) => { if (pts.length < 3) return pts; const a = pts[0], b = pts.at(-1), L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-9;
+    let im = 0, dm = 0; for (let i = 1; i < pts.length - 1; i++) { const d = Math.abs((b[0] - a[0]) * (a[1] - pts[i][1]) - (a[0] - pts[i][0]) * (b[1] - a[1])) / L; if (d > dm) { dm = d; im = i; } }
+    return dm > tol ? dp(pts.slice(0, im + 1), tol).slice(0, -1).concat(dp(pts.slice(im), tol)) : [a, b]; };
+  let ia = 0, ib = 0, dmax = 0;
+  for (let i = 0; i < poly.length; i += 3) { const d = Math.hypot(poly[i][0] - poly[0][0], poly[i][1] - poly[0][1]); if (d > dmax) { dmax = d; ib = i; } }
+  const tol = Math.max(0.3, gross * 0.035), teil1 = dp(poly.slice(ia, ib + 1), tol), teil2 = dp(poly.slice(ib).concat([poly[0]]), tol);
+  poly = teil1.slice(0, -1).concat(teil2.slice(0, -1));
+  if (poly.length < 3) return ergebnis(hull);
+  // Hauptrichtung = längste Kanten (gewichtet), modulo 90°
+  let sx = 0, sy = 0;
+  for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), w = Math.atan2(b[1] - a[1], b[0] - a[0]) * 4;
+    sx += L * L * Math.cos(w); sy += L * L * Math.sin(w); }
+  const th = Math.atan2(sy, sx) / 4;
+  // jede Kante als Gerade (Richtung, Punkt); nahe an der Hauptrichtung → einrasten
+  let kanten = [];
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    let w = Math.atan2(b[1] - a[1], b[0] - a[0]);
+    const k = Math.round((w - th) / (Math.PI / 2)), rest = w - th - k * Math.PI / 2;
+    const fest = Math.abs(rest) < THREE.MathUtils.degToRad(25);
+    if (fest) w = th + k * Math.PI / 2;
+    kanten.push({ w, k: fest ? ((k % 4) + 4) % 4 : null, m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], L, a, b });
+  }
+  // aufeinanderfolgende Kanten gleicher Richtung mit kleinem Versatz zusammenlegen
+  for (let geaendert = true; geaendert && kanten.length > 3;) {
+    geaendert = false;
+    for (let i = 0; i < kanten.length; i++) {
+      const A = kanten[i], B = kanten[(i + 1) % kanten.length];
+      if (A.k === null || A.k !== B.k) continue;
+      const nx = -Math.sin(A.w), ny = Math.cos(A.w), vers = (B.m[0] - A.m[0]) * nx + (B.m[1] - A.m[1]) * ny;
+      if (Math.abs(vers) > 0.6) continue;
+      const L = A.L + B.L, m = [(A.m[0] * A.L + B.m[0] * B.L) / L, (A.m[1] * A.L + B.m[1] * B.L) / L];
+      kanten.splice(i, 1, { ...A, m, L, b: B.b }); kanten.splice((i + 1) % (kanten.length), 1);
+      geaendert = true; break;
+    }
+  }
+  // Ecken = Schnitt benachbarter Geraden; parallel (Stufe) → Querstück einfügen
+  const neu = [];
+  const proj = (p, K) => { const dx = Math.cos(K.w), dy = Math.sin(K.w), s = (p[0] - K.m[0]) * dx + (p[1] - K.m[1]) * dy; return [K.m[0] + s * dx, K.m[1] + s * dy]; };
+  for (let i = 0; i < kanten.length; i++) {
+    const A = kanten[i], B = kanten[(i + 1) % kanten.length];
+    const d1 = [Math.cos(A.w), Math.sin(A.w)], d2 = [Math.cos(B.w), Math.sin(B.w)], kr = d1[0] * d2[1] - d1[1] * d2[0];
+    if (Math.abs(kr) < 0.17) { neu.push(proj(A.b, A), proj(A.b, B)); continue; }
+    const t = ((B.m[0] - A.m[0]) * d2[1] - (B.m[1] - A.m[1]) * d2[0]) / kr;
+    neu.push([A.m[0] + t * d1[0], A.m[1] + t * d1[1]]);
+  }
+  for (let i = 0; neu.length > 4 && i < neu.length;) {     // Mini-Kanten (< 40 cm) weg
+    const a = neu[i], b = neu[(i + 1) % neu.length];
+    if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.4) neu.splice((i + 1) % neu.length, 1); else i++;
+  }
+  const fertig = ergebnis(neu);
+  // Plausibilität: Fläche muss zur Rasterfläche passen, sonst die vereinfachte Linie ohne Einrasten
+  const rasterF = bestN * Z * Z;
+  if (!(fertig.f > rasterF * 0.7 && fertig.f < rasterF * 1.35)) { console.debug("Umriss: Einrasten verworfen", fertig.f, rasterF); return ergebnis(poly); }
+  return fertig;
 }
 function dachZeichnen() {
   const d = dachDaten;
@@ -565,14 +816,15 @@ function dachZeichnen() {
   $("#w-dach").textContent = dachSichtbar ? "📐 Dachmasse aus" : "📐 Dachmasse ein";
   d.flaechen.forEach((fl, i) => {
     const farbe = DACH_FARBEN[i % DACH_FARBEN.length], pos = [];
-    for (const t of fl.tri) pos.push(...t.a.toArray(), ...t.b.toArray(), ...t.c.toArray());
+    for (const [p, q, r] of THREE.ShapeUtils.triangulateShape(fl.umriss2.map(([x, y]) => new THREE.Vector2(x, y)), []))
+      pos.push(...fl.umriss[p].toArray(), ...fl.umriss[q].toArray(), ...fl.umriss[r].toArray());
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
     const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: farbe, transparent: true, opacity: 0.38, side: THREE.DoubleSide,
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false }));
     mesh.renderOrder = 5; szene.add(mesh); dachObjekte.push(mesh);
     const l = linie(fl.umriss, farbe, true); l.material.depthTest = true; dachObjekte.push(l);
-    fl.nr = String.fromCharCode(65 + i);
-    if (fl.f >= 8) dachEtiketten.push(etikett(`<b>${fl.nr} · ${m(fl.f, 1)} m²</b><small>${m(fl.neigung, 0)}° · ${richtung(fl.azimut)} ${m(fl.azimut, 0)}°</small>`, fl.mitte, "dach"));
+    fl.nr = (i >= 26 ? String.fromCharCode(64 + Math.floor(i / 26)) : "") + String.fromCharCode(65 + (i % 26));   // A … Z, AA …
+    if (fl.f >= 8 && i < 14) dachEtiketten.push(etikett(`<b>${fl.nr} · ${m(fl.f, 1)} m²</b><small>${m(fl.laenge, 1)} × ${m(fl.breite, 1)} m · ${ausrichtung(fl)}</small>`, fl.mitte, "dach"));
   });
   if (d.rechteck) {
     const ecken = d.rechteck.ecken.map(([x, z]) => new THREE.Vector3(x, (d.bodenBei ? d.bodenBei(x, z) : d.boden) + 0.05, z));
@@ -583,17 +835,22 @@ function dachZeichnen() {
     }
   }
   const sued = d.flaechen.filter((fl) => fl.azimut > 90 && fl.azimut < 270 && fl.neigung > 5).reduce((x, fl) => x + fl.f, 0);
+  const flachF = d.flaechen.filter((fl) => fl.neigung < 3).reduce((x, fl) => x + fl.f, 0);
   const total = d.flaechen.reduce((x, fl) => x + fl.f, 0);
   const seiten = d.rechteck ? d.rechteck.ecken.slice(0, 3).map((p, i, q) => i ? Math.hypot(p[0] - q[i - 1][0], p[1] - q[i - 1][1]) : 0).slice(1).sort((a, b) => b - a) : null;
-  $("#dach-liste").innerHTML = `<div class="dach-kopf"><b>Automatisch erkannt</b> (Richtwerte, bitte mit «Dachfläche» nachmessen):
+  const q = d.quelle, herkunft = q
+    ? `<b>Dachflächen aus swissBUILDINGS3D</b> (swisstopo, vermessen), aufs Drohnenmodell eingepasst (${m(q.ost, 1)} m Ost, ${m(q.nord, 1)} m Nord, ${m(q.treffer * 100, 0)} % Übereinstimmung) – Neubauten/Umbauten seit der Vermessung fehlen, bitte mit «Dachfläche» prüfen:`
+    : `<b>Automatisch erkannt</b> aus dem Drohnenmodell${d.swissFehl ? ` (swissBUILDINGS3D passt hier nicht: ${m((d.swissFehl.treffer || 0) * 100, 0)} % Übereinstimmung – Haus neu oder umgebaut?)` : d.swissLeer ? " (kein Gebäude aus swissBUILDINGS3D im Zuschnitt)" : ""} – Richtwerte, bitte mit «Dachfläche» nachmessen:`;
+  $("#dach-liste").innerHTML = `<div class="dach-kopf">${herkunft}
       ${seiten ? `Gebäude ca. <b>${m(seiten[0], 1)} × ${m(seiten[1], 1)} m</b> · ` : ""}Firsthöhe <b>${m(d.first, 1)} m</b>${d.traufe != null ? ` · Traufhöhe <b>${m(d.traufe, 1)} m</b>` : ""}
-      · Dachfläche total <b>${m(total, 1)} m²</b>, davon Richtung Süd (O über S bis W) <b>${m(sued, 1)} m²</b></div>
-    <table><thead><tr><th></th><th>Fläche</th><th>Neigung</th><th>Ausrichtung</th><th>Höhe über Boden</th></tr></thead><tbody>
+      · Dachfläche total <b>${m(total, 1)} m²</b>, davon Richtung Süd (O über S bis W) <b>${m(sued, 1)} m²</b>${flachF > 0 ? `, flach <b>${m(flachF, 1)} m²</b>` : ""}</div>
+    <table><thead><tr><th></th><th>Fläche</th><th>Länge × Breite</th><th>Neigung</th><th>Ausrichtung</th><th>Höhe über Boden</th></tr></thead><tbody>
     ${d.flaechen.map((fl, i) => `<tr><td><i style="background:#${DACH_FARBEN[i % DACH_FARBEN.length].toString(16).padStart(6, "0")}"></i>${fl.nr}</td>
-      <td>${m(fl.f, 1)} m²</td><td>${m(fl.neigung, 0)}°</td><td>${richtung(fl.azimut)} ${m(fl.azimut, 0)}°</td><td>${m(fl.unten, 1)} – ${m(fl.oben, 1)} m</td></tr>`).join("")}
+      <td>${m(fl.f, 1)} m²</td><td>${m(fl.laenge, 1)} × ${m(fl.breite, 1)} m</td><td>${m(fl.neigung, 0)}°</td><td>${fl.neigung < 3 ? "flach" : `${richtung(fl.azimut)} ${m(fl.azimut, 0)}°`}</td><td>${m(fl.unten, 1)} – ${m(fl.oben, 1)} m</td></tr>`).join("")}
     </tbody></table>`;
   dachSichtbarSetzen(dachSichtbar);
 }
+const ausrichtung = (fl) => fl.neigung < 3 ? "flach" : `${m(fl.neigung, 0)}° · ${richtung(fl.azimut)} ${m(fl.azimut, 0)}°`;
 function dachSichtbarSetzen(an) {
   dachSichtbar = an;
   dachObjekte.forEach((o) => { o.visible = an; });

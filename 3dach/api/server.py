@@ -14,6 +14,7 @@ Läuft im Container 3dach-api (nur Python-Standardbibliothek) hinter dem Proxy. 
    GET    /api/auftraege/<id>/ergebnis/<datei> modell.glb, ortho.jpg, stats.json, pvsol.zip, pvsol-zuschnitt.zip (?laden=1)
    PUT    /api/auftraege/<id>/zuschnitt {polygon: [[ost, nord], …] | null}   3D-Modell auf die Grundfläche zuschneiden
                                           (für alle sichtbar; erzeugt im Hintergrund pvsol-zuschnitt.zip)
+   GET    /api/auftraege/<id>/swissdach       Dachflächen der Gebäude im Zuschnitt aus swissBUILDINGS3D (mypv-Daten)
    GET    /api/system                          Auslastung Render-PC (letzter Puls), NUC und Wecker-Zustand
    POST   /api/render/wecken                   Render-PC per Wake-on-LAN einschalten (macht 3dach-wecker)
 
@@ -306,6 +307,181 @@ def im_polygon(x, y, poly):
     return drin
 
 
+# ---- Dachflächen aus swissBUILDINGS3D (swisstopo, aufbereitet von mypv: /sb3d/<E_km>_<N_km>.json) ----
+# Lage des Modells: Versatz UTM 32N aus pvsol.zip/LIESMICH.txt; Umrechnung UTM ↔ WGS84 (exakt) ↔ LV95 (Näherungsformeln
+# swisstopo, ~1 m). Den Restversatz (Lage und Höhe) passt die Seite selbst ans Drohnenmodell an.
+SB3D = os.environ.get("SB3D", "/sb3d")
+_A, _F = 6378137.0, 1 / 298.257223563
+
+
+def utm_zu_wgs(e, n, zone=32):
+    import math
+    k0 = 0.9996
+    e2 = _F * (2 - _F)
+    ep2 = e2 / (1 - e2)
+    mu = n / k0 / (_A * (1 - e2 / 4 - 3 * e2 ** 2 / 64 - 5 * e2 ** 3 / 256))
+    e1 = (1 - math.sqrt(1 - e2)) / (1 + math.sqrt(1 - e2))
+    p1 = (mu + (3 * e1 / 2 - 27 * e1 ** 3 / 32) * math.sin(2 * mu) + (21 * e1 ** 2 / 16 - 55 * e1 ** 4 / 32) * math.sin(4 * mu)
+          + (151 * e1 ** 3 / 96) * math.sin(6 * mu) + (1097 * e1 ** 4 / 512) * math.sin(8 * mu))
+    n1 = _A / math.sqrt(1 - e2 * math.sin(p1) ** 2)
+    t1, c1 = math.tan(p1) ** 2, ep2 * math.cos(p1) ** 2
+    r1 = _A * (1 - e2) / (1 - e2 * math.sin(p1) ** 2) ** 1.5
+    d = (e - 500000.0) / (n1 * k0)
+    lat = p1 - (n1 * math.tan(p1) / r1) * (d ** 2 / 2 - (5 + 3 * t1 + 10 * c1 - 4 * c1 ** 2 - 9 * ep2) * d ** 4 / 24
+                                           + (61 + 90 * t1 + 298 * c1 + 45 * t1 ** 2 - 252 * ep2 - 3 * c1 ** 2) * d ** 6 / 720)
+    lon = (d - (1 + 2 * t1 + c1) * d ** 3 / 6 + (5 - 2 * c1 + 28 * t1 - 3 * c1 ** 2 + 8 * ep2 + 24 * t1 ** 2) * d ** 5 / 120) / math.cos(p1)
+    return math.degrees(lat), (zone - 1) * 6 - 177 + math.degrees(lon)
+
+
+def wgs_zu_utm(lat, lon, zone=32):
+    import math
+    k0 = 0.9996
+    e2 = _F * (2 - _F)
+    ep2 = e2 / (1 - e2)
+    la, lo = math.radians(lat), math.radians(lon - ((zone - 1) * 6 - 177))
+    n = _A / math.sqrt(1 - e2 * math.sin(la) ** 2)
+    t, c, a = math.tan(la) ** 2, ep2 * math.cos(la) ** 2, math.cos(la) * lo
+    m = _A * ((1 - e2 / 4 - 3 * e2 ** 2 / 64 - 5 * e2 ** 3 / 256) * la - (3 * e2 / 8 + 3 * e2 ** 2 / 32 + 45 * e2 ** 3 / 1024) * math.sin(2 * la)
+              + (15 * e2 ** 2 / 256 + 45 * e2 ** 3 / 1024) * math.sin(4 * la) - (35 * e2 ** 3 / 3072) * math.sin(6 * la))
+    e = k0 * n * (a + (1 - t + c) * a ** 3 / 6 + (5 - 18 * t + t ** 2 + 72 * c - 58 * ep2) * a ** 5 / 120) + 500000
+    nn = k0 * (m + n * math.tan(la) * (a ** 2 / 2 + (5 - t + 9 * c + 4 * c ** 2) * a ** 4 / 24
+                                       + (61 - 58 * t + t ** 2 + 600 * c - 330 * ep2) * a ** 6 / 720))
+    return e, nn
+
+
+def wgs_zu_lv95(lat, lon):
+    p, l = (lat * 3600 - 169028.66) / 10000, (lon * 3600 - 26782.5) / 10000
+    return (2600072.37 + 211455.93 * l - 10938.51 * l * p - 0.36 * l * p * p - 44.54 * l ** 3,
+            1200147.07 + 308807.95 * p + 3745.25 * l * l + 76.63 * p * p - 194.56 * l * l * p + 119.79 * p ** 3)
+
+
+def lv95_zu_wgs(e, n):
+    y, x = (e - 2600000) / 1e6, (n - 1200000) / 1e6
+    l = 2.6779094 + 4.728982 * y + 0.791484 * y * x + 0.1306 * y * x * x - 0.0436 * y ** 3
+    p = 16.9023892 + 3.238272 * x - 0.270978 * y * y - 0.002528 * x * x - 0.0447 * y * y * x - 0.0140 * x ** 3
+    return p * 100 / 36, l * 100 / 36
+
+
+def modell_versatz(aid):
+    import zipfile
+    with zipfile.ZipFile(pfad(aid, "ergebnis", "pvsol.zip")) as z:
+        m = re.search(r"UTM 32N: (-?[\d.]+) (-?[\d.]+)", z.read("LIESMICH.txt").decode("utf-8", "replace"))
+    return (float(m.group(1)), float(m.group(2))) if m else None
+
+
+def swissdach(aid):
+    """Dächer der Gebäude im Zuschnitt als ebene Flächen in Modellkoordinaten (Ost, Nord, Höhe ü. M. LN02)."""
+    import math
+    a = lesen(aid) or {}
+    poly = a.get("zuschnitt")
+    if not poly:
+        return {"fehler": "kein Zuschnitt"}
+    try:
+        v = modell_versatz(aid)
+    except (OSError, KeyError, ValueError):
+        v = None
+    if not v:
+        return {"fehler": "Modell ohne Koordinaten"}
+    zu_lv = lambda x, y: wgs_zu_lv95(*utm_zu_wgs(v[0] + x, v[1] + y))
+    def zu_lokal(e, n):
+        ue, un = wgs_zu_utm(*lv95_zu_wgs(e, n))
+        return ue - v[0], un - v[1]
+    ecken = [zu_lv(x, y) for x, y in poly]
+    e0, e1 = min(p[0] for p in ecken) - 5, max(p[0] for p in ecken) + 5
+    n0, n1 = min(p[1] for p in ecken) - 5, max(p[1] for p in ecken) + 5
+    gebaeude = []
+    for ek in range(int(e0 // 1000), int(e1 // 1000) + 1):
+        for nk in range(int(n0 // 1000), int(n1 // 1000) + 1):
+            try:
+                with open(os.path.join(SB3D, f"{ek}_{nk}.json")) as f:
+                    k = json.load(f)
+            except (OSError, ValueError):
+                continue
+            oe, on = k["o"]
+            for egid, boden, p in k["b"]:
+                xs, ys = p[0::3], p[1::3]
+                if not xs or oe + max(xs) / 10 < e0 or oe + min(xs) / 10 > e1 or on + max(ys) / 10 < n0 or on + min(ys) / 10 > n1:
+                    continue
+                pkt = []
+                for i in range(0, len(p), 3):
+                    x, y = zu_lokal(oe + p[i] / 10, on + p[i + 1] / 10)
+                    pkt.append((x, y, p[i + 2] / 10))
+                drin = sum(im_polygon(x, y, poly) for x, y, _ in pkt)
+                if drin < len(pkt) * 0.6:                    # Gebäude muss überwiegend im Zuschnitt liegen
+                    continue
+                gebaeude.append({"egid": egid, "boden": boden / 10, "flaechen": flaechen_bilden(pkt)})
+    return {"quelle": "swissBUILDINGS3D 3.0 (swisstopo)", "gebaeude": gebaeude}
+
+
+def flaechen_bilden(pkt):
+    """Dreiecke (je 3 Punkte) → ebene Flächen: Nachbardreiecke (gemeinsame Kante) mit Normale < 10° zusammenlegen (Koordinaten auf dm gerundet);
+    je Fläche Dreiecke und Aussenrand (Kanten, die nur einmal vorkommen, verkettet)."""
+    import math
+    tri = [pkt[i:i + 3] for i in range(0, len(pkt) - 2, 3)]
+    def normale(t):
+        (ax, ay, az), (bx, by, bz), (cx, cy, cz) = t
+        ux, uy, uz, wx, wy, wz = bx - ax, by - ay, bz - az, cx - ax, cy - ay, cz - az
+        nx, ny, nz = uy * wz - uz * wy, uz * wx - ux * wz, ux * wy - uy * wx
+        L = math.sqrt(nx * nx + ny * ny + nz * nz)
+        if L < 1e-9:
+            return None
+        nx, ny, nz = nx / L, ny / L, nz / L
+        return (-nx, -ny, -nz) if nz < 0 else (nx, ny, nz)
+    ns = [normale(t) for t in tri]
+    key = lambda p: (round(p[0], 2), round(p[1], 2), round(p[2], 2))
+    kanten = {}
+    for i, t in enumerate(tri):
+        if ns[i] is None:
+            continue
+        for j in range(3):
+            k = tuple(sorted((key(t[j]), key(t[(j + 1) % 3]))))
+            kanten.setdefault(k, []).append(i)
+    eltern = list(range(len(tri)))
+    def wurzel(i):
+        while eltern[i] != i:
+            eltern[i] = eltern[eltern[i]]
+            i = eltern[i]
+        return i
+    for k, liste in kanten.items():
+        for x in liste[1:]:
+            a, b = liste[0], x
+            if sum(p * q for p, q in zip(ns[a], ns[b])) > math.cos(math.radians(10)):   # dm-Rundung: kleine Dreiecke kippen
+                eltern[wurzel(a)] = wurzel(b)
+    gruppen = {}
+    for i in range(len(tri)):
+        if ns[i] is not None and ns[i][2] > 0.17:           # nur Dachflächen bis 80° (keine Wände)
+            gruppen.setdefault(wurzel(i), []).append(i)
+    aus = []
+    for g in gruppen.values():
+        zaehl, gerichtet = {}, {}
+        for i in g:
+            t = tri[i]
+            for j in range(3):
+                a, b = key(t[j]), key(t[(j + 1) % 3])
+                k = tuple(sorted((a, b)))
+                zaehl[k] = zaehl.get(k, 0) + 1
+                gerichtet[k] = (a, b)
+        nxt = {}
+        for k, c in zaehl.items():
+            if c == 1:
+                a, b = gerichtet[k]
+                nxt.setdefault(a, []).append(b)
+        rand, besucht = [], set()
+        for s in list(nxt):
+            if s in besucht:
+                continue
+            ring, p = [], s
+            while p in nxt and p not in besucht:
+                besucht.add(p)
+                ring.append(p)
+                p = nxt[p][0]
+            if len(ring) > len(rand):
+                rand = ring
+        aus.append({"tri": [c for i in g for p in tri[i] for c in (round(p[0], 2), round(p[1], 2), round(p[2], 2))],
+                    "rand": [list(p) for p in rand]})
+    return aus
+
+
 def obj_zuschneiden(obj, poly):
     """OBJ (bytes) → OBJ mit den Dreiecken, deren Schwerpunkt (Ost/Nord) im Polygon liegt; Indizes neu nummeriert."""
     v, vt, vn, rest = [], [], [], []
@@ -524,6 +700,10 @@ class H(BaseHTTPRequestHandler):
             roh = re.sub(r"[^A-Za-z0-9äöüÄÖÜ_-]+", "-", a.get("name", "3dach")).strip("-")[:50] or "3dach"
             herunter = f"{roh}-{t[4]}" if "laden=1" in self.path else None
             return self.datei_senden(pfad(t[2], "ergebnis", t[4]), ERGEBNIS[t[4]], herunter)
+        if len(t) == 4 and t[1] == "auftraege" and ID_RE.match(t[2]) and t[3] == "swissdach":
+            if not lesen(t[2]):
+                return self.fehler(404, "unbekannt")
+            return self.antwort(200, swissdach(t[2]))
         if len(t) == 5 and t[1:3] == ["worker", "bild"] and ID_RE.match(t[3]) and DATEI_RE.match(t[4]):
             if not self.worker_ok():
                 return self.fehler(401, "Token fehlt")

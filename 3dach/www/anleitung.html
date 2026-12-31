@@ -167,10 +167,14 @@
         <li><b>Gebäude</b> ungefähr Länge × Breite (weisses Rechteck am Boden),</li>
         <li><b>Firsthöhe</b> und <b>Traufhöhe</b> über Boden,</li>
         <li><b>Dachfläche total</b> und davon <b>Richtung Süd</b> (Ost über Süd bis West),</li>
-        <li>je Fläche: Fläche in m², <b>Neigung</b>, <b>Ausrichtung</b> (0° = Nord, 90° = Ost, 180° = Süd, 270° = West)
+        <li>je Fläche: Fläche in m², <b>Länge × Breite</b>, <b>Neigung</b>, <b>Ausrichtung</b> (0° = Nord, 90° = Ost, 180° = Süd, 270° = West; «flach» unter 3°)
           und Höhe über Boden.</li>
       </ul>
-      <p><b>So rechnet die Seite:</b> Zuerst sucht sie das Gelände, auch am Hang. Als Dach zählt nur, was mindestens 2.2 m darüber
+      <p><b>Woher die Flächen kommen:</b> Wenn möglich nimmt die Seite die vermessenen Dächer aus <b>swissBUILDINGS3D</b> von
+        swisstopo (wie im Solarcheck mypv) und legt sie passgenau aufs Drohnenmodell. Diese Flächen haben gerade Kanten und stimmen
+        in Neigung und Ausrichtung. Ist das Haus neu oder umgebaut und passt nicht, erkennt die Seite die Flächen selbst
+        aus dem Drohnenmodell. Das steht dann über der Tabelle.</p>
+      <p><b>Eigene Erkennung:</b> Zuerst sucht sie das Gelände, auch am Hang. Als Dach zählt nur, was mindestens 2.2 m darüber
         liegt. Danach lässt sie jede Fläche von einem ruhigen Punkt aus wachsen, solange die Nachbarn in dieselbe Richtung zeigen
         und in derselben Ebene liegen. Unruhige Stellen wie Bäume oder Kanten fallen weg. Stücke derselben Ebene mit höchstens 1 m Lücke
         werden zusammengelegt.</p>
