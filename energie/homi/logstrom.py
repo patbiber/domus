@@ -20,7 +20,7 @@ import time
 from . import hue
 from .konfig import MONITOR_FILE
 
-ANZEIGEN = ("haus", "logstalgia")
+ANZEIGEN = ("haus", "logstalgia", "kalender")
 WACH_S = 600             # «nur bei Bewegung»: Bildschirm bleibt nach der letzten Bewegung von Sensi so lange an
 SYSLOG = ("172.18.0.1", 5140)
 EIGENE = ("biber.solar", "homi.solar")
@@ -40,7 +40,7 @@ def _lesen():
 
 
 def bericht(ist=None, bs=None):
-    """Gewünschte Anzeige und ob der Bildschirm an sein soll; ist = was der Pi gerade zeigt (haus|logstalgia|nacht),
+    """Gewünschte Anzeige und ob der Bildschirm an sein soll; ist = was der Pi gerade zeigt (haus|logstalgia|kalender|nacht),
     bs = ob sein Bildschirm an ist (an|aus), wenn er fragt.
     «nur bei Bewegung»: an, solange die letzte Bewegung von Sensi weniger als WACH_S her ist. Liefert Sensi nichts
     (in der Hue-App ausgeschaltet, Bridge weg), bleibt der Bildschirm an – lieber an als dauernd dunkel."""
@@ -65,7 +65,7 @@ def bericht(ist=None, bs=None):
 
 
 def setzen(anzeige=None, von=None, nur_bewegung=None):
-    """Anzeige (haus|logstalgia) und/oder «nur bei Bewegung» (True|False) ändern; das andere bleibt."""
+    """Anzeige (haus|logstalgia|kalender) und/oder «nur bei Bewegung» (True|False) ändern; das andere bleibt."""
     if anzeige is None and nur_bewegung is None or anzeige is not None and anzeige not in ANZEIGEN \
             or nur_bewegung is not None and not isinstance(nur_bewegung, bool):
         raise ValueError

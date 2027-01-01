@@ -6,7 +6,8 @@ Die Anzeige ist **http://192.168.1.23:8099/monitor.html** (`energie/www/monitor.
 
 - **Oben links:** das Retro-Haus von homi mit allen Verbrauchern (`index.html?monitor`, auf Full HD 4-fach aufgelöst,
   ohne Schilder). Die Figur läuft herum und erzählt. **Oben rechts:** Sonne, Haus, Netz (klein), alle 10 s neu.
-- **Unten:** der Google-Kalender dieser Woche (Wochenansicht, Montag zuerst, deutsch; seit 01.01.2027 auf Patricks Wunsch statt «Wer frisst den Strom?»). Der Kalender muss öffentlich freigegeben sein, weil der Pi nicht bei Google angemeldet ist; er lädt alle 30 min neu. Kalender wechseln: `src=` im iframe `#kalender` in `energie/www/monitor.html`.
+- **Unten:** «Wer frisst den Strom?» – die Geräte aus dem Haus-Bild mit Watt und einem Spruch, keine Tipps.
+- **Kalender** (seit 01.01.2027, dritte Anzeige neben Haus und Logstalgia, Knopf **KALENDER** in der Retro-Webseite): `energie/www/kalender.html` zeigt den Google-Kalender als Wochenansicht mit dem ganzen Tag (0–24 Uhr, Montag zuerst, deutsch) im Vollbild. Google zeichnet die Woche erst ab ~1380 px Höhe ohne Scrollen, darum rechnet die Seite das iframe in dieser Höhe und verkleinert es aufs Bild. Der Kalender muss öffentlich freigegeben sein (der Pi ist nicht bei Google angemeldet); neu laden alle 30 min. Kalender wechseln: `src=` in `kalender.html`.
 - **Umschalten auf Logstalgia:** In der Retro-Webseite (home.biber.solar, Reiter «System») hat die Kachel
   «Gang-Monitor» die Knöpfe **HAUS** und **LOGSTALGIA**. Logstalgia zeigt alle Zugriffe auf die Webseiten des NUC live als
   Ping-Pong: links die Besucher (IP-Adresse, letzter Teil auf 0 gekürzt), rechts je Seite ein Feld (Academy,

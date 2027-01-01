@@ -23,7 +23,7 @@ Endpunkte:
   /api/netzwerk Geräte im Heimnetz (Pi-hole + Ping), Handys der Bewohner; POST {"mac", "bewohner"} nur Retro
   /api/webstatistik Top 10 der Seiten aus Umami (24 h / 7 / 30 Tage, webstatistik.py) – nur Retro
   /api/monitor  Gang-Monitor: Anzeige homi-Haus oder Logstalgia, Bildschirm nur bei Bewegung (Sensi);
-                POST {"anzeige": "haus"|"logstalgia"} / {"nur_bewegung": true|false} nur Retro;
+                POST {"anzeige": "haus"|"logstalgia"|"kalender"} / {"nur_bewegung": true|false} nur Retro;
                 der Pi fragt mit ?ist=… und meldet, was er zeigt
   /api/klingel  Ladenglocke im Gang (Sensor «Sensi» → Monitor-Pi): an/aus, zuletzt geklingelt; POST {"an": true|false} nur Retro
   /api/logstrom  Live-Zugriffe aller Seiten (nginx) im Format von Logstalgia, nur für den Monitor-Pi (homi/logstrom.py)
@@ -435,7 +435,7 @@ class Handler(SimpleHTTPRequestHandler):
         return self.send_json(antwort)
 
     def post_monitor(self):
-        """Gang-Monitor: {"anzeige": "haus"|"logstalgia"} und/oder {"nur_bewegung": true|false} – nur Retro (mit Passwort)."""
+        """Gang-Monitor: {"anzeige": "haus"|"logstalgia"|"kalender"} und/oder {"nur_bewegung": true|false} – nur Retro (mit Passwort)."""
         if self.schalt_von() != "Retro":
             return self.send_error(403)
         try:

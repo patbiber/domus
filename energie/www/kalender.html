@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>homi · Kalender</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Kalender-Anzeige für den Gang-Monitor (Pi), dritte Anzeige neben homi-Haus und Logstalgia (Patrick 01.01.2027):
+     Google-Kalender, Wochenansicht mit dem ganzen Tag (0–24 Uhr). Google zeichnet eine Stunde 48 px hoch und scrollt
+     erst unter ~1380 px Höhe – darum wird das iframe in dieser Höhe gerechnet und aufs Bild verkleinert.
+     Der Kalender muss öffentlich freigegeben sein (der Pi ist nicht bei Google angemeldet). -->
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #f0f4f9; cursor: none; }
+  #kalender { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; }
+</style>
+</head>
+<body>
+<iframe id="kalender" title="Kalender diese Woche" scrolling="no"
+  src="https://calendar.google.com/calendar/embed?src=c_15539474d1ddc8ecb8e914ea90a425381d692f23ef0dea2d43b76cbf96e9abd1%40group.calendar.google.com&amp;ctz=Europe%2FZurich&amp;mode=WEEK&amp;wkst=2&amp;showTitle=0&amp;showNav=0&amp;showPrint=0&amp;showTabs=0&amp;showCalendars=0&amp;showTz=0&amp;hl=de"></iframe>
+<script>
+const HOCH = 1380;                                   // so hoch rechnet Google die Woche ohne Scrollen (0–24 Uhr)
+const k = document.getElementById("kalender");
+function passen() {
+  const s = Math.min(1, innerHeight / HOCH);
+  k.style.height = HOCH + "px"; k.style.width = (innerWidth / s) + "px"; k.style.transform = `scale(${s})`;
+}
+passen(); addEventListener("resize", passen);
+setInterval(() => { k.src = k.src; }, 1800000);      // alle 30 min neu: neue Termine
+// einmal pro Nacht ganz neu laden (wie monitor.html)
+setInterval(() => { const d = new Date(); if (d.getHours() === 4 && d.getMinutes() < 2) location.reload(); }, 60000);
+</script>
+</body>
+</html>

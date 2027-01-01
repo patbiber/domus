@@ -70,7 +70,7 @@ chmod 755 /usr/local/bin/homi-logstalgia
 echo "== Startskript"
 cat >/usr/local/bin/homi-monitor <<EOF
 #!/bin/bash
-# startet die Anzeige im Vollbild – homi-Haus im Browser oder Logstalgia (umschaltbar in der Retro-Webseite);
+# startet die Anzeige im Vollbild – homi-Haus oder Kalender im Browser, oder Logstalgia (umschaltbar in der Retro-Webseite);
 # läuft auf tty1 nach der automatischen Anmeldung
 URL="$URL"
 IST=/run/user/$UID_N/homi-anzeige                               # was gerade läuft (liest homi-anzeige-wache)
@@ -81,10 +81,14 @@ until curl -fs -o /dev/null -m 5 "\$URL"; do sleep 5; done      # warten, bis Ne
 if curl -fs -m 5 "$BASIS/api/monitor" | grep -q '"anzeige": "logstalgia"'; then
   echo logstalgia >\$IST; exec cage -s -- /usr/local/bin/homi-logstalgia
 fi
-echo haus >\$IST
+if curl -fs -m 5 "$BASIS/api/monitor" | grep -q '"anzeige": "kalender"'; then
+  echo kalender >\$IST; ZIEL="$BASIS/kalender.html"                 # Google-Kalender der Woche (Vollbild)
+else
+  echo haus >\$IST; ZIEL="\$URL"
+fi
 exec cage -s -- $BROWSER --kiosk --noerrdialogs --disable-infobars --no-first-run --incognito \\
   --disable-translate --disable-features=Translate,TranslateUI --check-for-update-interval=31536000 \\
-  --disk-cache-size=1 --password-store=basic --ozone-platform=wayland --renderer-process-limit=2 --autoplay-policy=no-user-gesture-required "\$URL"
+  --disk-cache-size=1 --password-store=basic --ozone-platform=wayland --renderer-process-limit=2 --autoplay-policy=no-user-gesture-required "\$ZIEL"
 EOF
 chmod 755 /usr/local/bin/homi-monitor
 
@@ -119,7 +123,7 @@ EOF
 chmod 755 /usr/local/bin/homi-anzeige-wache
 cat >/etc/systemd/system/homi-anzeige-wache.service <<EOF
 [Unit]
-Description=homi-Monitor: Anzeige umschalten (homi-Haus / Logstalgia), Bildschirm nach Bewegung
+Description=homi-Monitor: Anzeige umschalten (homi-Haus / Logstalgia / Kalender), Bildschirm nach Bewegung
 After=network-online.target
 [Service]
 User=$NUTZER
