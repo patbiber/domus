@@ -6,10 +6,10 @@
 <meta name="robots" content="noindex">
 <title>homi Monitor</title>
 <!-- Monitor-Modus für den Bildschirm im Gang (Raspberry Pi, Anleitung monitor/README.md):
-     Vollbild ohne Bedienung, wechselt alle 15 s die untere Tafel, holt die Daten selbst.
+     Vollbild ohne Bedienung, holt die Daten selbst.
      Oben links das Retro-Haus mit allen Verbrauchern (index.html?monitor im iframe, 4-fach aufgelöst, beschriftet;
      Patricks Wunsch 22.11.2026), rechts Sonne/Haus/Netz. Braucht einen Pi 3 oder neuer (im Gang: Pi 4).
-     Unten die Geräteliste aus dem Haus-Bild, mit einem Spruch je Gerät (keine Tipps, Patrick 22.11.2026). -->
+     Unten der Google-Kalender dieser Woche (Patricks Wunsch 01.01.2027, ersetzt «Wer frisst den Strom?»). -->
 <style>
   @font-face { font-family: "Press Start 2P"; src: url("fonts/PressStart2P-Regular.ttf") format("truetype"); }
   @font-face { font-family: "VT323"; src: url("fonts/VT323-Regular.ttf") format("truetype"); }
@@ -65,10 +65,8 @@
   .pfeil.still { color: #333; }
   .pfeil.lauf { animation: blink 1.4s steps(2) infinite; }
 
-  .tafel { border: 3px solid var(--blau); overflow: hidden; height: 19vh; display: flex; flex-direction: column; min-height: 0; padding: 1.4vh 1.2vw; }
-  .tafel h2 { margin: 0 0 1.2vh; font: calc(var(--u) * 1.9)/1.2 var(--pix); color: var(--gelb); display: flex; justify-content: space-between; gap: 1em; }
-  .tafel h2 .punkte { color: var(--hellblau); letter-spacing: .3em; white-space: nowrap; }
-  #summe { letter-spacing: .05em; color: var(--rot); }
+  .kalender { border: 3px solid var(--blau); height: 38vh; min-height: 0; background: #fff; overflow: hidden; }
+  .kalender iframe { width: 100%; height: 100%; border: 0; display: block; }
   #inhalt { flex: 1; min-height: 0; display: flex; flex-direction: column; font-size: calc(var(--u) * 3.4); line-height: 1.15; }
   .zeilen { display: grid; grid-template-columns: repeat(auto-fit, minmax(26%, 1fr)); gap: 1.4vh 2vw; }
   .zahl .k { color: var(--eisblau); font-size: .85em; }
@@ -89,15 +87,6 @@
   .doppel { display: flex; gap: 2px; flex: 1; align-items: flex-end; height: 100%; }
   .doppel i { flex: 1; } .doppel i.h { background: var(--rot); opacity: .75; }
   .tipp { font: calc(var(--u) * 2.4)/1.5 var(--pix); color: var(--gelb); margin-bottom: 1.4vh; }
-
-  #liste { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
-    grid-auto-rows: min-content; gap: .5vh 2vw; font-size: calc(var(--u) * 2.2); line-height: 1.1; overflow: hidden; }
-  #liste li { position: relative; display: grid; grid-template-columns: 1fr auto; column-gap: 1em; padding-bottom: .35vh; }
-  #liste .n { color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #liste .w { text-align: right; }
-  #liste .witz { grid-column: 1 / -1; color: var(--eisblau); font-size: .8em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #liste i { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--hellblau); }
-  #liste .orange { color: #ffaa33; } #liste .leer { color: var(--grau); }
   .fuss { font: calc(var(--u) * 1.35)/1.6 var(--pix); color: var(--gelb); text-align: center; min-height: 1.6em; text-shadow: 2px 2px 0 #000; }
   #bild .fuss { padding: 0 15vw; }
   .fuss.alt { color: var(--rot); animation: blink 1s steps(2) infinite; }
@@ -121,7 +110,7 @@
       </div>
     </div>
   </div>
-  <div class="tafel"><h2><span>WER FRISST DEN STROM?</span><span class="punkte" id="summe"></span></h2><ul id="liste"></ul></div>
+  <div class="kalender"><iframe id="kalender" title="Kalender diese Woche" src="https://calendar.google.com/calendar/embed?src=c_15539474d1ddc8ecb8e914ea90a425381d692f23ef0dea2d43b76cbf96e9abd1%40group.calendar.google.com&amp;ctz=Europe%2FZurich&amp;mode=WEEK&amp;wkst=2&amp;showTitle=0&amp;showNav=0&amp;showPrint=0&amp;showTabs=0&amp;showCalendars=0&amp;showTz=0&amp;hl=de" scrolling="no"></iframe></div>
   <div class="fuss" id="fuss">homi startet …</div>
   <div class="marke">homi 64 · ENERGIE-MONITOR</div>
 </div>
@@ -174,29 +163,8 @@ function fluss() {
   else m.classList.remove("an");
 }
 
-/* ---------- unten: Wer frisst den Strom? (Geräte aus dem Haus-Bild, mit einem Spruch) ---------- */
-const WITZ = {
-  router: "blinkt wichtig vor sich hin", netzwerk: "verteilt Bits, keine Kekse", foodcenter: "brummt Tag und Nacht",
-  ventilator: "pustet den Duschdampf weg", infrarot: "wärmt den Dachstock", induktion: "es brutzelt!",
-  backofen: "riecht nach Pizza", wasserkocher: "Tee-Alarm!", spuelmaschine: "plätschert fröhlich",
-  waschmaschine: "Schleudergang – festhalten!", tumbler: "dreht Runde um Runde", desktop: "RGB an, Hirn an",
-  notebooks: "jemand tippt wie wild", beamer: "Kino im Wohnzimmer", aktivboxen: "bumm-tschak",
-  hue: "macht Stimmung", licht_wohnen: "macht's gemütlich", licht_gang_oben: "Halogen – au weh",
-  licht_gang: "wer zuletzt geht, löscht", laden: "tankt nur Sonne", nuc: "das bin ich, homi. Hallo!",
-  ghost: "Standby-Gespenster: buuuh!", unbekannt: "wer bist denn du?" };
-function liste() {
-  let g = [];
-  try { g = $("haus-bild").contentWindow.homiGeraete() || []; } catch {}
-  const s = D.status;
-  $("summe").textContent = s ? "Smart Meter " + watt(s.verbrauch_w) : "";
-  if (!g.length) { $("liste").innerHTML = '<li class="leer">homi zählt noch die Geräte …</li>'; return; }
-  const max = Math.max(...g.map((d) => d.w), 1);
-  $("liste").innerHTML = g.sort((a, b) => b.w - a.w).map((d) => {
-    const k = d.w >= 1000 ? "rot" : d.w >= 100 ? "orange" : "gruen";
-    return `<li><span class="n">${esc(d.name)}</span><span class="w ${k}">${watt(d.w)}</span>`
-      + `<span class="witz">${esc(WITZ[d.id] || "")}</span><i style="width:${(d.w / max * 100).toFixed(0)}%"></i></li>`;
-  }).join("");
-}
+/* ---------- unten: Kalender dieser Woche (Google, iframe) – alle 30 min neu laden, damit neue Termine erscheinen ---------- */
+setInterval(() => { const k = $("kalender"); k.src = k.src; }, 1800000);
 
 /* ---------- Fusszeile: homi sagt etwas ---------- */
 function fuss() {
@@ -225,9 +193,7 @@ function schieben() {
 uhr(); setInterval(uhr, 5000);
 (async () => {
   await schnell();
-  liste();
   setInterval(schnell, 10000);
-  setInterval(liste, 3000);
   setInterval(schieben, 180000);
 })();
 // Seite einmal pro Nacht neu laden (holt Änderungen und räumt Speicher auf, wichtig bei kleinen Pis)
